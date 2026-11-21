@@ -2814,16 +2814,16 @@ void BossBD2AudioProcessorEditor::updatePedalLayoutAndVisibility()
     trimUpBtn.setVisible(showBd2);
     oversamplingBtn.setVisible(showBd2);
 
-    bpModeReBtn.setVisible(routing == 2);
-    bpModeNatBtn.setVisible(routing == 2);
-    bpModeCeBtn.setVisible(routing == 2);
+    bpModeReBtn.setVisible(routing == 3);
+    bpModeNatBtn.setVisible(routing == 3);
+    bpModeCeBtn.setVisible(routing == 3);
 
-    ceModeStdBtn.setVisible(routing == 5);
-    ceModeCe1Btn.setVisible(routing == 5);
-    ceModeVibBtn.setVisible(routing == 5);
+    ceModeStdBtn.setVisible(routing == 6);
+    ceModeCe1Btn.setVisible(routing == 6);
+    ceModeVibBtn.setVisible(routing == 6);
 
-    dmModeStdBtn.setVisible(routing == 6);
-    dmModeCustBtn.setVisible(routing == 6);
+    dmModeStdBtn.setVisible(routing == 7);
+    dmModeCustBtn.setVisible(routing == 7);
 
     topBypassBtn.setVisible(!isChain);
 
