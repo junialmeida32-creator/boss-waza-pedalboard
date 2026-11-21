@@ -1,0 +1,319 @@
+#pragma once
+
+#include "PluginProcessor.h"
+#include "UI/BD2LookAndFeel.h"
+#include "UI/FootswitchButton.h"
+#include "UI/PX1Components.h"
+
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <memory>
+
+namespace BossBD2Sim::UI
+{
+
+/**
+ * @brief Horizontal recessed 3D metallic toggle switch for Waza Craft S / C voicing.
+ */
+class WazaToggleSwitch final : public juce::ToggleButton
+{
+public:
+    WazaToggleSwitch()
+    {
+        setClickingTogglesState(true);
+        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        setWantsKeyboardFocus(false);
+    }
+
+    void paintButton(juce::Graphics& g,
+                     bool shouldDrawButtonAsHighlighted,
+                     bool shouldDrawButtonAsDown) override
+    {
+        juce::ignoreUnused(shouldDrawButtonAsDown);
+        const auto bounds = getLocalBounds().toFloat().reduced(2.0f);
+
+        g.setColour(juce::Colour(0xff0b0e14));
+        g.fillRoundedRectangle(bounds, 4.0f);
+        g.setColour(juce::Colour(0x448cb4ff));
+        g.drawRoundedRectangle(bounds, 4.0f, 1.0f);
+
+        const bool isCustom = getToggleState();
+        const float pinW    = bounds.getWidth() * 0.44f;
+        const float pinX    = isCustom ? (bounds.getRight() - pinW - 2.0f) : (bounds.getX() + 2.0f);
+        const auto pinRect  = juce::Rectangle<float>(pinX, bounds.getY() + 2.0f, pinW, bounds.getHeight() - 4.0f);
+
+        juce::ColourGradient pinGrad(
+            juce::Colour(shouldDrawButtonAsHighlighted ? 0xfff0f4fa : 0xffd8dee8),
+            pinRect.getX(), pinRect.getY(),
+            juce::Colour(0xff6b7482),
+            pinRect.getX(), pinRect.getBottom(),
+            false);
+        g.setGradientFill(pinGrad);
+        g.fillRoundedRectangle(pinRect, 2.5f);
+
+        g.setColour(juce::Colour(0x88000000));
+        g.drawRoundedRectangle(pinRect, 2.5f, 0.8f);
+    }
+};
+
+/**
+ * @brief 3-position horizontal Waza Craft switch for CE-2w (S | CE-1 | V).
+ */
+class CE2wThreeWaySwitch final : public juce::Component
+{
+public:
+    CE2wThreeWaySwitch()
+    {
+        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        setWantsKeyboardFocus(false);
+    }
+
+    void setModeIndex(int idx) noexcept
+    {
+        const int clamped = juce::jlimit(0, 2, idx);
+        if (modeIndex != clamped)
+        {
+            modeIndex = clamped;
+            repaint();
+        }
+    }
+
+    std::function<void(int)> onModeSelected;
+
+    void mouseDown(const juce::MouseEvent& e) override
+    {
+        const float relX  = static_cast<float>(e.x) / static_cast<float>(std::max(1, getWidth()));
+        const int clicked = (relX < 0.34f) ? 0 : (relX < 0.67f ? 1 : 2);
+        setModeIndex(clicked);
+        if (onModeSelected)
+            onModeSelected(clicked);
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto bounds = getLocalBounds().toFloat().reduced(2.0f);
+
+        g.setColour(juce::Colour(0xff0b0e14));
+        g.fillRoundedRectangle(bounds, 4.0f);
+        g.setColour(juce::Colour(0x55ffffff));
+        g.drawRoundedRectangle(bounds, 4.0f, 1.0f);
+
+        const float slotW  = (bounds.getWidth() - 4.0f) / 3.0f;
+        const float pinX   = bounds.getX() + 2.0f + static_cast<float>(modeIndex) * slotW;
+        const auto pinRect = juce::Rectangle<float>(pinX, bounds.getY() + 2.0f, slotW, bounds.getHeight() - 4.0f);
+
+        juce::ColourGradient pinGrad(
+            juce::Colour(0xffe8edf5), pinRect.getX(), pinRect.getY(),
+            juce::Colour(0xff6b7482), pinRect.getX(), pinRect.getBottom(),
+            false);
+        g.setGradientFill(pinGrad);
+        g.fillRoundedRectangle(pinRect, 2.5f);
+        g.setColour(juce::Colour(0x88000000));
+        g.drawRoundedRectangle(pinRect, 2.5f, 0.8f);
+    }
+
+private:
+    int modeIndex = 0;
+};
+
+} // namespace BossBD2Sim::UI
+
+class BossBD2AudioProcessorEditor final : public juce::AudioProcessorEditor,
+                                         private juce::Timer
+{
+public:
+    explicit BossBD2AudioProcessorEditor(BossBD2SimAudioProcessor& p);
+    ~BossBD2AudioProcessorEditor() override;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+
+private:
+    void timerCallback() override;
+    void configureKnob(juce::Slider& slider, double defaultValue);
+    void buildChassisCaches();
+    void updatePedalLayoutAndVisibility();
+    void updateUtilityBarLabels();
+    [[nodiscard]] juce::String getActiveReadoutText(int pedalIdx) const;
+
+    BossBD2SimAudioProcessor& audioProcessor;
+    BossBD2Sim::UI::BD2LookAndFeel lookAndFeel;
+
+    // Top utility bar - Row 1 (Pedalboard routing)
+    juce::TextButton routeTu3Btn   { "TU-3W" };
+    juce::TextButton routeXs1Btn   { "XS-1" };
+    juce::TextButton routeCp1Btn   { "CP-1X" };
+    juce::TextButton routeBp1Btn   { "BP-1W" };
+    juce::TextButton routeBd2Btn   { "BD-2w" };
+    juce::TextButton routePx1Btn   { "PX-1" };
+    juce::TextButton routeCe2Btn   { "CE-2w" };
+    juce::TextButton routeDm2Btn   { "DM-2w" };
+    juce::TextButton routeChainBtn { "CHAIN (ALL 8)" };
+    juce::TextButton topBypassBtn  { "ACTIVE" };
+    juce::TextButton muteLoopbackBtn { "IN: MUTED" };
+
+    // Side navigation arrows in single-pedal mode
+    juce::TextButton navPrevPedalBtn { "<" };
+    juce::TextButton navNextPedalBtn { ">" };
+
+    // Top utility bar - Row 2 (BD-2w utility)
+    juce::TextButton presetPrevBtn { "<" };
+    juce::TextButton presetNameBtn { "Classic Blues" };
+    juce::TextButton presetNextBtn { ">" };
+    juce::Slider inputTrimSlider;
+    juce::TextButton trimDownBtn { "-" };
+    juce::TextButton trimUpBtn   { "+" };
+    juce::TextButton oversamplingBtn { "4x" };
+
+    // Top utility bar - Row 2 (BP-1W mode quick buttons)
+    juce::TextButton bpModeReBtn  { "RE (Space Echo)" };
+    juce::TextButton bpModeNatBtn { "NAT (Clean)" };
+    juce::TextButton bpModeCeBtn  { "CE (CE-1)" };
+
+    // Top utility bar - Row 2 (CE-2w mode quick buttons)
+    juce::TextButton ceModeStdBtn  { "S (CE-2)" };
+    juce::TextButton ceModeCe1Btn  { "CE-1 Chorus" };
+    juce::TextButton ceModeVibBtn  { "CE-1 Vibrato" };
+
+    // Top utility bar - Row 2 (DM-2w mode quick buttons)
+    juce::TextButton dmModeStdBtn  { "S (20-300ms)" };
+    juce::TextButton dmModeCustBtn { "C (20-800ms)" };
+
+    // TU-3W Pedal controls
+    juce::TextButton tu3wStreamBtn { "STREAM" };
+    BossBD2Sim::UI::FootswitchButton tu3wFootswitchButton;
+
+    // XS-1 Poly Shifter Pedal controls
+    juce::Slider xs1BalanceSlider;
+    juce::Slider xs1ShiftSlider;
+    BossBD2Sim::UI::WazaToggleSwitch xs1SwitchModeSwitch;
+    BossBD2Sim::UI::CE2wThreeWaySwitch xs1DirectionSwitch;
+    BossBD2Sim::UI::FootswitchButton xs1FootswitchButton;
+
+    // CP-1X Pedal controls
+    juce::Slider cp1xLevelSlider;
+    juce::Slider cp1xAttackSlider;
+    juce::Slider cp1xRatioSlider;
+    juce::Slider cp1xCompSlider;
+    BossBD2Sim::UI::FootswitchButton cp1xFootswitchButton;
+
+    // BP-1W Pedal controls
+    juce::Slider bp1wLevelSlider;
+    juce::Slider bp1wGainSlider;
+    BossBD2Sim::UI::CE2wThreeWaySwitch bp1wModeSwitch;
+    BossBD2Sim::UI::FootswitchButton bp1wFootswitchButton;
+
+    // BD-2w Pedal controls (declared before attachments)
+    juce::Slider levelSlider;
+    juce::Slider gainSlider;
+    juce::Slider toneSlider;
+    BossBD2Sim::UI::WazaToggleSwitch wazaSwitch;
+    BossBD2Sim::UI::FootswitchButton footswitchButton;
+
+    // PX-1 Plugout FX Pedal controls (Top bar PRE/POST + Central 4-screen OLED + 3 Blue Push-Encoders)
+    juce::TextButton px1PositionBtn { "PX-1: POST" };
+    BossBD2Sim::UI::PX1DisplayComponent px1Display;
+    BossBD2Sim::UI::PX1EncoderSlider px1P1Slider;
+    BossBD2Sim::UI::PX1EncoderSlider px1P2Slider;
+    BossBD2Sim::UI::PX1EncoderSlider px1P3Slider;
+    BossBD2Sim::UI::FootswitchButton px1FootswitchButton;
+
+    // CE-2w Pedal controls
+    juce::Slider ce2wRateSlider;
+    juce::Slider ce2wDepthSlider;
+    BossBD2Sim::UI::CE2wThreeWaySwitch ce2wModeSwitch;
+    BossBD2Sim::UI::FootswitchButton ce2wFootswitchButton;
+
+    // DM-2w Pedal controls
+    juce::Slider dm2wRepeatRateSlider;
+    juce::Slider dm2wIntensitySlider;
+    juce::Slider dm2wEchoSlider;
+    BossBD2Sim::UI::WazaToggleSwitch dm2wModeSwitch;
+    BossBD2Sim::UI::FootswitchButton dm2wFootswitchButton;
+
+    // APVTS Attachments
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> tu3wBypassAttachment;
+
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> xs1BalanceAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> xs1ShiftAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> xs1SwitchModeAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> xs1BypassAttachment;
+
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> cp1xLevelAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> cp1xAttackAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> cp1xRatioAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> cp1xCompAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> cp1xBypassAttachment;
+
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> bp1wLevelAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> bp1wGainAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bp1wBypassAttachment;
+
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> levelAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> gainAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> toneAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> inputTrimAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> wazaModeAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bypassAttachment;
+
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> px1P1Attachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> px1P2Attachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> px1P3Attachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> px1BypassAttachment;
+
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ce2wRateAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ce2wDepthAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> ce2wBypassAttachment;
+
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> dm2wRepeatRateAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> dm2wIntensityAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> dm2wEchoAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> dm2wModeAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> dm2wBypassAttachment;
+
+    // Cached 2x Retina studio backgrounds + stepped pedal chassis
+    juce::Image tu3wChassisCache;
+    juce::Image xs1ChassisCache;
+    juce::Image cp1xChassisCache;
+    juce::Image bp1wChassisCache;
+    juce::Image bd2wChassisCache;
+    juce::Image px1ChassisCache;
+    juce::Image ce2wChassisCache;
+    juce::Image dm2wChassisCache;
+
+    int lastRoutingMode      = -1;
+    bool lastTu3Bypassed     = true;
+    bool lastXs1Bypassed     = true;
+    bool lastCp1Bypassed     = false;
+    bool lastBp1Bypassed     = false;
+    bool lastBd2Bypassed     = false;
+    bool lastPx1Bypassed     = true;
+    bool lastCe2Bypassed     = false;
+    bool lastDm2Bypassed     = false;
+    float lastCp1GrDb        = 0.0f;
+    int lastTu3Note          = -1;
+    float lastTu3Cents       = 0.0f;
+    bool lastTu3HasSignal    = false;
+    int lastTu3DisplayMode   = 0;
+    int lastXs1Direction     = 0;
+    int lastXs1SwitchMode    = 0;
+    int lastBp1Mode          = -1;
+    int lastPx1Model         = -1;
+    int lastPx1Position      = -1;
+    int lastCe2Mode          = -1;
+    int lastDm2Mode          = -1;
+    int lastPresetIndex      = -1;
+    int lastOversamplingMode = -1;
+    float lastTrimDb         = 0.0f;
+    bool lastStandaloneMuted = true;
+    void updateMuteLoopbackButton(bool force = false);
+    juce::String lastReadoutTu3;
+    juce::String lastReadoutXs1;
+    juce::String lastReadoutCp1;
+    juce::String lastReadoutBp1;
+    juce::String lastReadoutBd2;
+    juce::String lastReadoutPx1;
+    juce::String lastReadoutCe2;
+    juce::String lastReadoutDm2;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(BossBD2AudioProcessorEditor)
+};

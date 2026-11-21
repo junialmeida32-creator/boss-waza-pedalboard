@@ -1,0 +1,148 @@
+cmake_minimum_required(VERSION 3.22)
+
+project(BossBD2Sim VERSION 1.0.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+if(APPLE)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS deployment target" FORCE)
+endif()
+
+include(FetchContent)
+
+FetchContent_Declare(
+    JUCE
+    GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
+    GIT_TAG        8.0.4
+    GIT_SHALLOW    TRUE
+)
+
+FetchContent_MakeAvailable(JUCE)
+
+juce_add_plugin(BossBD2Sim
+    COMPANY_NAME "JuniorAlmeidaAudio"
+    PLUGIN_MANUFACTURER_CODE JAAu
+    PLUGIN_CODE BD2S
+    FORMATS AU VST3 Standalone
+    PRODUCT_NAME "Boss Waza Pedalboard"
+    COPY_PLUGIN_AFTER_BUILD TRUE
+    IS_SYNTH FALSE
+    NEEDS_MIDI_INPUT FALSE
+    NEEDS_MIDI_OUTPUT FALSE
+    IS_MIDI_EFFECT FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    AU_MAIN_TYPE kAudioUnitType_Effect
+    MICROPHONE_PERMISSION_ENABLED TRUE
+    MICROPHONE_PERMISSION_TEXT "O Boss Waza Pedalboard precisa acessar a entrada de audio para processar sua guitarra."
+)
+
+target_sources(BossBD2Sim
+    PRIVATE
+        Source/PluginProcessor.cpp
+        Source/PluginProcessor.h
+        Source/PluginEditor.cpp
+        Source/PluginEditor.h
+        Source/UI/BD2LookAndFeel.cpp
+        Source/UI/BD2LookAndFeel.h
+        Source/UI/FootswitchButton.h
+        Source/UI/PX1Components.h
+        Source/DSP/BossTU3w.cpp
+        Source/DSP/BossTU3w.h
+        Source/DSP/BossXS1.cpp
+        Source/DSP/BossXS1.h
+        Source/DSP/BossCP1X.cpp
+        Source/DSP/BossCP1X.h
+        Source/DSP/BossBP1w.cpp
+        Source/DSP/BossBP1w.h
+        Source/DSP/BossPX1.cpp
+        Source/DSP/BossPX1.h
+        Source/DSP/BossBD2.cpp
+        Source/DSP/BossBD2.h
+        Source/DSP/BossCE2w.cpp
+        Source/DSP/BossCE2w.h
+        Source/DSP/BossDM2w.cpp
+        Source/DSP/BossDM2w.h
+        Source/DSP/PedalboardChain.cpp
+        Source/DSP/PedalboardChain.h
+        Source/DSP/AnalogModels.h
+        Source/DSP/IPedalEffect.h
+)
+
+target_include_directories(BossBD2Sim
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/Source
+)
+
+target_compile_definitions(BossBD2Sim
+    PUBLIC
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+        JUCE_VST3_CAN_REPLACE_VST2=0
+        JUCE_DISPLAY_SPLASH_SCREEN=0
+)
+
+target_link_libraries(BossBD2Sim
+    PRIVATE
+        juce::juce_audio_utils
+        juce::juce_dsp
+    PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_lto_flags
+        juce::juce_recommended_warning_flags
+)
+
+if(TARGET BossBD2Sim_Standalone)
+    target_sources(BossBD2Sim_Standalone PRIVATE Source/StandaloneMuteBridge.cpp)
+endif()
+
+# --- Automated DSP Test Suite (CTest) ---
+enable_testing()
+
+add_executable(BossBD2Tests
+    Tests/DSPTests.cpp
+    Source/DSP/BossTU3w.cpp
+    Source/DSP/BossTU3w.h
+    Source/DSP/BossXS1.cpp
+    Source/DSP/BossXS1.h
+    Source/DSP/BossCP1X.cpp
+    Source/DSP/BossCP1X.h
+    Source/DSP/BossBP1w.cpp
+    Source/DSP/BossBP1w.h
+    Source/DSP/BossPX1.cpp
+    Source/DSP/BossPX1.h
+    Source/DSP/BossBD2.cpp
+    Source/DSP/BossBD2.h
+    Source/DSP/BossCE2w.cpp
+    Source/DSP/BossCE2w.h
+    Source/DSP/BossDM2w.cpp
+    Source/DSP/BossDM2w.h
+    Source/DSP/PedalboardChain.cpp
+    Source/DSP/PedalboardChain.h
+    Source/DSP/AnalogModels.h
+    Source/DSP/IPedalEffect.h
+)
+
+target_include_directories(BossBD2Tests
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/Source
+)
+
+target_compile_definitions(BossBD2Tests
+    PRIVATE
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+        JUCE_STANDALONE_APPLICATION=0
+)
+
+target_link_libraries(BossBD2Tests
+    PRIVATE
+        juce::juce_dsp
+        juce::juce_audio_basics
+        juce::juce_core
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_warning_flags
+)
+
+add_test(NAME BossBD2DSPTests COMMAND BossBD2Tests)

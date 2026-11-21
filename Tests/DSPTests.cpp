@@ -1,0 +1,1154 @@
+#include "DSP/BossTU3w.h"
+#include "DSP/BossXS1.h"
+#include "DSP/BossCP1X.h"
+#include "DSP/BossBP1w.h"
+#include "DSP/BossPX1.h"
+#include "DSP/BossBD2.h"
+#include "DSP/BossCE2w.h"
+#include "DSP/BossDM2w.h"
+#include "DSP/PedalboardChain.h"
+
+#include <cmath>
+#include <cstdint>
+#include <iostream>
+#include <numbers>
+#include <vector>
+
+namespace
+{
+
+constexpr double kSampleRate = 48000.0;
+constexpr int kBlockSize     = 512;
+
+struct SineMetrics
+{
+    double fundamentalPower = 0.0;
+    double harmonicPower    = 0.0;
+    double thdRatio         = 0.0;
+};
+
+double measureGoertzelPower(const std::vector<float>& samples,
+                            int startIdx,
+                            int length,
+                            double freqHz,
+                            double sampleRate)
+{
+    const double omega  = 2.0 * std::numbers::pi_v<double> * freqHz / sampleRate;
+    const double coeff  = 2.0 * std::cos(omega);
+    double q0 = 0.0, q1 = 0.0, q2 = 0.0;
+
+    for (int n = 0; n < length; ++n)
+    {
+        // Hann window to minimize spectral leakage
+        const double w = 0.5 * (1.0 - std::cos(2.0 * std::numbers::pi_v<double> * n / (length - 1)));
+        const double x = static_cast<double>(samples[static_cast<std::size_t>(startIdx + n)]) * w;
+        q0 = coeff * q1 - q2 + x;
+        q2 = q1;
+        q1 = q0;
+    }
+
+    const double real = q1 - q2 * std::cos(omega);
+    const double imag = q2 * std::sin(omega);
+    return real * real + imag * imag;
+}
+
+std::vector<float> runMonoSignal(BossBD2Sim::DSP::IPedalEffect& effect,
+                                 const std::vector<float>& input)
+{
+    std::vector<float> output(input.size(), 0.0f);
+    juce::AudioBuffer<float> buffer(1, kBlockSize);
+
+    for (std::size_t offset = 0; offset < input.size(); offset += static_cast<std::size_t>(kBlockSize))
+    {
+        const int n = static_cast<int>(std::min<std::size_t>(kBlockSize, input.size() - offset));
+        buffer.setSize(1, n, false, false, true);
+        for (int i = 0; i < n; ++i)
+            buffer.setSample(0, i, input[offset + static_cast<std::size_t>(i)]);
+
+        effect.process(buffer);
+
+        for (int i = 0; i < n; ++i)
+            output[offset + static_cast<std::size_t>(i)] = buffer.getSample(0, i);
+    }
+
+    return output;
+}
+
+bool testNumericalStability()
+{
+    BossBD2Sim::DSP::BossBD2 pedal;
+    pedal.prepare(kSampleRate, kBlockSize, 1);
+    pedal.setGain(1.0f);
+    pedal.setTone(0.5f);
+    pedal.setLevel(1.0f);
+    pedal.setInputTrimDb(12.0f);
+    pedal.setBypassed(false);
+    pedal.reset();
+
+    // 1. Zero input -> zero output
+    const std::vector<float> zeros(1024, 0.0f);
+    const auto zeroOut = runMonoSignal(pedal, zeros);
+    for (float s : zeroOut)
+    {
+        if (std::abs(s) > 1e-6f)
+        {
+            std::cerr << "[FAIL] NumericalStability: non-zero output for silent input: " << s << "\n";
+            return false;
+        }
+    }
+
+    // 2. High impulse + pseudo-random noise -> no NaN/Inf, peak <= 1.05
+    std::vector<float> stress(4096, 0.0f);
+    stress[0] = 10.0f;
+    std::uint32_t rng = 0x12345678u;
+    for (std::size_t i = 1; i < stress.size(); ++i)
+    {
+        rng = rng * 1664525u + 1013904223u;
+        const float u = static_cast<float>(rng & 0xFFFFu) / 32768.0f - 1.0f;
+        stress[i] = u * 2.0f;
+    }
+
+    const auto stressOut = runMonoSignal(pedal, stress);
+    float peak = 0.0f;
+    for (float s : stressOut)
+    {
+        if (!std::isfinite(s))
+        {
+            std::cerr << "[FAIL] NumericalStability: NaN/Inf detected\n";
+            return false;
+        }
+        peak = std::max(peak, std::abs(s));
+    }
+
+    if (peak > 1.05f)
+    {
+        std::cerr << "[FAIL] NumericalStability: peak exceeded 1.05 (" << peak << ")\n";
+        return false;
+    }
+
+    std::cout << "[PASS] NumericalStability (peak = " << peak << ")\n";
+    return true;
+}
+
+bool testBypassAndLatencyAlignment()
+{
+    BossBD2Sim::DSP::BossBD2 pedal;
+    pedal.prepare(kSampleRate, kBlockSize, 1);
+    pedal.setGain(0.8f);
+    pedal.setTone(0.9f);
+    pedal.setLevel(0.9f);
+    pedal.setBypassed(true);
+    pedal.reset();
+
+    const int latency = pedal.getLatencySamples();
+    if (latency < 0)
+    {
+        std::cerr << "[FAIL] BypassLatency: negative latency\n";
+        return false;
+    }
+
+    std::vector<float> input(2048, 0.0f);
+    input[100] = 0.8f;
+    for (std::size_t i = 0; i < input.size(); ++i)
+        input[i] += 0.25f * std::sin(2.0f * std::numbers::pi_v<float> * 440.0f * static_cast<float>(i) / static_cast<float>(kSampleRate));
+
+    const auto output = runMonoSignal(pedal, input);
+    float maxError = 0.0f;
+    for (std::size_t i = static_cast<std::size_t>(latency); i < input.size(); ++i)
+    {
+        const float err = std::abs(output[i] - input[i - static_cast<std::size_t>(latency)]);
+        maxError = std::max(maxError, err);
+    }
+
+    if (maxError > 1e-5f)
+    {
+        std::cerr << "[FAIL] BypassLatency: maxError = " << maxError << " (latency = " << latency << ")\n";
+        return false;
+    }
+
+    std::cout << "[PASS] BypassLatency (latency = " << latency << " samples, maxError = " << maxError << ")\n";
+    return true;
+}
+
+bool testDynamicCleanup()
+{
+    auto measureThd = [](float dbfs) -> double
+    {
+        BossBD2Sim::DSP::BossBD2 pedal;
+        pedal.prepare(kSampleRate, kBlockSize, 1);
+        pedal.setGain(0.50f);
+        pedal.setTone(0.50f);
+        pedal.setLevel(0.50f);
+        pedal.setBypassed(false);
+        pedal.reset();
+
+        const float amp = std::pow(10.0f, dbfs / 20.0f);
+        constexpr int totalSamples = 16384;
+        std::vector<float> input(totalSamples);
+        for (int i = 0; i < totalSamples; ++i)
+            input[static_cast<std::size_t>(i)] = amp * std::sin(2.0f * std::numbers::pi_v<float> * 440.0f * static_cast<float>(i) / static_cast<float>(kSampleRate));
+
+        const auto output = runMonoSignal(pedal, input);
+        constexpr int start = 4096;
+        constexpr int len   = 8192;
+
+        const double f1 = measureGoertzelPower(output, start, len, 440.0, kSampleRate);
+        double harmonics = 0.0;
+        for (int h = 2; h <= 5; ++h)
+            harmonics += measureGoertzelPower(output, start, len, 440.0 * h, kSampleRate);
+
+        return std::sqrt(harmonics / std::max(1e-18, f1));
+    };
+
+    const double thdLow  = measureThd(-30.0f);
+    const double thdHigh = measureThd(-6.0f);
+
+    if (!(thdLow < thdHigh * 0.5))
+    {
+        std::cerr << "[FAIL] DynamicCleanup: thdLow=" << thdLow << " vs thdHigh=" << thdHigh << "\n";
+        return false;
+    }
+
+    std::cout << "[PASS] DynamicCleanup (THD @ -30 dBFS = " << (thdLow * 100.0)
+              << "%, THD @ -6 dBFS = " << (thdHigh * 100.0) << "%)\n";
+    return true;
+}
+
+bool testToneStackCurve()
+{
+    auto measureBrightnessRatio = [](float toneValue) -> double
+    {
+        BossBD2Sim::DSP::BossBD2 pedal;
+        pedal.prepare(kSampleRate, kBlockSize, 1);
+        pedal.setGain(0.25f);
+        pedal.setTone(toneValue);
+        pedal.setLevel(0.50f);
+        pedal.setBypassed(false);
+        pedal.reset();
+
+        constexpr int totalSamples = 16384;
+        std::vector<float> input(totalSamples);
+        for (int i = 0; i < totalSamples; ++i)
+        {
+            const double t = static_cast<double>(i) / kSampleRate;
+            input[static_cast<std::size_t>(i)] = static_cast<float>(
+                0.08 * std::sin(2.0 * std::numbers::pi_v<double> * 200.0 * t)
+                + 0.08 * std::sin(2.0 * std::numbers::pi_v<double> * 3500.0 * t));
+        }
+
+        const auto output = runMonoSignal(pedal, input);
+        constexpr int start = 4096;
+        constexpr int len   = 8192;
+
+        const double pLow  = measureGoertzelPower(output, start, len, 200.0, kSampleRate);
+        const double pHigh = measureGoertzelPower(output, start, len, 3500.0, kSampleRate);
+        return std::sqrt(pHigh / std::max(1e-18, pLow));
+    };
+
+    const double ratioDark   = measureBrightnessRatio(0.0f);
+    const double ratioBright = measureBrightnessRatio(1.0f);
+
+    if (!(ratioBright > ratioDark * 2.0))
+    {
+        std::cerr << "[FAIL] ToneStackCurve: ratioDark=" << ratioDark << " vs ratioBright=" << ratioBright << "\n";
+        return false;
+    }
+
+    std::cout << "[PASS] ToneStackCurve (3.5kHz/200Hz ratio: tone 0.0 = " << ratioDark
+              << ", tone 1.0 = " << ratioBright << ")\n";
+    return true;
+}
+
+bool testOversamplingAliasing()
+{
+    BossBD2Sim::DSP::BossBD2 pedal;
+    pedal.prepare(kSampleRate, kBlockSize, 1);
+    pedal.setGain(0.85f);
+    pedal.setTone(0.50f);
+    pedal.setLevel(0.50f);
+    pedal.setBypassed(false);
+    pedal.reset();
+
+    constexpr int totalSamples = 16384;
+    const float amp = std::pow(10.0f, -12.0f / 20.0f);
+    std::vector<float> input(totalSamples);
+    for (int i = 0; i < totalSamples; ++i)
+    {
+        const double t = static_cast<double>(i) / kSampleRate;
+        input[static_cast<std::size_t>(i)] = amp * static_cast<float>(std::sin(2.0 * std::numbers::pi_v<double> * 5000.0 * t));
+    }
+
+    const auto output = runMonoSignal(pedal, input);
+    constexpr int start = 4096;
+    constexpr int len   = 8192;
+
+    const double fundPower = measureGoertzelPower(output, start, len, 5000.0, kSampleRate);
+
+    // Check folded alias frequencies below 5 kHz for f0 = 5 kHz @ 48 kHz:
+    // 8*5k = 40k -> 8k; 9*5k = 45k -> 3k; 10*5k = 50k -> 2k; 11*5k = 55k -> 7k (alias at 2k, 3k, 4k, 1k)
+    double maxAliasPower = 0.0;
+    for (double aliasFreq : { 1000.0, 2000.0, 3000.0, 4000.0 })
+        maxAliasPower = std::max(maxAliasPower, measureGoertzelPower(output, start, len, aliasFreq, kSampleRate));
+
+    const double aliasDb = 10.0 * std::log10(std::max(1e-18, maxAliasPower) / std::max(1e-18, fundPower));
+    if (aliasDb > -40.0)
+    {
+        std::cerr << "[FAIL] OversamplingAliasing: max alias below 5kHz = " << aliasDb << " dBc\n";
+        return false;
+    }
+
+    std::cout << "[PASS] OversamplingAliasing (max alias below 5kHz = " << aliasDb << " dBc)\n";
+    return true;
+}
+
+bool testPedalboardChainIntegration()
+{
+    BossBD2Sim::DSP::PedalboardChain chain;
+    auto* p1 = chain.addPedal<BossBD2Sim::DSP::BossBD2>();
+    auto* p2 = chain.addPedal<BossBD2Sim::DSP::BossBD2>();
+
+    chain.prepare(kSampleRate, kBlockSize, 2);
+
+    if (chain.getNumPedals() != 2 || chain.getPedal<BossBD2Sim::DSP::BossBD2>(0) != p1 || chain.getPedal<BossBD2Sim::DSP::BossBD2>(1) != p2)
+    {
+        std::cerr << "[FAIL] PedalboardChain: pedal registration/access failed\n";
+        return false;
+    }
+
+    const int expectedLatency = p1->getLatencySamples() + p2->getLatencySamples();
+    if (chain.getLatencySamples() != expectedLatency || expectedLatency <= 0)
+    {
+        std::cerr << "[FAIL] PedalboardChain: latency mismatch (" << chain.getLatencySamples()
+                  << " vs " << expectedLatency << ")\n";
+        return false;
+    }
+
+    p1->setGain(0.4f);
+    p2->setGain(0.3f);
+
+    juce::AudioBuffer<float> stereoBuffer(2, kBlockSize);
+    for (int i = 0; i < kBlockSize; ++i)
+    {
+        const float s = 0.125f * std::sin(2.0f * std::numbers::pi_v<float> * 440.0f * static_cast<float>(i) / static_cast<float>(kSampleRate));
+        stereoBuffer.setSample(0, i, s);
+        stereoBuffer.setSample(1, i, s);
+    }
+
+    chain.process(stereoBuffer);
+
+    float rms = 0.0f;
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        for (int i = 0; i < kBlockSize; ++i)
+        {
+            const float v = stereoBuffer.getSample(ch, i);
+            if (!std::isfinite(v))
+            {
+                std::cerr << "[FAIL] PedalboardChain: NaN/Inf in stereo output\n";
+                return false;
+            }
+            rms += v * v;
+        }
+    }
+
+    if (rms <= 0.0f)
+    {
+        std::cerr << "[FAIL] PedalboardChain: silent stereo output\n";
+        return false;
+    }
+
+    std::cout << "[PASS] PedalboardChain (2 pedals, total latency = " << chain.getLatencySamples() << " samples)\n";
+    return true;
+}
+
+bool testWazaModeVoicing()
+{
+    auto measure100HzPower = [](BossBD2Sim::DSP::BossBD2::WazaMode mode) -> double
+    {
+        BossBD2Sim::DSP::BossBD2 pedal;
+        pedal.prepare(kSampleRate, kBlockSize, 1);
+        pedal.setGain(0.15f);
+        pedal.setTone(0.50f);
+        pedal.setLevel(0.50f);
+        pedal.setBypassed(false);
+        pedal.setWazaMode(mode);
+        pedal.reset();
+
+        constexpr int totalSamples = 16384;
+        std::vector<float> input(totalSamples);
+        for (int i = 0; i < totalSamples; ++i)
+        {
+            const double t = static_cast<double>(i) / kSampleRate;
+            input[static_cast<std::size_t>(i)] = 0.03f * static_cast<float>(std::sin(2.0 * std::numbers::pi_v<double> * 100.0 * t));
+        }
+
+        const auto output = runMonoSignal(pedal, input);
+        return measureGoertzelPower(output, 4096, 8192, 100.0, kSampleRate);
+    };
+
+    const double pStd  = measure100HzPower(BossBD2Sim::DSP::BossBD2::WazaMode::Standard);
+    const double pCust = measure100HzPower(BossBD2Sim::DSP::BossBD2::WazaMode::Custom);
+    const double gainDb = 10.0 * std::log10(std::max(1e-18, pCust) / std::max(1e-18, pStd));
+
+    if (!(pCust > pStd * 1.25))
+    {
+        std::cerr << "[FAIL] WazaModeVoicing: 100Hz Custom (" << pCust << ") not significantly > Standard (" << pStd << ")\n";
+        return false;
+    }
+
+    std::cout << "[PASS] WazaModeVoicing (100Hz Custom vs Standard = +" << gainDb << " dB)\n";
+    return true;
+}
+
+bool testCE2wChorusAndChain()
+{
+    BossBD2Sim::DSP::PedalboardChain chain;
+    auto* bd2 = chain.addPedal<BossBD2Sim::DSP::BossBD2>();
+    auto* ce2 = chain.addPedal<BossBD2Sim::DSP::BossCE2w>();
+    chain.prepare(kSampleRate, kBlockSize, 2);
+
+    bd2->setGain(0.45f);
+    ce2->setRate(0.50f);
+    ce2->setDepth(0.75f);
+    ce2->setMode(BossBD2Sim::DSP::BossCE2w::Mode::CE1Chorus);
+    ce2->setBypassed(false);
+
+    juce::AudioBuffer<float> stereoBuffer(2, kBlockSize);
+    float maxDiffLR = 0.0f;
+
+    for (int block = 0; block < 4; ++block)
+    {
+        for (int i = 0; i < kBlockSize; ++i)
+        {
+            const int sampleIdx = block * kBlockSize + i;
+            const float s = 0.15f * std::sin(2.0f * std::numbers::pi_v<float> * 330.0f * static_cast<float>(sampleIdx) / static_cast<float>(kSampleRate));
+            stereoBuffer.setSample(0, i, s);
+            stereoBuffer.setSample(1, i, s);
+        }
+
+        chain.process(stereoBuffer);
+
+        for (int i = 0; i < kBlockSize; ++i)
+        {
+            const float l = stereoBuffer.getSample(0, i);
+            const float r = stereoBuffer.getSample(1, i);
+            if (!std::isfinite(l) || !std::isfinite(r))
+            {
+                std::cerr << "[FAIL] CE2wChorusAndChain: NaN/Inf in stereo output\n";
+                return false;
+            }
+            maxDiffLR = std::max(maxDiffLR, std::abs(l - r));
+        }
+    }
+
+    if (maxDiffLR <= 1e-4f)
+    {
+        std::cerr << "[FAIL] CE2wChorusAndChain: expected stereo chorus L/R spread, got " << maxDiffLR << "\n";
+        return false;
+    }
+
+    std::cout << "[PASS] CE2wChorusAndChain (BD-2w + CE-2w stereo spread = " << maxDiffLR
+              << ", chain latency = " << chain.getLatencySamples() << " samples)\n";
+    return true;
+}
+
+bool testDM2wDelayAndFullChain()
+{
+    using BossBD2Sim::DSP::BossBD2;
+    using BossBD2Sim::DSP::BossCE2w;
+    using BossBD2Sim::DSP::BossDM2w;
+    using BossBD2Sim::DSP::PedalboardChain;
+
+    BossDM2w dm2w;
+    dm2w.prepare(kSampleRate, kBlockSize, 2);
+    dm2w.setMode(BossDM2w::Mode::Standard);
+    dm2w.setRepeatRate(0.30f); // ~100 ms
+    dm2w.setEcho(0.85f);
+    dm2w.setIntensity(0.45f);
+    dm2w.setBypassed(false);
+
+    // Send a short impulse and verify delayed echo repeats appear after 20 ms
+    const int totalSamples = static_cast<int>(kSampleRate * 0.8);
+    juce::AudioBuffer<float> buffer(2, totalSamples);
+    buffer.clear();
+    buffer.setSample(0, 0, 0.8f);
+    buffer.setSample(1, 0, 0.8f);
+
+    for (int offset = 0; offset < totalSamples; offset += kBlockSize)
+    {
+        const int n = std::min(kBlockSize, totalSamples - offset);
+        juce::AudioBuffer<float> block(buffer.getArrayOfWritePointers(), 2, offset, n);
+        dm2w.process(block);
+    }
+
+    float maxEchoStd = 0.0f;
+    const int startCheck = static_cast<int>(kSampleRate * 0.025);
+    for (int i = startCheck; i < totalSamples; ++i)
+    {
+        const float s = buffer.getSample(0, i);
+        if (! std::isfinite(s))
+        {
+            std::cerr << "[FAIL] DM2wDelayAndFullChain: non-finite output in Standard mode\n";
+            return false;
+        }
+        maxEchoStd = std::max(maxEchoStd, std::abs(s));
+    }
+
+    if (maxEchoStd < 0.05f)
+    {
+        std::cerr << "[FAIL] DM2wDelayAndFullChain: expected Standard delay echo >= 0.05, got " << maxEchoStd << "\n";
+        return false;
+    }
+
+    // Verify Custom mode extended delay and bounded self-oscillation
+    dm2w.reset();
+    dm2w.setMode(BossDM2w::Mode::Custom);
+    dm2w.setRepeatRate(0.75f); // long Custom BBD delay (> 300 ms)
+    dm2w.setEcho(0.9f);
+    dm2w.setIntensity(1.0f); // max feedback (soft-limited)
+
+    const int customSamples = static_cast<int>(kSampleRate * 1.2);
+    juce::AudioBuffer<float> customBuf(2, customSamples);
+    customBuf.clear();
+    customBuf.setSample(0, 0, 0.8f);
+    customBuf.setSample(1, 0, 0.8f);
+
+    for (int offset = 0; offset < customSamples; offset += kBlockSize)
+    {
+        const int n = std::min(kBlockSize, customSamples - offset);
+        juce::AudioBuffer<float> block(customBuf.getArrayOfWritePointers(), 2, offset, n);
+        dm2w.process(block);
+    }
+
+    float maxEchoCustom = 0.0f;
+    for (int i = static_cast<int>(kSampleRate * 0.35); i < customSamples; ++i)
+    {
+        const float s = customBuf.getSample(0, i);
+        if (! std::isfinite(s) || std::abs(s) > 3.0f)
+        {
+            std::cerr << "[FAIL] DM2wDelayAndFullChain: unstable self-oscillation in Custom mode (" << s << ")\n";
+            return false;
+        }
+        maxEchoCustom = std::max(maxEchoCustom, std::abs(s));
+    }
+
+    if (maxEchoCustom < 0.05f)
+    {
+        std::cerr << "[FAIL] DM2wDelayAndFullChain: expected Custom delay echo >= 0.05, got " << maxEchoCustom << "\n";
+        return false;
+    }
+
+    // Verify 3-pedal chain: BD-2w -> CE-2w -> DM-2w
+    PedalboardChain chain;
+    auto* bd2 = chain.addPedal<BossBD2>();
+    auto* ce2w = chain.addPedal<BossCE2w>();
+    auto* dm2wChain = chain.addPedal<BossDM2w>();
+
+    bd2->setBypassed(false);
+    bd2->setLevel(0.6f);
+    bd2->setGain(0.5f);
+
+    ce2w->setBypassed(false);
+    ce2w->setMode(BossCE2w::Mode::CE1Chorus);
+    ce2w->setRate(0.4f);
+    ce2w->setDepth(0.7f);
+
+    dm2wChain->setBypassed(false);
+    dm2wChain->setMode(BossDM2w::Mode::Custom);
+    dm2wChain->setRepeatRate(0.4f);
+    dm2wChain->setEcho(0.6f);
+    dm2wChain->setIntensity(0.4f);
+
+    chain.prepare(kSampleRate, kBlockSize, 2);
+
+    if (chain.getLatencySamples() != bd2->getLatencySamples())
+    {
+        std::cerr << "[FAIL] DM2wDelayAndFullChain: unexpected 3-pedal chain latency "
+                  << chain.getLatencySamples() << " vs " << bd2->getLatencySamples() << "\n";
+        return false;
+    }
+
+    juce::AudioBuffer<float> chainBuf(2, kBlockSize);
+    for (int i = 0; i < kBlockSize; ++i)
+    {
+        const float s = 0.2f * std::sin(2.0f * std::numbers::pi_v<float> * 330.0f * static_cast<float>(i) / static_cast<float>(kSampleRate));
+        chainBuf.setSample(0, i, s);
+        chainBuf.setSample(1, i, s);
+    }
+
+    chain.process(chainBuf);
+    for (int i = 0; i < kBlockSize; ++i)
+    {
+        if (! std::isfinite(chainBuf.getSample(0, i)) || ! std::isfinite(chainBuf.getSample(1, i)))
+        {
+            std::cerr << "[FAIL] DM2wDelayAndFullChain: non-finite output in 3-pedal chain\n";
+            return false;
+        }
+    }
+
+    std::cout << "[PASS] DM2wDelayAndFullChain (Std echo = " << maxEchoStd
+              << ", Custom echo = " << maxEchoCustom
+              << ", 3-pedal latency = " << chain.getLatencySamples() << " samples)\n";
+    return true;
+}
+
+bool testCP1XCompressorAndFourPedalChain()
+{
+    using BossBD2Sim::DSP::BossCP1X;
+    using BossBD2Sim::DSP::BossBD2;
+    using BossBD2Sim::DSP::BossCE2w;
+    using BossBD2Sim::DSP::BossDM2w;
+    using BossBD2Sim::DSP::PedalboardChain;
+
+    BossCP1X cp1x;
+    cp1x.prepare(kSampleRate, kBlockSize, 2);
+    cp1x.setComp(0.85f);
+    cp1x.setRatio(0.75f);
+    cp1x.setAttack(0.15f);
+    cp1x.setLevel(0.50f);
+    cp1x.setBypassed(false);
+
+    juce::AudioBuffer<float> buf(2, kBlockSize);
+    for (int i = 0; i < kBlockSize; ++i)
+    {
+        const float s = 0.7f * std::sin(2.0f * std::numbers::pi_v<float> * 440.0f * static_cast<float>(i) / static_cast<float>(kSampleRate));
+        buf.setSample(0, i, s);
+        buf.setSample(1, i, s);
+    }
+
+    cp1x.process(buf);
+    cp1x.process(buf);
+    const float grDb = cp1x.getGainReductionDb();
+    if (! std::isfinite(grDb) || grDb < 1.0f)
+    {
+        std::cerr << "[FAIL] CP1XCompressorAndFourPedalChain: expected gain reduction >= 1.0 dB, got " << grDb << "\n";
+        return false;
+    }
+
+    // 4-pedal chain: CP-1X -> BD-2w -> CE-2w -> DM-2w
+    PedalboardChain chain;
+    auto* cp   = chain.addPedal<BossCP1X>();
+    auto* bd2  = chain.addPedal<BossBD2>();
+    auto* ce2w = chain.addPedal<BossCE2w>();
+    auto* dm2w = chain.addPedal<BossDM2w>();
+    cp->setComp(0.6f);
+    bd2->setGain(0.5f);
+    ce2w->setDepth(0.5f);
+    dm2w->setEcho(0.4f);
+    chain.prepare(kSampleRate, kBlockSize, 2);
+
+    if (chain.getLatencySamples() != bd2->getLatencySamples())
+    {
+        std::cerr << "[FAIL] CP1XCompressorAndFourPedalChain: latency mismatch\n";
+        return false;
+    }
+
+    chain.process(buf);
+    for (int i = 0; i < kBlockSize; ++i)
+    {
+        if (! std::isfinite(buf.getSample(0, i)) || ! std::isfinite(buf.getSample(1, i)))
+        {
+            std::cerr << "[FAIL] CP1XCompressorAndFourPedalChain: non-finite output in 4-pedal chain\n";
+            return false;
+        }
+    }
+
+    std::cout << "[PASS] CP1XCompressorAndFourPedalChain (GR = " << grDb
+              << " dB, 4-pedal latency = " << chain.getLatencySamples() << " samples)\n";
+    return true;
+}
+
+bool testTU3wBP1wAndSixPedalChain()
+{
+    using BossBD2Sim::DSP::BossTU3w;
+    using BossBD2Sim::DSP::BossCP1X;
+    using BossBD2Sim::DSP::BossBP1w;
+    using BossBD2Sim::DSP::BossBD2;
+    using BossBD2Sim::DSP::BossCE2w;
+    using BossBD2Sim::DSP::BossDM2w;
+    using BossBD2Sim::DSP::PedalboardChain;
+
+    // 1. Verify TU-3W detects A4 (440 Hz -> note index 9) and mutes when active
+    BossTU3w tu3w;
+    tu3w.prepare(kSampleRate, kBlockSize, 2);
+    tu3w.setBypassed(false); // tuner active -> silent mute
+
+    juce::AudioBuffer<float> tunerBuf(2, kBlockSize);
+    for (int block = 0; block < 6; ++block)
+    {
+        for (int i = 0; i < kBlockSize; ++i)
+        {
+            const int sampleIdx = block * kBlockSize + i;
+            const float s = 0.4f * std::sin(2.0f * std::numbers::pi_v<float> * 440.0f * static_cast<float>(sampleIdx) / static_cast<float>(kSampleRate));
+            tunerBuf.setSample(0, i, s);
+            tunerBuf.setSample(1, i, s);
+        }
+        tu3w.process(tunerBuf);
+    }
+
+    if (! tu3w.hasSignal() || tu3w.getDetectedNoteIndex() != 9 || std::abs(tu3w.getDetectedCents()) > 5.0f)
+    {
+        std::cerr << "[FAIL] TU3wBP1wAndSixPedalChain: expected A4 (note=9), got note="
+                  << tu3w.getDetectedNoteIndex() << " cents=" << tu3w.getDetectedCents() << "\n";
+        return false;
+    }
+
+    if (tunerBuf.getMagnitude(0, 0, kBlockSize) > 1e-3f)
+    {
+        std::cerr << "[FAIL] TU3wBP1wAndSixPedalChain: expected silent mute when TU-3W active\n";
+        return false;
+    }
+
+    // 2. Verify BP-1W RE / NAT / CE boost modes
+    BossBP1w bp1w;
+    bp1w.prepare(kSampleRate, kBlockSize, 2);
+    bp1w.setBypassed(false);
+    bp1w.setLevel(0.8f);
+    bp1w.setGain(0.6f);
+    for (auto m : { BossBP1w::Mode::RE, BossBP1w::Mode::NAT, BossBP1w::Mode::CE })
+    {
+        bp1w.setMode(m);
+        for (int i = 0; i < kBlockSize; ++i)
+        {
+            const float s = 0.1f * std::sin(2.0f * std::numbers::pi_v<float> * 220.0f * static_cast<float>(i) / static_cast<float>(kSampleRate));
+            tunerBuf.setSample(0, i, s);
+            tunerBuf.setSample(1, i, s);
+        }
+        bp1w.process(tunerBuf);
+        if (tunerBuf.getMagnitude(0, 0, kBlockSize) <= 0.12f)
+        {
+            std::cerr << "[FAIL] TU3wBP1wAndSixPedalChain: BP-1W did not boost signal\n";
+            return false;
+        }
+    }
+
+    // 3. Verify 6-pedal chain: TU-3W (bypassed) -> CP-1X -> BP-1W -> BD-2w -> CE-2w -> DM-2w
+    PedalboardChain chain;
+    auto* tu   = chain.addPedal<BossTU3w>();
+    auto* cp   = chain.addPedal<BossCP1X>();
+    auto* bp   = chain.addPedal<BossBP1w>();
+    auto* bd2  = chain.addPedal<BossBD2>();
+    auto* ce2w = chain.addPedal<BossCE2w>();
+    auto* dm2w = chain.addPedal<BossDM2w>();
+
+    tu->setBypassed(true);
+    cp->setComp(0.5f);
+    bp->setMode(BossBP1w::Mode::CE);
+    bd2->setGain(0.5f);
+    ce2w->setDepth(0.5f);
+    dm2w->setEcho(0.4f);
+    chain.prepare(kSampleRate, kBlockSize, 2);
+
+    if (chain.getLatencySamples() != bd2->getLatencySamples())
+    {
+        std::cerr << "[FAIL] TU3wBP1wAndSixPedalChain: 6-pedal chain latency mismatch\n";
+        return false;
+    }
+
+    chain.process(tunerBuf);
+    for (int i = 0; i < kBlockSize; ++i)
+    {
+        if (! std::isfinite(tunerBuf.getSample(0, i)) || ! std::isfinite(tunerBuf.getSample(1, i)))
+        {
+            std::cerr << "[FAIL] TU3wBP1wAndSixPedalChain: non-finite output in 6-pedal chain\n";
+            return false;
+        }
+    }
+
+    std::cout << "[PASS] TU3wBP1wAndSixPedalChain (TU-3W note=A, cents=" << tu3w.getDetectedCents()
+              << ", 6-pedal latency=" << chain.getLatencySamples() << " samples)\n";
+    return true;
+}
+
+bool testPX1PlugoutAndSevenPedalChain()
+{
+    using BossBD2Sim::DSP::BossTU3w;
+    using BossBD2Sim::DSP::BossCP1X;
+    using BossBD2Sim::DSP::BossBP1w;
+    using BossBD2Sim::DSP::BossPX1;
+    using BossBD2Sim::DSP::BossBD2;
+    using BossBD2Sim::DSP::BossCE2w;
+    using BossBD2Sim::DSP::BossDM2w;
+    using BossBD2Sim::DSP::PedalboardChain;
+
+    BossPX1 px1;
+    px1.prepare(kSampleRate, kBlockSize, 2);
+    px1.setBypassed(false);
+    px1.setParam1(0.55f);
+    px1.setParam2(0.65f);
+    px1.setParam3(0.50f);
+
+    // (a) Numerical stability across all 8 models & (b) glitch-free model switching
+    juce::AudioBuffer<float> buf(2, kBlockSize);
+    for (int m = 0; m < static_cast<int>(BossPX1::Model::kNumModels); ++m)
+    {
+        px1.setModel(static_cast<BossPX1::Model>(m));
+        for (int block = 0; block < 4; ++block)
+        {
+            for (int i = 0; i < kBlockSize; ++i)
+            {
+                const int idx = block * kBlockSize + i;
+                const float s = 0.3f * std::sin(2.0f * std::numbers::pi_v<float> * 440.0f * static_cast<float>(idx) / static_cast<float>(kSampleRate));
+                buf.setSample(0, i, s);
+                buf.setSample(1, i, s);
+            }
+            px1.process(buf);
+            for (int i = 0; i < kBlockSize; ++i)
+            {
+                const float l = buf.getSample(0, i);
+                const float r = buf.getSample(1, i);
+                if (! std::isfinite(l) || ! std::isfinite(r) || std::abs(l) > 4.0f || std::abs(r) > 4.0f)
+                {
+                    std::cerr << "[FAIL] PX1Plugout: numerical instability in model " << m << "\n";
+                    return false;
+                }
+            }
+        }
+    }
+
+    // (b2) Transparent bypass check
+    px1.setBypassed(true);
+    for (int b = 0; b < 3; ++b)
+    {
+        for (int i = 0; i < kBlockSize; ++i)
+        {
+            const float s = 0.25f * std::sin(2.0f * std::numbers::pi_v<float> * 330.0f * static_cast<float>(i) / static_cast<float>(kSampleRate));
+            buf.setSample(0, i, s);
+            buf.setSample(1, i, s);
+        }
+        px1.process(buf);
+    }
+    for (int i = 0; i < kBlockSize; ++i)
+    {
+        const float expected = 0.25f * std::sin(2.0f * std::numbers::pi_v<float> * 330.0f * static_cast<float>(i) / static_cast<float>(kSampleRate));
+        if (std::abs(buf.getSample(0, i) - expected) > 1e-4f)
+        {
+            std::cerr << "[FAIL] PX1Plugout: bypass not transparent\n";
+            return false;
+        }
+    }
+
+    // (c0) OD-1 OverDrive generates warm asymmetric harmonics
+    px1.setBypassed(false);
+    px1.setModel(BossPX1::Model::OD1OverDrive);
+    px1.setParam1(0.65f); // LEVEL
+    px1.setParam2(0.80f); // OVER DRIVE
+    for (int b = 0; b < 4; ++b)
+    {
+        for (int i = 0; i < kBlockSize; ++i)
+        {
+            const int idx = b * kBlockSize + i;
+            const float s = 0.4f * std::sin(2.0f * std::numbers::pi_v<float> * 440.0f * static_cast<float>(idx) / static_cast<float>(kSampleRate));
+            buf.setSample(0, i, s);
+            buf.setSample(1, i, s);
+        }
+        px1.process(buf);
+    }
+    std::vector<float> od1Out(static_cast<size_t>(kBlockSize));
+    for (int i = 0; i < kBlockSize; ++i)
+        od1Out[static_cast<size_t>(i)] = buf.getSample(0, i);
+    const double od1Fund = measureGoertzelPower(od1Out, 0, kBlockSize, 440.0, kSampleRate);
+    const double od1Harm = measureGoertzelPower(od1Out, 0, kBlockSize, 880.0, kSampleRate)
+                         + measureGoertzelPower(od1Out, 0, kBlockSize, 1320.0, kSampleRate);
+    const double od1Thd  = std::sqrt(od1Harm / std::max(od1Fund, 1e-12));
+    if (od1Thd < 0.03)
+    {
+        std::cerr << "[FAIL] PX1Plugout: OD-1 expected THD >= 3%, got " << (od1Thd * 100.0) << "%\n";
+        return false;
+    }
+
+    // Rapid SWAP A/B between OD-1 and PH-1 without spikes
+    for (int step = 0; step < 4; ++step)
+    {
+        px1.setModel((step % 2 == 0) ? BossPX1::Model::PH1Phaser : BossPX1::Model::OD1OverDrive);
+        for (int i = 0; i < kBlockSize; ++i)
+        {
+            const float s = 0.35f * std::sin(2.0f * std::numbers::pi_v<float> * 440.0f * static_cast<float>(i) / static_cast<float>(kSampleRate));
+            buf.setSample(0, i, s);
+            buf.setSample(1, i, s);
+        }
+        px1.process(buf);
+        if (buf.getMagnitude(0, 0, kBlockSize) > 2.5f)
+        {
+            std::cerr << "[FAIL] PX1Plugout: spike during rapid A/B swap\n";
+            return false;
+        }
+    }
+
+    // (c1) PN-2 modulates amplitude over time
+    px1.setBypassed(false);
+    px1.setModel(BossPX1::Model::PN2TremoloPan);
+    px1.setParam1(0.75f); // fast rate
+    px1.setParam2(1.00f); // full depth
+    px1.setParam3(0.00f); // mono tremolo
+    float minBlockPeak = 10.0f;
+    float maxBlockPeak = 0.0f;
+    for (int b = 0; b < 16; ++b)
+    {
+        for (int i = 0; i < kBlockSize; ++i)
+        {
+            const int idx = b * kBlockSize + i;
+            const float s = 0.4f * std::sin(2.0f * std::numbers::pi_v<float> * 440.0f * static_cast<float>(idx) / static_cast<float>(kSampleRate));
+            buf.setSample(0, i, s);
+            buf.setSample(1, i, s);
+        }
+        px1.process(buf);
+        const float pk = buf.getMagnitude(0, 0, kBlockSize);
+        if (b >= 2)
+        {
+            minBlockPeak = std::min(minBlockPeak, pk);
+            maxBlockPeak = std::max(maxBlockPeak, pk);
+        }
+    }
+    if ((maxBlockPeak - minBlockPeak) < 0.10f)
+    {
+        std::cerr << "[FAIL] PX1Plugout: PN-2 did not modulate amplitude (min=" << minBlockPeak << ", max=" << maxBlockPeak << ")\n";
+        return false;
+    }
+
+    // (c2) DS-1 generates additional harmonics on a 440 Hz sine
+    px1.setModel(BossPX1::Model::DS1Distortion);
+    px1.setParam1(0.60f);
+    px1.setParam2(0.70f);
+    px1.setParam3(0.85f);
+    for (int b = 0; b < 4; ++b)
+    {
+        for (int i = 0; i < kBlockSize; ++i)
+        {
+            const int idx = b * kBlockSize + i;
+            const float s = 0.4f * std::sin(2.0f * std::numbers::pi_v<float> * 440.0f * static_cast<float>(idx) / static_cast<float>(kSampleRate));
+            buf.setSample(0, i, s);
+            buf.setSample(1, i, s);
+        }
+        px1.process(buf);
+    }
+    std::vector<float> ds1Out(static_cast<size_t>(kBlockSize));
+    for (int i = 0; i < kBlockSize; ++i)
+        ds1Out[static_cast<size_t>(i)] = buf.getSample(0, i);
+
+    const double fundPwr = measureGoertzelPower(ds1Out, 0, kBlockSize, 440.0, kSampleRate);
+    const double harmPwr = measureGoertzelPower(ds1Out, 0, kBlockSize, 880.0, kSampleRate)
+                         + measureGoertzelPower(ds1Out, 0, kBlockSize, 1320.0, kSampleRate)
+                         + measureGoertzelPower(ds1Out, 0, kBlockSize, 1760.0, kSampleRate);
+    const double thd     = std::sqrt(harmPwr / std::max(fundPwr, 1e-12));
+    if (thd < 0.05)
+    {
+        std::cerr << "[FAIL] PX1Plugout: DS-1 expected THD >= 5%, got " << (thd * 100.0) << "%\n";
+        return false;
+    }
+
+    // (d) 7-pedal chain Pre-Drive vs Post-Drive routing & latency sum
+    PedalboardChain chain;
+    auto* tu   = chain.addPedal<BossTU3w>();
+    auto* cp   = chain.addPedal<BossCP1X>();
+    auto* bp   = chain.addPedal<BossBP1w>();
+    auto* bd2  = chain.addPedal<BossBD2>();
+    auto* px   = chain.addPedal<BossPX1>();
+    auto* ce2w = chain.addPedal<BossCE2w>();
+    auto* dm2w = chain.addPedal<BossDM2w>();
+
+    tu->setBypassed(true);
+    cp->setBypassed(false);
+    bp->setBypassed(false);
+    bd2->setBypassed(false);
+    px->setBypassed(false);
+    px->setModel(BossPX1::Model::DS1Distortion);
+    ce2w->setBypassed(false);
+    dm2w->setBypassed(false);
+    chain.prepare(kSampleRate, kBlockSize, 2);
+
+    const int expectedLatency = bd2->getLatencySamples() + px->getLatencySamples();
+    if (chain.getLatencySamples() != expectedLatency)
+    {
+        std::cerr << "[FAIL] PX1Plugout: 7-pedal latency mismatch (" << chain.getLatencySamples()
+                  << " vs " << expectedLatency << ")\n";
+        return false;
+    }
+
+    // Swap to Pre-Drive (index 3 <-> 4) and verify clean processing
+    chain.swapPedals(3, 4);
+    chain.process(buf);
+    for (int i = 0; i < kBlockSize; ++i)
+    {
+        if (! std::isfinite(buf.getSample(0, i)) || ! std::isfinite(buf.getSample(1, i)))
+        {
+            std::cerr << "[FAIL] PX1Plugout: non-finite output in 7-pedal Pre-Drive chain\n";
+            return false;
+        }
+    }
+
+    std::cout << "[PASS] PX1PlugoutAndSevenPedalChain (PN-2 swing=" << (maxBlockPeak - minBlockPeak)
+              << ", DS-1 THD=" << (thd * 100.0) << "%, 7-pedal latency=" << chain.getLatencySamples() << " samples)\n";
+    return true;
+}
+
+bool testXS1PolyShifterAndEightPedalChain()
+{
+    using namespace BossBD2Sim::DSP;
+
+    // 1. Latency check (< 12 ms at 48 kHz)
+    BossXS1 xs1;
+    xs1.prepare(kSampleRate, kBlockSize, 2);
+    const int xsLat = xs1.getLatencySamples();
+    if (xsLat <= 0 || xsLat > static_cast<int>(0.012 * kSampleRate))
+    {
+        std::cerr << "[FAIL] XS1: unexpected latency " << xsLat << " samples\n";
+        return false;
+    }
+
+    // 2. Numerical stability across all 10 shift positions and all 3 directions
+    constexpr int numSamples = 8192;
+    std::vector<float> sine440(numSamples);
+    for (int i = 0; i < numSamples; ++i)
+        sine440[static_cast<std::size_t>(i)] = 0.45f * std::sin(2.0f * std::numbers::pi_v<float> * 440.0f * static_cast<float>(i) / static_cast<float>(kSampleRate));
+
+    for (int dir = 0; dir < 3; ++dir)
+    {
+        for (int shift = 0; shift < 10; ++shift)
+        {
+            xs1.reset();
+            xs1.setBypassed(false);
+            xs1.setBalance(1.0f);
+            xs1.setDirection(dir);
+            xs1.setShiftIndex(shift);
+
+            auto out = runMonoSignal(xs1, sine440);
+            for (float s : out)
+            {
+                if (! std::isfinite(s) || std::abs(s) > 4.0f)
+                {
+                    std::cerr << "[FAIL] XS1: unstable sample (" << s << ") at dir=" << dir << " shift=" << shift << "\n";
+                    return false;
+                }
+            }
+        }
+    }
+
+    // 3. Transparent bypass check (after 8 ms crossfade)
+    xs1.reset();
+    xs1.setBypassed(true);
+    auto bypassOut = runMonoSignal(xs1, sine440);
+    double maxBypassErr = 0.0;
+    for (int i = xsLat + 1024; i < numSamples; ++i)
+    {
+        const double err = std::abs(static_cast<double>(bypassOut[static_cast<std::size_t>(i)] - sine440[static_cast<std::size_t>(i - xsLat)]));
+        maxBypassErr = std::max(maxBypassErr, err);
+    }
+    if (maxBypassErr > 1e-5)
+    {
+        std::cerr << "[FAIL] XS1: bypass error too high (" << maxBypassErr << ")\n";
+        return false;
+    }
+
+    // 4. Spectral verification: 440 Hz -> 880 Hz (1 OCT Up) and 220 Hz (1 OCT Down)
+    constexpr int measureLen = 4096;
+    constexpr int measureStart = 3072;
+
+    xs1.reset();
+    xs1.setBypassed(false);
+    xs1.setBalance(1.0f);
+    xs1.setDirection(static_cast<int>(BossXS1::Direction::Up));
+    xs1.setShiftIndex(7); // 1 OCT
+    auto upOut = runMonoSignal(xs1, sine440);
+    const double pUp880 = measureGoertzelPower(upOut, measureStart, measureLen, 880.0, kSampleRate);
+    const double pUp440 = measureGoertzelPower(upOut, measureStart, measureLen, 440.0, kSampleRate);
+    if (pUp880 <= pUp440 * 4.0)
+    {
+        std::cerr << "[FAIL] XS1: 1 OCT Up spectral check failed (p880=" << pUp880 << ", p440=" << pUp440 << ")\n";
+        return false;
+    }
+
+    xs1.reset();
+    xs1.setBypassed(false);
+    xs1.setBalance(1.0f);
+    xs1.setDirection(static_cast<int>(BossXS1::Direction::Down));
+    xs1.setShiftIndex(7); // 1 OCT
+    auto downOut = runMonoSignal(xs1, sine440);
+    const double pDn220 = measureGoertzelPower(downOut, measureStart, measureLen, 220.0, kSampleRate);
+    const double pDn440 = measureGoertzelPower(downOut, measureStart, measureLen, 440.0, kSampleRate);
+    if (pDn220 <= pDn440 * 4.0)
+    {
+        std::cerr << "[FAIL] XS1: 1 OCT Down spectral check failed (p220=" << pDn220 << ", p440=" << pDn440 << ")\n";
+        return false;
+    }
+
+    // 5. Detune stereo spread & mono compatibility
+    xs1.reset();
+    xs1.setBypassed(false);
+    xs1.setBalance(0.55f);
+    xs1.setDirection(static_cast<int>(BossXS1::Direction::Detune));
+    xs1.setShiftIndex(4);
+    constexpr int detuneSamples = 16384;
+    juce::AudioBuffer<float> stereoBuf(2, detuneSamples);
+    for (int i = 0; i < detuneSamples; ++i)
+    {
+        const float s = 0.45f * std::sin(2.0f * std::numbers::pi_v<float> * 440.0f * static_cast<float>(i) / static_cast<float>(kSampleRate));
+        stereoBuf.setSample(0, i, s);
+        stereoBuf.setSample(1, i, s);
+    }
+    xs1.process(stereoBuf);
+    float maxLrDiff = 0.0f;
+    double monoSumSq = 0.0;
+    for (int i = 2048; i < detuneSamples; ++i)
+    {
+        const float l = stereoBuf.getSample(0, i);
+        const float r = stereoBuf.getSample(1, i);
+        maxLrDiff = std::max(maxLrDiff, std::abs(l - r));
+        const double m = 0.5 * (static_cast<double>(l) + static_cast<double>(r));
+        monoSumSq += m * m;
+    }
+    const double monoRms = std::sqrt(monoSumSq / static_cast<double>(detuneSamples - 2048));
+    if (maxLrDiff < 0.01f || monoRms < 0.15)
+    {
+        std::cerr << "[FAIL] XS1: Detune stereo/mono check failed (maxLrDiff=" << maxLrDiff << ", monoRms=" << monoRms << ")\n";
+        return false;
+    }
+
+    // 6. Full 8-pedal chain latency alignment
+    PedalboardChain chain;
+    auto* tu   = chain.addPedal<BossTU3w>();
+    auto* xs   = chain.addPedal<BossXS1>();
+    auto* cp   = chain.addPedal<BossCP1X>();
+    auto* bp   = chain.addPedal<BossBP1w>();
+    auto* bd2  = chain.addPedal<BossBD2>();
+    auto* px   = chain.addPedal<BossPX1>();
+    auto* ce2w = chain.addPedal<BossCE2w>();
+    auto* dm2w = chain.addPedal<BossDM2w>();
+    juce::ignoreUnused(tu, cp, bp, ce2w, dm2w);
+    chain.prepare(kSampleRate, kBlockSize, 2);
+
+    const int expected8Lat = xs->getLatencySamples() + bd2->getLatencySamples() + px->getLatencySamples();
+    if (chain.getLatencySamples() != expected8Lat)
+    {
+        std::cerr << "[FAIL] XS1: 8-pedal latency mismatch (" << chain.getLatencySamples()
+                  << " vs " << expected8Lat << ")\n";
+        return false;
+    }
+
+    std::cout << "[PASS] XS1PolyShifterAndEightPedalChain (latency=" << xsLat
+              << " samples, 8-pedal latency=" << expected8Lat
+              << ", detune L/R diff=" << maxLrDiff << ", monoRms=" << monoRms << ")\n";
+    return true;
+}
+
+} // namespace
+
+int main()
+{
+    bool allPassed = true;
+    allPassed &= testNumericalStability();
+    allPassed &= testBypassAndLatencyAlignment();
+    allPassed &= testDynamicCleanup();
+    allPassed &= testToneStackCurve();
+    allPassed &= testOversamplingAliasing();
+    allPassed &= testPedalboardChainIntegration();
+    allPassed &= testWazaModeVoicing();
+    allPassed &= testCE2wChorusAndChain();
+    allPassed &= testDM2wDelayAndFullChain();
+    allPassed &= testCP1XCompressorAndFourPedalChain();
+    allPassed &= testTU3wBP1wAndSixPedalChain();
+    allPassed &= testPX1PlugoutAndSevenPedalChain();
+    allPassed &= testXS1PolyShifterAndEightPedalChain();
+
+    return allPassed ? 0 : 1;
+}
