@@ -18,7 +18,7 @@ struct DefaultParamEntry
     float neutralValue;
 };
 
-constexpr std::array<DefaultParamEntry, 67> kAllParamDefaults {{
+constexpr std::array<DefaultParamEntry, 108> kAllParamDefaults {{
     // BD-2w + Global (8)
     { "gain",             0.5f },
     { "tone",             0.5f },
@@ -102,6 +102,49 @@ constexpr std::array<DefaultParamEntry, 67> kAllParamDefaults {{
     { "rv6_mode",         1.0f },
     { "rv6_bypass",       1.0f },
 
+    // AMP & CAB + FX LOOP (41) - amp/cab OFF by default so legacy projects keep their sound
+    { "amp_enabled",           0.0f },
+    { "amp_model",             0.0f },
+    { "amp_voicing",           0.0f },
+    { "amp_variation",         0.0f },
+    { "amp_bloom",             0.0f },
+    { "amp_bright",            0.0f },
+    { "amp_gain",              0.45f },
+    { "amp_volume",            0.70f },
+    { "amp_bass",              0.50f },
+    { "amp_mid",               0.50f },
+    { "amp_treble",            0.55f },
+    { "amp_contour",           0.0f },
+    { "amp_resonance",         0.50f },
+    { "amp_presence",          0.50f },
+    { "amp_master",            0.70f },
+    { "amp_power_control",     3.0f },
+    { "amp_cab_resonance",     0.0f },
+    { "amp_fx_booster_on",     0.0f },
+    { "amp_fx_booster_val",    0.45f },
+    { "amp_fx_mod_on",         0.0f },
+    { "amp_fx_mod_val",        0.45f },
+    { "amp_fx_fx_on",          0.0f },
+    { "amp_fx_fx_val",         0.45f },
+    { "amp_fx_delay_on",       0.0f },
+    { "amp_fx_delay_val",      0.35f },
+    { "amp_fx_tap_ms",         420.0f },
+    { "amp_fx_reverb_on",      0.0f },
+    { "amp_fx_reverb_val",     0.35f },
+    { "amp_solo_on",           0.0f },
+    { "amp_solo_level",        0.50f },
+    { "amp_solo_delay",        0.30f },
+    { "amp_solo_tap_ms",       360.0f },
+    { "amp_line_out_on",       0.0f },
+    { "amp_line_out_air_feel", 1.0f },
+    { "amp_global_eq_on",      0.0f },
+    { "amp_tone_setting",      0.0f },
+    { "cab_enabled",           0.0f },
+    { "cab_model",             0.0f },
+    { "cab_low_cut",           80.0f },
+    { "cab_high_cut",          11000.0f },
+    { "fx_loop_mode",          0.0f },
+
     // Modular Board 8 Slots (8) — default: TU3W, CP1X, BP1W, BD2W, PX1, CE2W, RT2, DM2W
     { "slot_0_id", static_cast<float>(static_cast<int>(BossBD2Sim::kDefaultModularSlots[0])) },
     { "slot_1_id", static_cast<float>(static_cast<int>(BossBD2Sim::kDefaultModularSlots[1])) },
@@ -120,7 +163,7 @@ const std::vector<std::pair<const char*, float>>& getFactoryPresetOverrides(int 
 
     auto slotVal = [](PID id) noexcept -> float { return static_cast<float>(static_cast<int>(id)); };
 
-    static const std::array<std::vector<Pair>, 18> kPresets {{
+    static const std::array<std::vector<Pair>, 22> kPresets {{
         // 0: Init (Clean Board) — Classic 8 slots (no XS-1 -> <0.2 ms), all bypassed
         {},
 
@@ -274,6 +317,66 @@ const std::vector<std::pair<const char*, float>>& getFactoryPresetOverrides(int 
             { "dc2w_bypass", 0.0f }, { "dc2w_mode", 1.0f }, { "dc2w_button", 2.0f },
             { "dm2wBypass", 0.0f }, { "dm2wMode", 1.0f }, { "dm2wRepeatRate", 0.58f }, { "dm2wEcho", 0.42f }, { "dm2wIntensity", 0.44f },
             { "rv6_bypass", 0.0f }, { "rv6_mode", 4.0f }, { "rv6_e_level", 0.52f }, { "rv6_tone", 0.58f }, { "rv6_time", 0.72f }
+        },
+
+        // 18: Katana Clean Studio (Katana Clean + 1x12 Waza + CP-1X + BD-2w leve + RV-6 Room), FX LOOP Off
+        {
+            { "slot_0_id", slotVal(PID::CP1X) }, { "slot_1_id", slotVal(PID::BD2W) },
+            { "slot_2_id", slotVal(PID::Empty) }, { "slot_3_id", slotVal(PID::Empty) },
+            { "slot_4_id", slotVal(PID::Empty) }, { "slot_5_id", slotVal(PID::Empty) },
+            { "slot_6_id", slotVal(PID::Empty) }, { "slot_7_id", slotVal(PID::RV6) },
+            { "cp1xBypass", 0.0f }, { "cp1xLevel", 0.52f }, { "cp1xAttack", 0.48f }, { "cp1xRatio", 0.35f }, { "cp1xComp", 0.40f },
+            { "bypass", 0.0f }, { "wazaMode", 0.0f }, { "gain", 0.20f }, { "tone", 0.50f }, { "level", 0.52f },
+            { "rv6_bypass", 0.0f }, { "rv6_mode", 0.0f }, { "rv6_e_level", 0.28f }, { "rv6_tone", 0.55f }, { "rv6_time", 0.30f },
+            { "amp_enabled", 1.0f }, { "amp_model", 0.0f }, { "amp_voicing", 0.0f },
+            { "amp_gain", 0.36f }, { "amp_bass", 0.55f }, { "amp_mid", 0.50f }, { "amp_treble", 0.58f }, { "amp_presence", 0.45f }, { "amp_master", 0.55f },
+            { "cab_enabled", 1.0f }, { "cab_model", 0.0f }, { "fx_loop_mode", 0.0f }
+        },
+
+        // 19: Katana Crunch FX Loop (Katana Artist Gen 3 Crunch + BLOOM + Vintage Cab Res + Max 100W + Row 2 FX LOOP)
+        {
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::BP1W) },
+            { "slot_2_id", slotVal(PID::Empty) }, { "slot_3_id", slotVal(PID::Empty) },
+            { "slot_4_id", slotVal(PID::CE2W) }, { "slot_5_id", slotVal(PID::DM2W) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::Empty) },
+            { "bp1wBypass", 0.0f }, { "bp1wMode", 1.0f }, { "bp1wLevel", 0.58f }, { "bp1wGain", 0.42f },
+            { "ce2wBypass", 0.0f }, { "ce2wMode", 0.0f }, { "ce2wRate", 0.30f }, { "ce2wDepth", 0.45f },
+            { "dm2wBypass", 0.0f }, { "dm2wMode", 0.0f }, { "dm2wRepeatRate", 0.42f }, { "dm2wEcho", 0.30f }, { "dm2wIntensity", 0.30f },
+            { "rv6_bypass", 0.0f }, { "rv6_mode", 1.0f }, { "rv6_e_level", 0.30f }, { "rv6_tone", 0.55f }, { "rv6_time", 0.45f },
+            { "amp_enabled", 1.0f }, { "amp_model", 0.0f }, { "amp_voicing", 2.0f },
+            { "amp_bloom", 1.0f }, { "amp_variation", 0.0f }, { "amp_volume", 0.72f },
+            { "amp_gain", 0.55f }, { "amp_bass", 0.52f }, { "amp_mid", 0.58f }, { "amp_treble", 0.56f },
+            { "amp_resonance", 0.54f }, { "amp_presence", 0.50f }, { "amp_master", 0.68f },
+            { "amp_power_control", 3.0f }, { "amp_cab_resonance", 0.0f },
+            { "cab_enabled", 1.0f }, { "cab_model", 2.0f }, { "fx_loop_mode", 1.0f }
+        },
+
+        // 20: Katana Brown Lead (BD-2w boost in Row 1; DM-2w + RV-6 Hall in Row 2 via FX LOOP; 4x12 V30)
+        {
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::BD2W) },
+            { "slot_2_id", slotVal(PID::Empty) }, { "slot_3_id", slotVal(PID::Empty) },
+            { "slot_4_id", slotVal(PID::DM2W) }, { "slot_5_id", slotVal(PID::RV6) },
+            { "slot_6_id", slotVal(PID::Empty) }, { "slot_7_id", slotVal(PID::Empty) },
+            { "bypass", 0.0f }, { "wazaMode", 1.0f }, { "gain", 0.22f }, { "tone", 0.60f }, { "level", 0.72f },
+            { "dm2wBypass", 0.0f }, { "dm2wMode", 1.0f }, { "dm2wRepeatRate", 0.50f }, { "dm2wEcho", 0.35f }, { "dm2wIntensity", 0.38f },
+            { "rv6_bypass", 0.0f }, { "rv6_mode", 1.0f }, { "rv6_e_level", 0.36f }, { "rv6_tone", 0.52f }, { "rv6_time", 0.58f },
+            { "amp_enabled", 1.0f }, { "amp_model", 0.0f }, { "amp_voicing", 4.0f },
+            { "amp_gain", 0.58f }, { "amp_bass", 0.48f }, { "amp_mid", 0.62f }, { "amp_treble", 0.54f }, { "amp_presence", 0.52f }, { "amp_master", 0.50f },
+            { "cab_enabled", 1.0f }, { "cab_model", 2.0f }, { "fx_loop_mode", 1.0f }
+        },
+
+        // 21: JC-120 80s Dimension (JC-120 Bright + 2x12 JC-120 + CP-1X + DC-2W + RV-6 Plate)
+        {
+            { "slot_0_id", slotVal(PID::CP1X) }, { "slot_1_id", slotVal(PID::Empty) },
+            { "slot_2_id", slotVal(PID::Empty) }, { "slot_3_id", slotVal(PID::Empty) },
+            { "slot_4_id", slotVal(PID::DC2W) }, { "slot_5_id", slotVal(PID::RV6) },
+            { "slot_6_id", slotVal(PID::Empty) }, { "slot_7_id", slotVal(PID::Empty) },
+            { "cp1xBypass", 0.0f }, { "cp1xLevel", 0.54f }, { "cp1xAttack", 0.45f }, { "cp1xRatio", 0.40f }, { "cp1xComp", 0.46f },
+            { "dc2w_bypass", 0.0f }, { "dc2w_mode", 1.0f }, { "dc2w_button", 2.0f },
+            { "rv6_bypass", 0.0f }, { "rv6_mode", 2.0f }, { "rv6_e_level", 0.30f }, { "rv6_tone", 0.60f }, { "rv6_time", 0.40f },
+            { "amp_enabled", 1.0f }, { "amp_model", 1.0f }, { "amp_voicing", 0.0f }, { "amp_bright", 1.0f },
+            { "amp_gain", 0.42f }, { "amp_bass", 0.50f }, { "amp_mid", 0.45f }, { "amp_treble", 0.60f }, { "amp_presence", 0.45f }, { "amp_master", 0.55f },
+            { "cab_enabled", 1.0f }, { "cab_model", 1.0f }, { "fx_loop_mode", 1.0f }
         }
     }};
 
@@ -648,6 +751,118 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
         "RV-6 Bypass",
         true));
 
+    // AMP & CAB + FX LOOP parameters (Katana Artist Gen 3 + Roland JC-120)
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "amp_enabled", 1 }, "Amp Enabled", false));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "amp_model", 1 }, "Amp Model",
+        juce::StringArray{ "Boss Katana Artist Gen 3", "Roland JC-120" }, 0));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "amp_voicing", 1 }, "Amp Voicing",
+        juce::StringArray{ "Clean", "Pushed", "Crunch", "Lead", "Brown", "Acoustic" }, 0));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "amp_variation", 1 }, "Amp Variation", false));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "amp_bloom", 1 }, "Amp Bloom", false));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "amp_bright", 1 }, "Amp Bright", false));
+
+    struct AmpFloat { const char* id; const char* name; float def; };
+    static constexpr AmpFloat kAmpFloats[] = {
+        { "amp_gain",           "Amp Gain",         0.45f },
+        { "amp_volume",         "Amp Volume",       0.70f },
+        { "amp_bass",           "Amp Bass",         0.50f },
+        { "amp_mid",            "Amp Middle",       0.50f },
+        { "amp_treble",         "Amp Treble",       0.55f },
+        { "amp_resonance",      "Amp Resonance",    0.50f },
+        { "amp_presence",       "Amp Presence",     0.50f },
+        { "amp_master",         "Amp Master",       0.70f },
+        { "amp_fx_booster_val", "Amp Booster Level",0.45f },
+        { "amp_fx_mod_val",     "Amp Mod Depth",    0.45f },
+        { "amp_fx_fx_val",      "Amp FX Depth",     0.45f },
+        { "amp_fx_delay_val",   "Amp Delay Level",  0.35f },
+        { "amp_fx_reverb_val",  "Amp Reverb Level", 0.35f },
+        { "amp_solo_level",     "Amp Solo Level",   0.50f },
+        { "amp_solo_delay",     "Amp Solo Delay",   0.30f }
+    };
+    for (const auto& f : kAmpFloats)
+    {
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID{ f.id, 1 }, f.name,
+            juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), f.def));
+    }
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "amp_contour", 1 }, "Amp Contour",
+        juce::StringArray{ "Off", "Contour 1", "Contour 2", "Contour 3" }, 0));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "amp_power_control", 1 }, "Amp Power Control",
+        juce::StringArray{ "Standby", "0.5W", "Half", "Max" }, 3));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "amp_cab_resonance", 1 }, "Amp Cab Resonance",
+        juce::StringArray{ "Vintage", "Modern", "Deep" }, 0));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "amp_fx_booster_on", 1 }, "Amp Booster On", false));
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "amp_fx_mod_on", 1 }, "Amp Mod On", false));
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "amp_fx_fx_on", 1 }, "Amp FX On", false));
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "amp_fx_delay_on", 1 }, "Amp Delay On", false));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "amp_fx_tap_ms", 1 }, "Amp Delay Tap Time",
+        juce::NormalisableRange<float>(80.0f, 1200.0f, 1.0f), 420.0f,
+        juce::AudioParameterFloatAttributes().withLabel("ms")));
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "amp_fx_reverb_on", 1 }, "Amp Reverb On", false));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "amp_solo_on", 1 }, "Amp Solo On", false));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "amp_solo_tap_ms", 1 }, "Amp Solo Tap Time",
+        juce::NormalisableRange<float>(80.0f, 1000.0f, 1.0f), 360.0f,
+        juce::AudioParameterFloatAttributes().withLabel("ms")));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "amp_line_out_on", 1 }, "Amp Line Out On", false));
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "amp_line_out_air_feel", 1 }, "Amp Line Out Air Feel",
+        juce::StringArray{ "Custom", "Rec", "Blend", "Live" }, 1));
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "amp_global_eq_on", 1 }, "Amp Global EQ On", false));
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "amp_tone_setting", 1 }, "Amp Tone Setting",
+        juce::StringArray{ "Panel", "A-CH1", "A-CH2", "A-CH3", "A-CH4", "B-CH1", "B-CH2", "B-CH3", "B-CH4" }, 0));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "cab_enabled", 1 }, "Cab Enabled", false));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "cab_model", 1 }, "Cab Model",
+        juce::StringArray{ "1x12 Waza Open-Back", "2x12 JC-120 Bright", "4x12 Vintage V30", "User IR" }, 0));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "cab_low_cut", 1 }, "Cab Low Cut",
+        juce::NormalisableRange<float>(20.0f, 200.0f, 1.0f, 0.6f), 80.0f,
+        juce::AudioParameterFloatAttributes().withLabel("Hz")));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "cab_high_cut", 1 }, "Cab High Cut",
+        juce::NormalisableRange<float>(4000.0f, 16000.0f, 10.0f, 0.6f), 11000.0f,
+        juce::AudioParameterFloatAttributes().withLabel("Hz")));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "fx_loop_mode", 1 }, "FX Loop Mode",
+        juce::StringArray{ "Off (All Front)", "Row 2 (Send/Return)" }, 0));
+
     // Modular 8-Slot Routing Parameters (slot_0_id .. slot_7_id)
     const juce::StringArray slotChoices {
         "Empty", "TU-3W", "XS-1", "CP-1X", "MO-2", "BP-1W",
@@ -724,8 +939,19 @@ void PresetManager::buildFactoryPresets()
         { "Studio Room Blues",    "Delay & Reverb",      true, 14, {} },
         { "Cathedral Hall Clean", "Delay & Reverb",      true, 15, {} },
         { "Vintage Spring Surf",  "Delay & Reverb",      true, 16, {} },
-        { "Celestial Shimmer Pad","Delay & Reverb",      true, 17, {} }
+        { "Celestial Shimmer Pad","Delay & Reverb",      true, 17, {} },
+        { "Katana Clean Studio",  "Complete Rigs (Amp On)", true, 18, {} },
+        { "Katana Crunch FX Loop","Complete Rigs (Amp On)", true, 19, {} },
+        { "Katana Brown Lead",    "Complete Rigs (Amp On)", true, 20, {} },
+        { "JC-120 80s Dimension", "Complete Rigs (Amp On)", true, 21, {} }
     };
+}
+
+void PresetManager::setUserIrPath(const juce::String& path, bool notify)
+{
+    userIrPath = path;
+    if (notify && onUserIrPathChanged != nullptr && path.isNotEmpty())
+        onUserIrPathChanged(juce::File(path));
 }
 
 void PresetManager::refreshUserPresets()
@@ -915,7 +1141,8 @@ bool PresetManager::savePresetToFile(const juce::File& file,
     if (xml == nullptr)
         return false;
 
-    xml->setAttribute("schemaVersion", "3");
+    xml->setAttribute("schemaVersion", "4");
+    xml->setAttribute("userIrPath", userIrPath);
     xml->setAttribute("presetName", cleanName);
     xml->setAttribute("category", category);
     xml->setAttribute("isFactory", "false");
@@ -1009,6 +1236,10 @@ bool PresetManager::applyXmlState(const juce::XmlElement& xml, bool preserveRout
 
     applyParameterSetWithDefaults(overrides, preserveRouting);
 
+    // schemaVersion 4: User IR path (older schemas simply lack the attribute)
+    if (xml.hasAttribute("userIrPath") && xml.getStringAttribute("userIrPath").isNotEmpty())
+        setUserIrPath(xml.getStringAttribute("userIrPath"), true);
+
     if (xml.hasAttribute("presetName") && xml.getStringAttribute("presetName").trim().isNotEmpty())
         currentPresetName = xml.getStringAttribute("presetName").trim();
 
@@ -1048,7 +1279,8 @@ std::unique_ptr<juce::XmlElement> PresetManager::createStateXml() const
     auto xml         = state.createXml();
     if (xml != nullptr)
     {
-        xml->setAttribute("schemaVersion", "3");
+        xml->setAttribute("schemaVersion", "4");
+        xml->setAttribute("userIrPath", userIrPath);
         xml->setAttribute("presetName", currentPresetName);
         xml->setAttribute("category", currentPresetCategory);
         xml->setAttribute("isFactory", currentIsFactory ? "true" : "false");

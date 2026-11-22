@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(BossBD2Sim VERSION 1.0.0 LANGUAGES C CXX)
+project(BossBD2Sim VERSION 2.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -50,10 +50,21 @@ target_sources(BossBD2Sim
         Source/Presets/PresetManager.h
         Source/UI/BD2LookAndFeel.cpp
         Source/UI/BD2LookAndFeel.h
+        Source/UI/AmpCabPanelComponent.h
         Source/UI/FootswitchButton.h
         Source/UI/LibraryDrawerComponent.h
         Source/UI/ModularSlotComponents.h
         Source/UI/PX1Components.h
+        Source/DSP/Amp/AmpDsp.h
+        Source/DSP/Amp/IAmpModel.h
+        Source/DSP/Amp/BossKatanaAmp.cpp
+        Source/DSP/Amp/BossKatanaAmp.h
+        Source/DSP/Amp/RolandJC120Amp.cpp
+        Source/DSP/Amp/RolandJC120Amp.h
+        Source/DSP/Amp/CabProcessor.cpp
+        Source/DSP/Amp/CabProcessor.h
+        Source/DSP/Amp/AmpCabStage.cpp
+        Source/DSP/Amp/AmpCabStage.h
         Source/DSP/ModularPedalboard.cpp
         Source/DSP/ModularPedalboard.h
         Source/DSP/PedalID.h
@@ -98,6 +109,7 @@ target_compile_definitions(BossBD2Sim
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0
         JUCE_DISPLAY_SPLASH_SCREEN=0
+        BOSS_BUILD_CODENAME="Katana Artist Gen 3 • Modular Board • FX Loop"
 )
 
 target_link_libraries(BossBD2Sim
@@ -121,6 +133,16 @@ add_executable(BossBD2Tests
     Tests/DSPTests.cpp
     Source/Presets/PresetManager.cpp
     Source/Presets/PresetManager.h
+    Source/DSP/Amp/AmpDsp.h
+    Source/DSP/Amp/IAmpModel.h
+    Source/DSP/Amp/BossKatanaAmp.cpp
+    Source/DSP/Amp/BossKatanaAmp.h
+    Source/DSP/Amp/RolandJC120Amp.cpp
+    Source/DSP/Amp/RolandJC120Amp.h
+    Source/DSP/Amp/CabProcessor.cpp
+    Source/DSP/Amp/CabProcessor.h
+    Source/DSP/Amp/AmpCabStage.cpp
+    Source/DSP/Amp/AmpCabStage.h
     Source/DSP/ModularPedalboard.cpp
     Source/DSP/ModularPedalboard.h
     Source/DSP/PedalID.h

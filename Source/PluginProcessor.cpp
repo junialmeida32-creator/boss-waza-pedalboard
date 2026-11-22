@@ -78,6 +78,47 @@ BossBD2SimAudioProcessor::BossBD2SimAudioProcessor()
     rv6ModeParam   = apvts.getRawParameterValue("rv6_mode");
     rv6BypassParam = apvts.getRawParameterValue("rv6_bypass");
 
+    ampEnabledParam        = apvts.getRawParameterValue("amp_enabled");
+    ampModelParam          = apvts.getRawParameterValue("amp_model");
+    ampVoicingParam        = apvts.getRawParameterValue("amp_voicing");
+    ampVariationParam      = apvts.getRawParameterValue("amp_variation");
+    ampBloomParam          = apvts.getRawParameterValue("amp_bloom");
+    ampBrightParam         = apvts.getRawParameterValue("amp_bright");
+    ampGainParam           = apvts.getRawParameterValue("amp_gain");
+    ampVolumeParam         = apvts.getRawParameterValue("amp_volume");
+    ampBassParam           = apvts.getRawParameterValue("amp_bass");
+    ampMidParam            = apvts.getRawParameterValue("amp_mid");
+    ampTrebleParam         = apvts.getRawParameterValue("amp_treble");
+    ampContourParam        = apvts.getRawParameterValue("amp_contour");
+    ampResonanceParam      = apvts.getRawParameterValue("amp_resonance");
+    ampPresenceParam       = apvts.getRawParameterValue("amp_presence");
+    ampMasterParam         = apvts.getRawParameterValue("amp_master");
+    ampPowerControlParam   = apvts.getRawParameterValue("amp_power_control");
+    ampCabResonanceParam   = apvts.getRawParameterValue("amp_cab_resonance");
+    ampFxBoosterOnParam    = apvts.getRawParameterValue("amp_fx_booster_on");
+    ampFxBoosterValParam   = apvts.getRawParameterValue("amp_fx_booster_val");
+    ampFxModOnParam        = apvts.getRawParameterValue("amp_fx_mod_on");
+    ampFxModValParam       = apvts.getRawParameterValue("amp_fx_mod_val");
+    ampFxFxOnParam         = apvts.getRawParameterValue("amp_fx_fx_on");
+    ampFxFxValParam        = apvts.getRawParameterValue("amp_fx_fx_val");
+    ampFxDelayOnParam      = apvts.getRawParameterValue("amp_fx_delay_on");
+    ampFxDelayValParam     = apvts.getRawParameterValue("amp_fx_delay_val");
+    ampFxTapMsParam        = apvts.getRawParameterValue("amp_fx_tap_ms");
+    ampFxReverbOnParam     = apvts.getRawParameterValue("amp_fx_reverb_on");
+    ampFxReverbValParam    = apvts.getRawParameterValue("amp_fx_reverb_val");
+    ampSoloOnParam         = apvts.getRawParameterValue("amp_solo_on");
+    ampSoloLevelParam      = apvts.getRawParameterValue("amp_solo_level");
+    ampSoloDelayParam      = apvts.getRawParameterValue("amp_solo_delay");
+    ampSoloTapMsParam      = apvts.getRawParameterValue("amp_solo_tap_ms");
+    ampLineOutOnParam      = apvts.getRawParameterValue("amp_line_out_on");
+    ampLineOutAirFeelParam = apvts.getRawParameterValue("amp_line_out_air_feel");
+    ampGlobalEqOnParam     = apvts.getRawParameterValue("amp_global_eq_on");
+    cabEnabledParam        = apvts.getRawParameterValue("cab_enabled");
+    cabModelParam          = apvts.getRawParameterValue("cab_model");
+    cabLowCutParam         = apvts.getRawParameterValue("cab_low_cut");
+    cabHighCutParam        = apvts.getRawParameterValue("cab_high_cut");
+    fxLoopModeParam        = apvts.getRawParameterValue("fx_loop_mode");
+
     for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
     {
         slotIdParams[static_cast<std::size_t>(s)] =
@@ -97,8 +138,74 @@ BossBD2SimAudioProcessor::BossBD2SimAudioProcessor()
     dm2wPedal = modularBoard.getDM2w();
     rv6Pedal  = modularBoard.getRV6();
 
-    presetManager.loadFactoryPreset(15, false); // Cathedral Hall Clean (8 slots com RV-6, DC-2W, MO-2 e RT-2)
+    presetManager.onUserIrPathChanged = [this](const juce::File& f)
+    {
+        modularBoard.getAmpStage().getCab().loadUserIR(f);
+    };
+
+    presetManager.loadFactoryPreset(19, false); // Katana Crunch FX Loop (Amp + FX Loop Row 2 + 4x12 V30)
+    modularBoard.setAmpCabSettings(readAmpCabSettings());
     modularBoard.setInitialSlots(presetManager.getCurrentSlots());
+}
+
+BossBD2Sim::DSP::AmpCabSettings BossBD2SimAudioProcessor::readAmpCabSettings() const noexcept
+{
+    auto ld = [](const std::atomic<float>* p, float fallback) noexcept
+    {
+        return p != nullptr ? p->load(std::memory_order_relaxed) : fallback;
+    };
+
+    BossBD2Sim::DSP::AmpCabSettings s;
+    s.ampEnabled      = ld(ampEnabledParam, 0.0f) >= 0.5f;
+    s.ampModel        = juce::jlimit(0, 1, juce::roundToInt(ld(ampModelParam, 0.0f)));
+    s.voicing         = juce::jlimit(0, 5, juce::roundToInt(ld(ampVoicingParam, 0.0f)));
+    s.variation       = ld(ampVariationParam, 0.0f) >= 0.5f;
+    s.bloom           = ld(ampBloomParam, 0.0f) >= 0.5f;
+    s.bright          = ld(ampBrightParam, 0.0f) >= 0.5f;
+    s.gain            = ld(ampGainParam, 0.45f);
+    s.volume          = ld(ampVolumeParam, 0.70f);
+    s.bass            = ld(ampBassParam, 0.50f);
+    s.mid             = ld(ampMidParam, 0.50f);
+    s.treble          = ld(ampTrebleParam, 0.55f);
+    s.contour         = juce::jlimit(0, 3, juce::roundToInt(ld(ampContourParam, 0.0f)));
+    s.resonance       = ld(ampResonanceParam, 0.50f);
+    s.presence        = ld(ampPresenceParam, 0.50f);
+    s.master          = ld(ampMasterParam, 0.70f);
+    s.powerControl    = juce::jlimit(0, 3, juce::roundToInt(ld(ampPowerControlParam, 3.0f)));
+    s.cabResonance    = juce::jlimit(0, 2, juce::roundToInt(ld(ampCabResonanceParam, 0.0f)));
+    s.fxBoosterOn     = ld(ampFxBoosterOnParam, 0.0f) >= 0.5f;
+    s.fxBoosterVal    = ld(ampFxBoosterValParam, 0.45f);
+    s.fxModOn         = ld(ampFxModOnParam, 0.0f) >= 0.5f;
+    s.fxModVal        = ld(ampFxModValParam, 0.45f);
+    s.fxFxOn          = ld(ampFxFxOnParam, 0.0f) >= 0.5f;
+    s.fxFxVal         = ld(ampFxFxValParam, 0.45f);
+    s.fxDelayOn       = ld(ampFxDelayOnParam, 0.0f) >= 0.5f;
+    s.fxDelayVal      = ld(ampFxDelayValParam, 0.35f);
+    s.fxTapMs         = ld(ampFxTapMsParam, 420.0f);
+    s.fxReverbOn      = ld(ampFxReverbOnParam, 0.0f) >= 0.5f;
+    s.fxReverbVal     = ld(ampFxReverbValParam, 0.35f);
+    s.soloOn          = ld(ampSoloOnParam, 0.0f) >= 0.5f;
+    s.soloLevel       = ld(ampSoloLevelParam, 0.50f);
+    s.soloDelay       = ld(ampSoloDelayParam, 0.30f);
+    s.soloTapMs       = ld(ampSoloTapMsParam, 360.0f);
+    s.lineOutOn       = ld(ampLineOutOnParam, 0.0f) >= 0.5f;
+    s.lineOutAirFeel  = juce::jlimit(0, 3, juce::roundToInt(ld(ampLineOutAirFeelParam, 1.0f)));
+    s.globalEqOn      = ld(ampGlobalEqOnParam, 0.0f) >= 0.5f;
+    s.cabEnabled      = ld(cabEnabledParam, 0.0f) >= 0.5f;
+    s.cabModel        = juce::jlimit(0, 3, juce::roundToInt(ld(cabModelParam, 0.0f)));
+    s.lowCutHz        = ld(cabLowCutParam, 80.0f);
+    s.highCutHz       = ld(cabHighCutParam, 11000.0f);
+    s.fxLoopMode      = juce::jlimit(0, 1, juce::roundToInt(ld(fxLoopModeParam, 0.0f)));
+    return s;
+}
+
+bool BossBD2SimAudioProcessor::loadUserCabIR(const juce::File& file)
+{
+    if (!modularBoard.getAmpStage().getCab().loadUserIR(file))
+        return false;
+
+    presetManager.setUserIrPath(file.getFullPathName(), false);
+    return true;
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout BossBD2SimAudioProcessor::createParameterLayout()
@@ -183,6 +290,7 @@ void BossBD2SimAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBl
         slots[idx] = static_cast<BossBD2Sim::PedalID>(val);
     }
 
+    modularBoard.setAmpCabSettings(readAmpCabSettings());
     modularBoard.setInitialSlots(slots);
     lastReportedLatency = modularBoard.getLatencySamples(slots);
     setLatencySamples(lastReportedLatency);
@@ -383,6 +491,7 @@ void BossBD2SimAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 slots[idx] = static_cast<BossBD2Sim::PedalID>(val);
             }
 
+            modularBoard.setAmpCabSettings(readAmpCabSettings());
             modularBoard.process(buffer, slots);
             activeLatency = modularBoard.getLatencySamples(slots);
             break;

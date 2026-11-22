@@ -12,6 +12,7 @@
 #include "BossRV6.h"
 #include "BossTU3w.h"
 #include "BossXS1.h"
+#include "Amp/AmpCabStage.h"
 #include "IPedalEffect.h"
 #include "PedalID.h"
 
@@ -35,6 +36,11 @@ public:
 
     void prepare(double sampleRate, int maxBlockSize, int numChannels);
     void reset();
+
+    /** Per-block AMP / CAB / FX LOOP snapshot. Call before process(). */
+    void setAmpCabSettings(const AmpCabSettings& settings) noexcept;
+    [[nodiscard]] AmpCabStage& getAmpStage() noexcept { return ampStage; }
+    [[nodiscard]] juce::String getUserIRName() const { return ampStage.getCab().getUserIRName(); }
 
     void setInitialSlots(const std::array<PedalID, kNumModularSlots>& slots) noexcept;
     void process(juce::AudioBuffer<float>& buffer,
@@ -96,6 +102,11 @@ private:
 
     std::array<PedalID, kNumModularSlots> activeSlots  = kDefaultModularSlots;
     std::array<PedalID, kNumModularSlots> pendingSlots = kDefaultModularSlots;
+
+    AmpCabStage ampStage;
+    AmpCabSettings ampSettings;
+    int activeLoopMode  = 0;
+    int pendingLoopMode = 0;
 
     FadePhase fadePhase = FadePhase::Stable;
     int fadeSamples     = 192; // ~4 ms fade-out + ~4 ms fade-in = ~8 ms @ 48 kHz
