@@ -21,7 +21,9 @@ public:
         BossWazaStandard    = 0,
         PX1BlueLarge        = 1,
         PX1BlueSmallKnurled = 2,
-        BossBlackSilverCap  = 3
+        BossBlackSilverCap  = 3,
+        RT2ConcentricOuter  = 4,
+        RT2ConcentricInner  = 5
     };
 
     BD2LookAndFeel();
@@ -42,6 +44,12 @@ public:
                           float rotaryEndAngle,
                           juce::Slider& slider) override;
 
+    void drawButtonBackground(juce::Graphics& g,
+                              juce::Button& button,
+                              const juce::Colour& backgroundColour,
+                              bool shouldDrawButtonAsHighlighted,
+                              bool shouldDrawButtonAsDown) override;
+
     void drawButtonText(juce::Graphics& g,
                         juce::TextButton& button,
                         bool shouldDrawButtonAsHighlighted,
@@ -54,6 +62,12 @@ private:
                           juce::Rectangle<float> bounds,
                           float angle,
                           bool silverCap = false);
+    void drawRT2ConcentricOuter(juce::Graphics& g,
+                                juce::Rectangle<float> bounds,
+                                float angle);
+    void drawRT2ConcentricInner(juce::Graphics& g,
+                                juce::Rectangle<float> bounds,
+                                float angle);
     void drawPX1BlueKnob(juce::Graphics& g,
                          juce::Rectangle<float> bounds,
                          float angle,
