@@ -1,0 +1,135 @@
+#pragma once
+
+#include "BossKatanaAmp.h"
+#include "CabProcessor.h"
+#include "IAmpModel.h"
+#include "RolandJC120Amp.h"
+
+#include <array>
+#include <juce_audio_basics/juce_audio_basics.h>
+#include <vector>
+
+namespace BossBD2Sim::DSP
+{
+
+enum class FxLoopMode : int
+{
+    Off  = 0, // all pedals in front of the amp
+    Row2 = 1  // Row 1 -> preamp -> Row 2 (send/return) -> power amp -> cab
+};
+
+/** Snapshot of all AMP / CAB / FX LOOP controls (read once per block from the APVTS). */
+struct AmpCabSettings
+{
+    bool ampEnabled      = false;
+    int ampModel         = 0;     // 0 = Boss Katana Artist Gen 3, 1 = Roland JC-120
+    int voicing          = 0;     // 0..5 (Clean, Pushed, Crunch, Lead, Brown, Acoustic)
+    bool variation       = false;
+    bool bloom           = false;
+    bool bright          = false;
+    float gain           = 0.45f;
+    float volume         = 0.70f;
+    float bass           = 0.50f;
+    float mid            = 0.50f;
+    float treble         = 0.55f;
+    int contour          = 0;     // 0..3
+    float resonance      = 0.50f;
+    float presence       = 0.50f;
+    float master         = 0.70f;
+    int powerControl     = 3;     // 0=Standby, 1=0.5W, 2=Half, 3=Max
+    int cabResonance     = 0;     // 0=Vintage, 1=Modern, 2=Deep
+
+    bool fxBoosterOn     = false;
+    float fxBoosterVal   = 0.45f;
+    bool fxModOn         = false;
+    float fxModVal       = 0.45f;
+    bool fxFxOn          = false;
+    float fxFxVal        = 0.45f;
+    bool fxDelayOn       = false;
+    float fxDelayVal     = 0.35f;
+    float fxTapMs        = 420.0f;
+    bool fxReverbOn      = false;
+    float fxReverbVal    = 0.35f;
+
+    bool soloOn          = false;
+    float soloLevel      = 0.50f;
+    float soloDelay      = 0.30f;
+    float soloTapMs      = 360.0f;
+
+    bool lineOutOn       = false;
+    int lineOutAirFeel   = 1;     // 0=Custom, 1=Rec, 2=Blend, 3=Live
+    bool globalEqOn      = false;
+
+    bool cabEnabled      = false;
+    int cabModel         = 0;
+    float lowCutHz       = 80.0f;
+    float highCutHz      = 11000.0f;
+    int fxLoopMode       = 0;
+};
+
+/**
+ * @brief AMP & CAB stage: polymorphic amp models + cabinet, with clickless state changes.
+ *
+ * - amp_enabled / cab_enabled use 8 ms dry/wet crossfades.
+ * - amp model / voicing / cab model changes use a ~8 ms duck (4 ms out + 4 ms in) around the switch.
+ */
+class AmpCabStage final
+{
+public:
+    static constexpr int kNumAmpModels = 2;
+
+    AmpCabStage();
+
+    void prepare(double sampleRate, int maxBlockSize, int numChannels);
+    void reset();
+
+    void setSettings(const AmpCabSettings& s) noexcept { target = s; }
+    /** Makes switch-governed state (model / voicing / cab) follow the target immediately. */
+    void snapToSettings() noexcept;
+
+    void processPreamp(juce::AudioBuffer<float>& buffer);
+    void processPowerAndCab(juce::AudioBuffer<float>& buffer);
+
+    [[nodiscard]] int getLatencySamples(const AmpCabSettings& s) const noexcept;
+
+    CabProcessor& getCab() noexcept { return cab; }
+    const CabProcessor& getCab() const noexcept { return cab; }
+    BossKatanaAmp& getKatana() noexcept { return katana; }
+    RolandJC120Amp& getJC120() noexcept { return jc120; }
+
+private:
+    enum class Duck
+    {
+        Stable,
+        Out,
+        In
+    };
+
+    [[nodiscard]] IAmpModel& model(int idx) noexcept;
+    [[nodiscard]] const IAmpModel& model(int idx) const noexcept;
+    void beginBlock() noexcept;
+    [[nodiscard]] AmpParams makeParams() const noexcept;
+
+    BossKatanaAmp katana;
+    RolandJC120Amp jc120;
+    CabProcessor cab;
+
+    AmpCabSettings target;
+    int activeModel   = 0;
+    int activeVoicing = 0;
+    int activeCab     = 0;
+
+    Duck duck     = Duck::Stable;
+    int duckPos   = 0;
+    int duckN     = 192;
+    int maxBlock  = 512;
+    int numCh     = 2;
+
+    bool preIdle   = true;
+    bool powerIdle = true;
+
+    juce::AudioBuffer<float> dryScratch;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> preMix, powerMix;
+};
+
+} // namespace BossBD2Sim::DSP

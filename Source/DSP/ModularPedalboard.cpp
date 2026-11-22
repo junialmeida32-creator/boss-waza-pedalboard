@@ -45,6 +45,17 @@ void ModularPedalboard::prepare(double sampleRate, int maxBlockSize, int numChan
         if (pedal != nullptr)
             pedal->prepare(safeRate, maxBlockSize, std::max(1, numChannels));
     }
+
+    ampStage.setSettings(ampSettings);
+    ampStage.prepare(safeRate, maxBlockSize, std::max(1, numChannels));
+    ampStage.snapToSettings();
+}
+
+void ModularPedalboard::setAmpCabSettings(const AmpCabSettings& settings) noexcept
+{
+    ampSettings = settings;
+    ampSettings.fxLoopMode = std::clamp(settings.fxLoopMode, 0, 1);
+    ampStage.setSettings(ampSettings);
 }
 
 void ModularPedalboard::reset()
@@ -57,14 +68,20 @@ void ModularPedalboard::reset()
         if (pedal != nullptr)
             pedal->reset();
     }
+
+    ampStage.reset();
 }
 
 void ModularPedalboard::setInitialSlots(const std::array<PedalID, kNumModularSlots>& slots) noexcept
 {
-    activeSlots  = sanitizeSlots(slots);
-    pendingSlots = activeSlots;
-    fadePhase    = FadePhase::Stable;
-    fadePos      = 0;
+    activeSlots     = sanitizeSlots(slots);
+    pendingSlots    = activeSlots;
+    activeLoopMode  = ampSettings.fxLoopMode;
+    pendingLoopMode = activeLoopMode;
+    fadePhase       = FadePhase::Stable;
+    fadePos         = 0;
+    ampStage.setSettings(ampSettings);
+    ampStage.snapToSettings();
 }
 
 IPedalEffect* ModularPedalboard::getPedal(PedalID id) noexcept
@@ -117,11 +134,22 @@ void ModularPedalboard::processSlotConfiguration(
     juce::AudioBuffer<float>& buffer,
     const std::array<PedalID, kNumModularSlots>& slots) noexcept
 {
-    for (const PedalID id : slots)
+    // FX LOOP Off : Row 1 (0..3) -> Row 2 (4..7) -> Preamp -> Power Amp -> Cab
+    // FX LOOP Row2: Row 1 (0..3) -> Preamp -> Row 2 (4..7) -> Power Amp -> Cab
+    const bool loop = (activeLoopMode == 1);
+    for (std::size_t s = 0; s < slots.size(); ++s)
     {
-        if (auto* pedal = getPedal(id))
+        if (loop && s == 4)
+            ampStage.processPreamp(buffer);
+
+        if (auto* pedal = getPedal(slots[s]))
             pedal->process(buffer);
     }
+
+    if (!loop)
+        ampStage.processPreamp(buffer);
+
+    ampStage.processPowerAndCab(buffer);
 }
 
 void ModularPedalboard::resetNewlyMountedPedals(
@@ -146,29 +174,33 @@ void ModularPedalboard::process(juce::AudioBuffer<float>& buffer,
                                 const std::array<PedalID, kNumModularSlots>& targetSlots)
 {
     const auto cleanTarget = sanitizeSlots(targetSlots);
+    const int targetLoop   = std::clamp(ampSettings.fxLoopMode, 0, 1);
 
     if (fadePhase == FadePhase::Stable)
     {
-        if (cleanTarget == activeSlots)
+        if (cleanTarget == activeSlots && targetLoop == activeLoopMode)
         {
             processSlotConfiguration(buffer, activeSlots);
             return;
         }
 
-        pendingSlots = cleanTarget;
-        fadePhase    = FadePhase::FadingOut;
-        fadePos      = 0;
+        pendingSlots    = cleanTarget;
+        pendingLoopMode = targetLoop;
+        fadePhase       = FadePhase::FadingOut;
+        fadePos         = 0;
     }
     else if (fadePhase == FadePhase::FadingOut)
     {
-        pendingSlots = cleanTarget;
+        pendingSlots    = cleanTarget;
+        pendingLoopMode = targetLoop;
     }
-    else if (cleanTarget != activeSlots)
+    else if (cleanTarget != activeSlots || targetLoop != activeLoopMode)
     {
         // Rapid change while fading in: reverse smoothly from current gain into fade-out
-        pendingSlots = cleanTarget;
-        fadePhase    = FadePhase::FadingOut;
-        fadePos      = std::max(0, fadeSamples - fadePos);
+        pendingSlots    = cleanTarget;
+        pendingLoopMode = targetLoop;
+        fadePhase       = FadePhase::FadingOut;
+        fadePos         = std::max(0, fadeSamples - fadePos);
     }
 
     const int totalSamples = buffer.getNumSamples();
@@ -209,8 +241,9 @@ void ModularPedalboard::process(juce::AudioBuffer<float>& buffer,
             if (fadePhase == FadePhase::FadingOut)
             {
                 resetNewlyMountedPedals(activeSlots, pendingSlots);
-                activeSlots = pendingSlots;
-                fadePhase   = FadePhase::FadingIn;
+                activeSlots    = pendingSlots;
+                activeLoopMode = pendingLoopMode;
+                fadePhase      = FadePhase::FadingIn;
             }
             else
             {
@@ -232,7 +265,7 @@ int ModularPedalboard::getLatencySamples(
             totalLatency += pedal->getLatencySamples();
     }
 
-    return totalLatency;
+    return totalLatency + ampStage.getLatencySamples(ampSettings);
 }
 
 int ModularPedalboard::getSoloLatencySamples(PedalID id) const noexcept

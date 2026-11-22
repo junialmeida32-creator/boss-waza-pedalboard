@@ -103,6 +103,10 @@ public:
     }
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
+    /** Message thread: loads a .wav into the User IR cabinet and stores its path in the preset metadata. */
+    bool loadUserCabIR(const juce::File& file);
+    [[nodiscard]] juce::String getUserCabIRName() const { return modularBoard.getUserIRName(); }
+
 private:
     juce::AudioProcessorValueTreeState apvts;
     BossBD2Sim::Presets::PresetManager presetManager;
@@ -191,6 +195,49 @@ private:
     std::atomic<float>* rv6TimeParam   = nullptr;
     std::atomic<float>* rv6ModeParam   = nullptr;
     std::atomic<float>* rv6BypassParam = nullptr;
+
+    std::atomic<float>* ampEnabledParam        = nullptr;
+    std::atomic<float>* ampModelParam          = nullptr;
+    std::atomic<float>* ampVoicingParam        = nullptr;
+    std::atomic<float>* ampVariationParam      = nullptr;
+    std::atomic<float>* ampBloomParam          = nullptr;
+    std::atomic<float>* ampBrightParam         = nullptr;
+    std::atomic<float>* ampGainParam           = nullptr;
+    std::atomic<float>* ampVolumeParam         = nullptr;
+    std::atomic<float>* ampBassParam           = nullptr;
+    std::atomic<float>* ampMidParam            = nullptr;
+    std::atomic<float>* ampTrebleParam         = nullptr;
+    std::atomic<float>* ampContourParam        = nullptr;
+    std::atomic<float>* ampResonanceParam      = nullptr;
+    std::atomic<float>* ampPresenceParam       = nullptr;
+    std::atomic<float>* ampMasterParam         = nullptr;
+    std::atomic<float>* ampPowerControlParam   = nullptr;
+    std::atomic<float>* ampCabResonanceParam   = nullptr;
+    std::atomic<float>* ampFxBoosterOnParam    = nullptr;
+    std::atomic<float>* ampFxBoosterValParam   = nullptr;
+    std::atomic<float>* ampFxModOnParam        = nullptr;
+    std::atomic<float>* ampFxModValParam       = nullptr;
+    std::atomic<float>* ampFxFxOnParam         = nullptr;
+    std::atomic<float>* ampFxFxValParam        = nullptr;
+    std::atomic<float>* ampFxDelayOnParam      = nullptr;
+    std::atomic<float>* ampFxDelayValParam     = nullptr;
+    std::atomic<float>* ampFxTapMsParam        = nullptr;
+    std::atomic<float>* ampFxReverbOnParam     = nullptr;
+    std::atomic<float>* ampFxReverbValParam    = nullptr;
+    std::atomic<float>* ampSoloOnParam         = nullptr;
+    std::atomic<float>* ampSoloLevelParam      = nullptr;
+    std::atomic<float>* ampSoloDelayParam      = nullptr;
+    std::atomic<float>* ampSoloTapMsParam      = nullptr;
+    std::atomic<float>* ampLineOutOnParam      = nullptr;
+    std::atomic<float>* ampLineOutAirFeelParam = nullptr;
+    std::atomic<float>* ampGlobalEqOnParam     = nullptr;
+    std::atomic<float>* cabEnabledParam        = nullptr;
+    std::atomic<float>* cabModelParam          = nullptr;
+    std::atomic<float>* cabLowCutParam         = nullptr;
+    std::atomic<float>* cabHighCutParam        = nullptr;
+    std::atomic<float>* fxLoopModeParam        = nullptr;
+
+    [[nodiscard]] BossBD2Sim::DSP::AmpCabSettings readAmpCabSettings() const noexcept;
 
     int lastReportedLatency = -1;
 

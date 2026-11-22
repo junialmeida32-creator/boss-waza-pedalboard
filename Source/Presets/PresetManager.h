@@ -4,6 +4,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <array>
+#include <functional>
 #include <utility>
 #include <vector>
 
@@ -72,6 +73,11 @@ public:
     bool isCurrentPresetFactory() const noexcept { return currentIsFactory; }
     const juce::File& getCurrentPresetFile() const noexcept { return currentPresetFile; }
 
+    // User IR (.wav) path persisted in preset metadata (schemaVersion 4)
+    const juce::String& getUserIrPath() const noexcept { return userIrPath; }
+    void setUserIrPath(const juce::String& path, bool notify = false);
+    std::function<void(const juce::File&)> onUserIrPathChanged;
+
     int countActivePedals() const;
     static const std::vector<juce::String>& getAllMusicalParameterIds();
 
@@ -101,6 +107,7 @@ private:
     juce::String currentPresetName { "Init (Clean Board)" };
     juce::String currentPresetCategory { "Clean & Dynamics" };
     juce::File currentPresetFile;
+    juce::String userIrPath;
 
     std::vector<std::pair<juce::String, float>> cleanSnapshot;
 };

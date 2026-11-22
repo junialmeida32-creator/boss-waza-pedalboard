@@ -1666,17 +1666,17 @@ bool testPresetManagerV2()
     auto& apvts = proc.apvts;
     PresetManager pm(apvts, tempDir);
 
-    // 1. Verify exact 67-parameter count + full round-trip XML serialization
+    // 1. Verify exact 108-parameter count + full round-trip XML serialization
     std::vector<juce::String> allIds = PresetManager::getAllMusicalParameterIds();
     allIds.emplace_back("pedalRouting");
-    if (allIds.size() != 67)
+    if (allIds.size() != 108)
     {
-        std::cerr << "[FAIL] PresetManagerV2: expected 67 parameters, got " << allIds.size() << "\n";
+        std::cerr << "[FAIL] PresetManagerV2: expected 108 parameters, got " << allIds.size() << "\n";
         return false;
     }
 
     std::vector<std::pair<juce::String, float>> customValues;
-    customValues.reserve(67);
+    customValues.reserve(108);
     int distinctSlotChoice = 1;
     for (std::size_t i = 0; i < allIds.size(); ++i)
     {
@@ -1706,6 +1706,22 @@ bool testPresetManagerV2()
         {
             targetPlain = -4.5f;
         }
+        else if (id == "cab_low_cut")
+        {
+            targetPlain = 95.0f;
+        }
+        else if (id == "cab_high_cut")
+        {
+            targetPlain = 9500.0f;
+        }
+        else if (id == "amp_fx_tap_ms")
+        {
+            targetPlain = 380.0f;
+        }
+        else if (id == "amp_solo_tap_ms")
+        {
+            targetPlain = 320.0f;
+        }
         else
         {
             targetPlain = 0.13f + 0.015f * static_cast<float>(i % 45);
@@ -1716,7 +1732,7 @@ bool testPresetManagerV2()
         customValues.emplace_back(id, actualSet);
     }
 
-    if (!pm.saveUserPreset("RoundTrip67"))
+    if (!pm.saveUserPreset("RoundTrip108"))
     {
         std::cerr << "[FAIL] PresetManagerV2: saveUserPreset failed\n";
         return false;
@@ -1731,8 +1747,8 @@ bool testPresetManagerV2()
 
     if (auto xml = juce::XmlDocument::parse(savedFile))
     {
-        if (xml->getStringAttribute("schemaVersion") != "3"
-            || xml->getStringAttribute("presetName") != "RoundTrip67"
+        if (xml->getStringAttribute("schemaVersion") != "4"
+            || xml->getStringAttribute("presetName") != "RoundTrip108"
             || xml->getStringAttribute("category") != "User Presets"
             || xml->getStringAttribute("isFactory") != "false")
         {
@@ -1804,9 +1820,9 @@ bool testPresetManagerV2()
     chain.prepare(kSampleRate, kBlockSize, 2);
 
     const int numFactory = pm.getNumFactoryPresets();
-    if (numFactory != 18)
+    if (numFactory != 22)
     {
-        std::cerr << "[FAIL] PresetManagerV2: expected 18 factory presets, got " << numFactory << "\n";
+        std::cerr << "[FAIL] PresetManagerV2: expected 22 factory presets, got " << numFactory << "\n";
         return false;
     }
 
@@ -1975,7 +1991,7 @@ bool testPresetManagerV2()
         return false;
     }
 
-    std::cout << "[PASS] PresetManagerV2 (67-param round-trip, 18 factory presets, isolation, dirty/revert/init, v1 compat)\n";
+    std::cout << "[PASS] PresetManagerV2 (108-param round-trip, 22 factory presets, isolation, dirty/revert/init, v1 compat)\n";
     return true;
 }
 
@@ -2372,6 +2388,493 @@ bool testBossRV6Reverb()
     return true;
 }
 
+bool testAmpCabAndFxLoopSprint23()
+{
+    using namespace BossBD2Sim;
+    using namespace BossBD2Sim::DSP;
+    using namespace BossBD2Sim::Presets;
+
+    // a) Stability of BossKatanaAmp (all 5 voicings) & RolandJC120Amp at extreme Gain/Master
+    {
+        BossKatanaAmp katana;
+        katana.prepare(kSampleRate, kBlockSize, 2);
+
+        for (int v = 0; v < BossKatanaAmp::kNumVoicings; ++v)
+        {
+            for (float gExt : { 0.0f, 1.0f })
+            {
+                AmpParams p;
+                p.voicing  = v;
+                p.gain     = gExt;
+                p.bass     = 0.85f;
+                p.mid      = 0.80f;
+                p.treble   = 0.85f;
+                p.presence = 1.0f;
+                p.master   = 1.0f;
+                katana.setParams(p);
+                katana.reset();
+
+                juce::AudioBuffer<float> buf(2, kBlockSize);
+                for (int blk = 0; blk < 20; ++blk)
+                {
+                    for (int i = 0; i < kBlockSize; ++i)
+                    {
+                        const float s = 0.45f * std::sin(2.0f * std::numbers::pi_v<float> * 220.0f
+                                                         * static_cast<float>(blk * kBlockSize + i) / static_cast<float>(kSampleRate));
+                        buf.setSample(0, i, s);
+                        buf.setSample(1, i, s);
+                    }
+                    katana.processPreamp(buf);
+                    katana.processPowerAmp(buf);
+
+                    for (int i = 0; i < kBlockSize; ++i)
+                    {
+                        const float l = buf.getSample(0, i);
+                        const float r = buf.getSample(1, i);
+                        if (!std::isfinite(l) || !std::isfinite(r) || std::abs(l) > 2.0f || std::abs(r) > 2.0f)
+                        {
+                            std::cerr << "[FAIL] AmpCabSprint23: Katana instability in voicing " << v << "\n";
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+
+        RolandJC120Amp jc120;
+        jc120.prepare(kSampleRate, kBlockSize, 2);
+        for (bool br : { false, true })
+        {
+            AmpParams p;
+            p.bright = br;
+            p.gain   = 1.0f;
+            p.bass   = 0.85f;
+            p.mid    = 0.75f;
+            p.treble = 0.90f;
+            p.master = 1.0f;
+            jc120.setParams(p);
+            jc120.reset();
+
+            juce::AudioBuffer<float> buf(2, kBlockSize);
+            for (int blk = 0; blk < 16; ++blk)
+            {
+                for (int i = 0; i < kBlockSize; ++i)
+                {
+                    const float s = 0.45f * std::sin(2.0f * std::numbers::pi_v<float> * 330.0f
+                                                     * static_cast<float>(blk * kBlockSize + i) / static_cast<float>(kSampleRate));
+                    buf.setSample(0, i, s);
+                    buf.setSample(1, i, s);
+                }
+                jc120.processPreamp(buf);
+                jc120.processPowerAmp(buf);
+
+                for (int i = 0; i < kBlockSize; ++i)
+                {
+                    const float l = buf.getSample(0, i);
+                    const float r = buf.getSample(1, i);
+                    if (!std::isfinite(l) || !std::isfinite(r) || std::abs(l) > 2.0f || std::abs(r) > 2.0f)
+                    {
+                        std::cerr << "[FAIL] AmpCabSprint23: JC-120 instability\n";
+                        return false;
+                    }
+                }
+            }
+        }
+    }
+
+    // b) CabProcessor: 0 latency, transparent bypass, and >8 kHz guitar speaker roll-off
+    double cabRatio10kTo1k = 0.0;
+    {
+        CabProcessor cab;
+        cab.prepare(kSampleRate, kBlockSize, 2);
+        if (cab.getLatencySamples() != 0)
+        {
+            std::cerr << "[FAIL] AmpCabSprint23: CabProcessor latency must be 0\n";
+            return false;
+        }
+
+        cab.setBypassed(true);
+        cab.reset();
+        juce::AudioBuffer<float> bypBuf(2, kBlockSize);
+        for (int i = 0; i < kBlockSize; ++i)
+        {
+            const float x = 0.3f * std::sin(2.0f * std::numbers::pi_v<float> * 440.0f
+                                            * static_cast<float>(i) / static_cast<float>(kSampleRate));
+            bypBuf.setSample(0, i, x);
+            bypBuf.setSample(1, i, x);
+        }
+        juce::AudioBuffer<float> refBuf;
+        refBuf.makeCopyOf(bypBuf);
+        cab.process(bypBuf);
+        for (int i = 0; i < kBlockSize; ++i)
+        {
+            if (std::abs(bypBuf.getSample(0, i) - refBuf.getSample(0, i)) > 1e-6f)
+            {
+                std::cerr << "[FAIL] AmpCabSprint23: CabProcessor bypass not transparent\n";
+                return false;
+            }
+        }
+
+        auto measureCabToneRms = [&](int modelIdx, float freqHz) -> double
+        {
+            cab.setModel(modelIdx);
+            cab.setLowCut(20.0f);
+            cab.setHighCut(16000.0f);
+            cab.setBypassed(false);
+            cab.reset();
+
+            double energy = 0.0;
+            int count     = 0;
+            juce::AudioBuffer<float> b(2, kBlockSize);
+            for (int blk = 0; blk < 16; ++blk)
+            {
+                for (int i = 0; i < kBlockSize; ++i)
+                {
+                    const float x = 0.25f * std::sin(2.0f * std::numbers::pi_v<float> * freqHz
+                                                     * static_cast<float>(blk * kBlockSize + i) / static_cast<float>(kSampleRate));
+                    b.setSample(0, i, x);
+                    b.setSample(1, i, x);
+                }
+                cab.process(b);
+                if (blk >= 4)
+                {
+                    for (int i = 0; i < kBlockSize; ++i)
+                    {
+                        const double y = b.getSample(0, i);
+                        energy += y * y;
+                        ++count;
+                    }
+                }
+            }
+            return std::sqrt(energy / static_cast<double>(std::max(1, count)));
+        };
+
+        for (int m = 0; m < CabProcessor::kNumBuiltIn; ++m)
+        {
+            const double rms1k  = measureCabToneRms(m, 1000.0f);
+            const double rms10k = measureCabToneRms(m, 10000.0f);
+            if (rms1k < 0.05 || rms10k >= rms1k * 0.35)
+            {
+                std::cerr << "[FAIL] AmpCabSprint23: Cab model " << m
+                          << " insufficient >8 kHz roll-off (1k=" << rms1k << ", 10k=" << rms10k << ")\n";
+                return false;
+            }
+            if (m == 2)
+                cabRatio10kTo1k = rms10k / rms1k;
+        }
+    }
+
+    // c) FX LOOP Off vs Row 2 measurable difference with high-gain amp + Row 2 reverb/chorus
+    double fxLoopDiffRms = 0.0;
+    {
+        auto runBoardWithLoopMode = [&](int loopMode) -> std::vector<float>
+        {
+            ModularPedalboard board;
+            board.prepare(kSampleRate, kBlockSize, 2);
+
+            std::array<PedalID, kNumModularSlots> slots {{
+                PedalID::Empty, PedalID::Empty, PedalID::Empty, PedalID::Empty,
+                PedalID::CE2W,  PedalID::RV6,   PedalID::Empty, PedalID::Empty
+            }};
+
+            AmpCabSettings ac;
+            ac.ampEnabled = true;
+            ac.ampModel   = 0; // Boss Katana
+            ac.voicing    = 4; // Brown high-gain
+            ac.gain       = 0.85f;
+            ac.master     = 0.65f;
+            ac.cabEnabled = true;
+            ac.cabModel   = 2; // 4x12 V30
+            ac.fxLoopMode = loopMode;
+
+            board.setAmpCabSettings(ac);
+            board.setInitialSlots(slots);
+
+            board.getCE2w()->setBypassed(false);
+            board.getCE2w()->setRate(0.45f);
+            board.getCE2w()->setDepth(0.75f);
+            board.getRV6()->setBypassed(false);
+            board.getRV6()->setMode(BossRV6::Mode::Hall);
+            board.getRV6()->setELevel(0.60f);
+            board.getRV6()->setTime(0.65f);
+
+            std::vector<float> captured;
+            captured.reserve(32 * kBlockSize);
+            juce::AudioBuffer<float> buf(2, kBlockSize);
+
+            for (int blk = 0; blk < 32; ++blk)
+            {
+                for (int i = 0; i < kBlockSize; ++i)
+                {
+                    const int idx = blk * kBlockSize + i;
+                    const float x = (idx < 4096)
+                        ? 0.25f * std::sin(2.0f * std::numbers::pi_v<float> * 220.0f
+                                           * static_cast<float>(idx) / static_cast<float>(kSampleRate))
+                        : 0.0f;
+                    buf.setSample(0, i, x);
+                    buf.setSample(1, i, x);
+                }
+                board.process(buf, slots);
+                for (int i = 0; i < kBlockSize; ++i)
+                    captured.push_back(buf.getSample(0, i));
+            }
+            return captured;
+        };
+
+        const auto outFront = runBoardWithLoopMode(0);
+        const auto outLoop  = runBoardWithLoopMode(1);
+
+        double diffSq = 0.0;
+        for (std::size_t i = 0; i < outFront.size(); ++i)
+        {
+            const double d = static_cast<double>(outFront[i]) - static_cast<double>(outLoop[i]);
+            diffSq += d * d;
+        }
+        fxLoopDiffRms = std::sqrt(diffSq / static_cast<double>(outFront.size()));
+        if (fxLoopDiffRms < 0.01)
+        {
+            std::cerr << "[FAIL] AmpCabSprint23: FX LOOP Off vs Row 2 difference too small (" << fxLoopDiffRms << ")\n";
+            return false;
+        }
+    }
+
+    // d) schemaVersion="4" round-trip (incl. userIrPath) + clean fallback of v2/v3 presets (amp_enabled=false)
+    {
+        const juce::File tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                       .getChildFile("BossWazaAmpV4Test_" + juce::Uuid().toString());
+        struct TempCleanup
+        {
+            juce::File dir;
+            ~TempCleanup() { dir.deleteRecursively(); }
+        } cleanup { tempDir };
+
+        DummyAPVTSProcessor proc;
+        auto& apvts = proc.apvts;
+        PresetManager pm(apvts, tempDir);
+
+        pm.loadFactoryPreset(19, true); // Katana Crunch FX Loop
+        pm.setUserIrPath("/tmp/custom_v30_ir.wav", false);
+
+        if (apvts.getRawParameterValue("amp_enabled")->load() < 0.5f
+            || apvts.getRawParameterValue("cab_enabled")->load() < 0.5f
+            || juce::roundToInt(apvts.getRawParameterValue("fx_loop_mode")->load()) != 1)
+        {
+            std::cerr << "[FAIL] AmpCabSprint23: factory preset 19 (Katana Crunch FX Loop) state mismatch\n";
+            return false;
+        }
+
+        if (!pm.saveUserPreset("V4AmpRig"))
+        {
+            std::cerr << "[FAIL] AmpCabSprint23: saveUserPreset V4AmpRig failed\n";
+            return false;
+        }
+        const juce::File v4File = pm.getCurrentPresetFile();
+
+        pm.loadInitPreset(true);
+        pm.setUserIrPath({}, false);
+        if (apvts.getRawParameterValue("amp_enabled")->load() >= 0.5f)
+        {
+            std::cerr << "[FAIL] AmpCabSprint23: Init preset should have amp_enabled=false\n";
+            return false;
+        }
+
+        if (!pm.loadPresetFromFile(v4File, true)
+            || apvts.getRawParameterValue("amp_enabled")->load() < 0.5f
+            || juce::roundToInt(apvts.getRawParameterValue("fx_loop_mode")->load()) != 1
+            || pm.getUserIrPath() != "/tmp/custom_v30_ir.wav")
+        {
+            std::cerr << "[FAIL] AmpCabSprint23: schemaVersion=4 round-trip failed\n";
+            return false;
+        }
+
+        // Legacy v3 XML without amp_*/cab_* -> must fall back to amp_enabled=false, cab_enabled=false
+        juce::XmlElement v3Xml("PARAMETERS");
+        v3Xml.setAttribute("schemaVersion", "3");
+        v3Xml.setAttribute("presetName", "LegacyV3");
+        auto* pGain = v3Xml.createNewChildElement("PARAM");
+        pGain->setAttribute("id", "gain");
+        pGain->setAttribute("value", 0.58);
+
+        if (!pm.applyXmlState(v3Xml, true)
+            || apvts.getRawParameterValue("amp_enabled")->load() >= 0.5f
+            || apvts.getRawParameterValue("cab_enabled")->load() >= 0.5f
+            || juce::roundToInt(apvts.getRawParameterValue("fx_loop_mode")->load()) != 0)
+        {
+            std::cerr << "[FAIL] AmpCabSprint23: schemaVersion=3 fallback failed\n";
+            return false;
+        }
+    }
+
+    std::cout << "[PASS] AmpCabAndFxLoopSprint23 (Katana 6v + JC-120 stable, Cab 10k/1k=" << cabRatio10kTo1k
+              << ", fxLoopDiff=" << fxLoopDiffRms << ", v4+v3 compat)\n";
+
+    // e) BOSS Katana Artist Gen 3 (100W) specific features:
+    //    - 6 Amp Types (0..5 incl. Acoustic) x VARIATION x BLOOM + CONTOUR measurable difference & zero NaN/Inf
+    //    - POWER CONTROL: Standby (0) -> silence (< -90 dB); 0.5W (1) vs Max (3) stable
+    //    - SOLO (soloOn + soloLevel + soloDelay) + internal EFFECTS + TONE SETTING
+    {
+        BossKatanaAmp katana;
+        katana.prepare(kSampleRate, kBlockSize, 2);
+
+        auto renderKatanaTrace = [&](const AmpParams& p) -> std::pair<std::vector<float>, double>
+        {
+            katana.setParams(p);
+            katana.reset();
+
+            std::vector<float> trace;
+            trace.reserve(24 * kBlockSize);
+            double sumSq = 0.0;
+            int count    = 0;
+
+            juce::AudioBuffer<float> buf(2, kBlockSize);
+            for (int blk = 0; blk < 24; ++blk)
+            {
+                for (int i = 0; i < kBlockSize; ++i)
+                {
+                    const int idx = blk * kBlockSize + i;
+                    const float x = 0.28f * std::sin(2.0f * std::numbers::pi_v<float> * 220.0f
+                                                     * static_cast<float>(idx) / static_cast<float>(kSampleRate))
+                                  + 0.14f * std::sin(2.0f * std::numbers::pi_v<float> * 660.0f
+                                                     * static_cast<float>(idx) / static_cast<float>(kSampleRate));
+                    buf.setSample(0, i, x);
+                    buf.setSample(1, i, x);
+                }
+                katana.processPreamp(buf);
+                katana.processPowerAmp(buf);
+
+                for (int i = 0; i < kBlockSize; ++i)
+                {
+                    const float l = buf.getSample(0, i);
+                    const float r = buf.getSample(1, i);
+                    if (!std::isfinite(l) || !std::isfinite(r) || std::abs(l) > 2.0f || std::abs(r) > 2.0f)
+                        return { {}, -1.0 };
+                    trace.push_back(l);
+                    if (blk >= 6)
+                    {
+                        sumSq += static_cast<double>(l) * l;
+                        ++count;
+                    }
+                }
+            }
+            const double rms = std::sqrt(sumSq / static_cast<double>(std::max(1, count)));
+            return { std::move(trace), rms };
+        };
+
+        auto calcDiffRms = [](const std::vector<float>& a, const std::vector<float>& b) -> double
+        {
+            if (a.size() != b.size() || a.empty())
+                return 0.0;
+            double s = 0.0;
+            for (std::size_t i = 0; i < a.size(); ++i)
+            {
+                const double d = static_cast<double>(a[i]) - static_cast<double>(b[i]);
+                s += d * d;
+            }
+            return std::sqrt(s / static_cast<double>(a.size()));
+        };
+
+        // 1. All 6 Amp Types x VARIATION x BLOOM stability
+        for (int v = 0; v < BossKatanaAmp::kNumVoicings; ++v)
+        {
+            for (bool var : { false, true })
+            {
+                for (bool blm : { false, true })
+                {
+                    AmpParams p;
+                    p.voicing   = v;
+                    p.variation = var;
+                    p.bloom     = blm;
+                    p.gain      = 0.65f;
+                    p.volume    = 0.72f;
+                    p.master    = 0.75f;
+                    const auto [tr, rms] = renderKatanaTrace(p);
+                    if (rms < 0.01)
+                    {
+                        std::cerr << "[FAIL] KatanaArtistGen3: voicing " << v << " (var=" << var
+                                  << ", bloom=" << blm << ") unstable or silent (rms=" << rms << ")\n";
+                        return false;
+                    }
+                }
+            }
+        }
+
+        // 2. Measurable difference for VARIATION, BLOOM, and CONTOUR
+        AmpParams baseP;
+        baseP.voicing   = 2; // Crunch
+        baseP.gain      = 0.62f;
+        baseP.volume    = 0.70f;
+        baseP.master    = 0.70f;
+        const auto [baseTr, baseRms] = renderKatanaTrace(baseP);
+
+        AmpParams varP = baseP;
+        varP.variation = true;
+        const auto [varTr, varRms] = renderKatanaTrace(varP);
+
+        AmpParams bloomP = baseP;
+        bloomP.bloom = true;
+        const auto [bloomTr, bloomRms] = renderKatanaTrace(bloomP);
+
+        AmpParams contourP = baseP;
+        contourP.contour = 2; // Contour 2
+        const auto [cntTr, cntRms] = renderKatanaTrace(contourP);
+
+        const double diffVar     = calcDiffRms(baseTr, varTr);
+        const double diffBloom   = calcDiffRms(baseTr, bloomTr);
+        const double diffContour = calcDiffRms(baseTr, cntTr);
+
+        if (diffVar < 0.005 || diffBloom < 0.005 || diffContour < 0.005)
+        {
+            std::cerr << "[FAIL] KatanaArtistGen3: VARIATION/BLOOM/CONTOUR difference too small ("
+                      << diffVar << ", " << diffBloom << ", " << diffContour << ")\n";
+            return false;
+        }
+
+        // 3. POWER CONTROL: Standby (0) -> silence (< -90 dB); 0.5W (1) vs Max (3) stable
+        AmpParams standbyP = baseP;
+        standbyP.powerControl = 0; // Standby
+        const auto [stbyTr, stbyRms] = renderKatanaTrace(standbyP);
+        if (stbyRms < 0.0 || stbyRms >= 3.16e-5) // -90 dB = 3.162e-5
+        {
+            std::cerr << "[FAIL] KatanaArtistGen3: POWER CONTROL Standby not silent (rms=" << stbyRms << ")\n";
+            return false;
+        }
+
+        AmpParams halfWattP = baseP;
+        halfWattP.powerControl = 1; // 0.5W
+        const auto [hwTr, hwRms] = renderKatanaTrace(halfWattP);
+        if (hwRms <= 0.01 || hwRms >= baseRms)
+        {
+            std::cerr << "[FAIL] KatanaArtistGen3: POWER CONTROL 0.5W level unexpected (0.5W=" << hwRms
+                      << ", Max=" << baseRms << ")\n";
+            return false;
+        }
+
+        // 4. SOLO boost + Solo Delay + Internal FX stability
+        AmpParams soloP = baseP;
+        soloP.gain        = 0.30f;
+        soloP.volume      = 0.45f;
+        soloP.master      = 0.55f;
+        const auto [preSoloTr, preSoloRms] = renderKatanaTrace(soloP);
+
+        soloP.soloOn      = true;
+        soloP.soloLevel   = 0.85f;
+        soloP.soloDelay   = 0.35f;
+        const auto [postSoloTr, postSoloRms] = renderKatanaTrace(soloP);
+
+        if (postSoloRms <= preSoloRms * 1.25)
+        {
+            std::cerr << "[FAIL] KatanaArtistGen3: SOLO boost did not increase RMS sufficiently ("
+                      << postSoloRms << " vs " << preSoloRms << ")\n";
+            return false;
+        }
+
+        std::cout << "[PASS] KatanaArtistGen3 (6 AmpTypes x Var/Bloom/Contour diff=" << diffVar << "/"
+                  << diffBloom << "/" << diffContour << ", StandbyRMS=" << stbyRms
+                  << ", SoloGain=" << (postSoloRms / preSoloRms) << "x)\n";
+    }
+    return true;
+}
+
 } // namespace
 
 int main()
@@ -2397,6 +2900,7 @@ int main()
     allPassed &= testPresetManagerV2();
     allPassed &= testModularBoardSprint21();
     allPassed &= testBossRV6Reverb();
+    allPassed &= testAmpCabAndFxLoopSprint23();
 
     return allPassed ? 0 : 1;
 }

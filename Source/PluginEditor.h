@@ -1,6 +1,7 @@
 #pragma once
 
 #include "PluginProcessor.h"
+#include "UI/AmpCabPanelComponent.h"
 #include "UI/BD2LookAndFeel.h"
 #include "UI/FootswitchButton.h"
 #include "UI/LibraryDrawerComponent.h"
@@ -131,6 +132,7 @@ public:
     void paint(juce::Graphics& g) override;
     void paintOverChildren(juce::Graphics& g) override;
     void resized() override;
+    void parentHierarchyChanged() override;
 
     void mouseMove(const juce::MouseEvent& e) override;
     void mouseExit(const juce::MouseEvent& e) override;
@@ -156,6 +158,8 @@ private:
     void openSavePresetAsDialog();
     void setLibraryDrawerOpen(bool open, int targetSlot = -1, bool closeAfterSelect = false);
     [[nodiscard]] juce::Rectangle<int> getModularSlotRect(int slotIndex) const noexcept;
+    [[nodiscard]] juce::Rectangle<int> getStartupBannerRect() const noexcept { return { 240, 616, 500, 64 }; }
+    void syncTopLevelWindowTitle();
     [[nodiscard]] int findSlotAtPoint(juce::Point<int> pt) const noexcept;
     [[nodiscard]] const juce::Image& getChassisCacheForPedal(BossBD2Sim::PedalID id) const noexcept;
     [[nodiscard]] juce::String getActiveReadoutText(int pedalIdx) const;
@@ -163,8 +167,9 @@ private:
     BossBD2SimAudioProcessor& audioProcessor;
     BossBD2Sim::UI::BD2LookAndFeel lookAndFeel;
 
-    // Top header - Row 1 (36 px): Board Overview + Categorized Pedal Selector + Routing/Engine + Library
+    // Top header - Row 1 (36 px): Board Overview + AMP + Categorized Pedal Selector + Routing/Engine + Library
     juce::TextButton routeChainBtn    { "BOARD (8 SLOTS)" };
+    juce::TextButton ampViewBtn       { "AMP" };
     juce::TextButton pedalPrevBtn     { "<" };
     juce::TextButton pedalSelectBtn   { "Select Pedal..." };
     juce::TextButton pedalNextBtn     { ">" };
@@ -177,12 +182,15 @@ private:
     juce::TextButton navPrevPedalBtn { "<" };
     juce::TextButton navNextPedalBtn { ">" };
 
-    // Top header - Row 2 (40 px): Presets v2 + Trim
-    juce::TextButton presetPrevBtn { "<" };
-    juce::TextButton presetNameBtn { "Classic Blues" };
-    juce::TextButton presetNextBtn { ">" };
-    juce::TextButton presetSaveBtn { "SAVE" };
-    juce::TextButton presetMenuBtn { "..." };
+    // Top header - Row 2 (40 px): Presets v2 + Quick AMP/CAB/FX LOOP pills + Trim
+    juce::TextButton presetPrevBtn     { "<" };
+    juce::TextButton presetNameBtn     { "Classic Blues" };
+    juce::TextButton presetNextBtn     { ">" };
+    juce::TextButton presetSaveBtn     { "SAVE" };
+    juce::TextButton presetMenuBtn     { "..." };
+    juce::TextButton ampTogglePillBtn  { "AMP: OFF" };
+    juce::TextButton cabTogglePillBtn  { "CAB: OFF" };
+    juce::TextButton fxLoopPillBtn     { "FX LOOP: OFF" };
     juce::Slider inputTrimSlider;
     juce::TextButton trimDownBtn { "-" };
     juce::TextButton trimUpBtn   { "+" };
@@ -399,12 +407,19 @@ private:
     juce::String lastReadoutCe2;
     juce::String lastReadoutDm2;
 
-    // Modular 2x4 board slot overlays & collapsible Library drawer
+    // Modular 2x4 board slot overlays, collapsible Library drawer & AMP/CAB stage panel
     std::array<std::unique_ptr<BossBD2Sim::UI::EmptySlotCard>, BossBD2Sim::kNumModularSlots> emptySlotCards;
     std::array<std::unique_ptr<BossBD2Sim::UI::SlotHoverBar>, BossBD2Sim::kNumModularSlots>  slotHoverBars;
     BossBD2Sim::UI::LibraryDrawerComponent libraryDrawer;
+    BossBD2Sim::UI::AmpCabPanelComponent ampCabPanel;
 
     std::array<BossBD2Sim::PedalID, BossBD2Sim::kNumModularSlots> lastSlotIds {};
+    bool ampViewOpen          = true;
+    int startupBannerTicks    = 90;
+    bool windowTitleSynced    = false;
+    bool lastAmpEnabled       = false;
+    bool lastCabEnabled       = false;
+    int lastFxLoopMode        = 0;
     bool libraryOpen          = false;
     bool closeLibraryOnSelect = false;
     int libraryTargetSlot     = -1;
