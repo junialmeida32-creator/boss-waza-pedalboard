@@ -9,6 +9,7 @@
 #include "BossMO2.h"
 #include "BossPX1.h"
 #include "BossRT2.h"
+#include "BossRV6.h"
 #include "BossTU3w.h"
 #include "BossXS1.h"
 #include "IPedalEffect.h"
@@ -56,10 +57,12 @@ public:
     [[nodiscard]] BossDC2w* getDC2w() noexcept { return dc2wPedal; }
     [[nodiscard]] BossRT2*  getRT2()  noexcept { return rt2Pedal; }
     [[nodiscard]] BossDM2w* getDM2w() noexcept { return dm2wPedal; }
+    [[nodiscard]] BossRV6*  getRV6()  noexcept { return rv6Pedal; }
 
     [[nodiscard]] const BossTU3w* getTU3w() const noexcept { return tu3wPedal; }
     [[nodiscard]] const BossCP1X* getCP1X() const noexcept { return cp1xPedal; }
     [[nodiscard]] const BossRT2*  getRT2()  const noexcept { return rt2Pedal; }
+    [[nodiscard]] const BossRV6*  getRV6()  const noexcept { return rv6Pedal; }
 
 private:
     enum class FadePhase
@@ -89,6 +92,7 @@ private:
     BossDC2w* dc2wPedal = nullptr;
     BossRT2*  rt2Pedal  = nullptr;
     BossDM2w* dm2wPedal = nullptr;
+    BossRV6*  rv6Pedal  = nullptr;
 
     std::array<PedalID, kNumModularSlots> activeSlots  = kDefaultModularSlots;
     std::array<PedalID, kNumModularSlots> pendingSlots = kDefaultModularSlots;

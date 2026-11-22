@@ -10,7 +10,7 @@ namespace BossBD2Sim::Presets
 namespace
 {
 
-constexpr int kAllChainIdx = 11;
+constexpr int kAllChainIdx = 12;
 
 struct DefaultParamEntry
 {
@@ -18,7 +18,7 @@ struct DefaultParamEntry
     float neutralValue;
 };
 
-constexpr std::array<DefaultParamEntry, 62> kAllParamDefaults {{
+constexpr std::array<DefaultParamEntry, 67> kAllParamDefaults {{
     // BD-2w + Global (8)
     { "gain",             0.5f },
     { "tone",             0.5f },
@@ -95,6 +95,13 @@ constexpr std::array<DefaultParamEntry, 62> kAllParamDefaults {{
     { "rt2_speed",        0.0f },
     { "rt2_bypass",       1.0f },
 
+    // RV-6 (5)
+    { "rv6_e_level",      0.38f },
+    { "rv6_tone",         0.55f },
+    { "rv6_time",         0.48f },
+    { "rv6_mode",         1.0f },
+    { "rv6_bypass",       1.0f },
+
     // Modular Board 8 Slots (8) — default: TU3W, CP1X, BP1W, BD2W, PX1, CE2W, RT2, DM2W
     { "slot_0_id", static_cast<float>(static_cast<int>(BossBD2Sim::kDefaultModularSlots[0])) },
     { "slot_1_id", static_cast<float>(static_cast<int>(BossBD2Sim::kDefaultModularSlots[1])) },
@@ -113,7 +120,7 @@ const std::vector<std::pair<const char*, float>>& getFactoryPresetOverrides(int 
 
     auto slotVal = [](PID id) noexcept -> float { return static_cast<float>(static_cast<int>(id)); };
 
-    static const std::array<std::vector<Pair>, 14> kPresets {{
+    static const std::array<std::vector<Pair>, 18> kPresets {{
         // 0: Init (Clean Board) — Classic 8 slots (no XS-1 -> <0.2 ms), all bypassed
         {},
 
@@ -223,6 +230,50 @@ const std::vector<std::pair<const char*, float>>& getFactoryPresetOverrides(int 
             { "dc2w_bypass", 0.0f }, { "dc2w_mode", 1.0f }, { "dc2w_button", 3.0f },
             { "rt2_bypass", 0.0f }, { "rt2_mode", 0.0f }, { "rt2_speed", 0.0f }, { "rt2_level", 0.56f }, { "rt2_drive", 0.22f }, { "rt2_slow", 0.42f }, { "rt2_fast", 0.68f },
             { "dm2wBypass", 0.0f }, { "dm2wMode", 1.0f }, { "dm2wRepeatRate", 0.58f }, { "dm2wEcho", 0.48f }, { "dm2wIntensity", 0.46f }
+        },
+
+        // 14: Studio Room Blues (BP-1W NAT + BD-2w + RV-6 Room) -> mounts RV-6 in Slot 7
+        {
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::CP1X) },
+            { "slot_2_id", slotVal(PID::BP1W) }, { "slot_3_id", slotVal(PID::BD2W) },
+            { "slot_4_id", slotVal(PID::PX1) },  { "slot_5_id", slotVal(PID::CE2W) },
+            { "slot_6_id", slotVal(PID::DM2W) }, { "slot_7_id", slotVal(PID::RV6) },
+            { "bp1wBypass", 0.0f }, { "bp1wMode", 1.0f }, { "bp1wLevel", 0.54f }, { "bp1wGain", 0.36f },
+            { "bypass", 0.0f }, { "wazaMode", 0.0f }, { "gain", 0.46f }, { "tone", 0.52f }, { "level", 0.54f },
+            { "rv6_bypass", 0.0f }, { "rv6_mode", 0.0f }, { "rv6_e_level", 0.34f }, { "rv6_tone", 0.58f }, { "rv6_time", 0.36f }
+        },
+
+        // 15: Cathedral Hall Clean (CP-1X + DC-2W + RV-6 Hall, com MO-2 e RT-2 montados no board, sem XS-1)
+        {
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::CP1X) },
+            { "slot_2_id", slotVal(PID::MO2) },  { "slot_3_id", slotVal(PID::BP1W) },
+            { "slot_4_id", slotVal(PID::DC2W) }, { "slot_5_id", slotVal(PID::DM2W) },
+            { "slot_6_id", slotVal(PID::RT2) },  { "slot_7_id", slotVal(PID::RV6) },
+            { "cp1xBypass", 0.0f }, { "cp1xLevel", 0.54f }, { "cp1xAttack", 0.45f }, { "cp1xRatio", 0.35f }, { "cp1xComp", 0.42f },
+            { "dc2w_bypass", 0.0f }, { "dc2w_mode", 0.0f }, { "dc2w_button", 0.0f },
+            { "rv6_bypass", 0.0f }, { "rv6_mode", 1.0f }, { "rv6_e_level", 0.46f }, { "rv6_tone", 0.60f }, { "rv6_time", 0.62f }
+        },
+
+        // 16: Vintage Spring Surf (BP-1W RE + RV-6 Spring) -> mounts RV-6 in Slot 7
+        {
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::CP1X) },
+            { "slot_2_id", slotVal(PID::BP1W) }, { "slot_3_id", slotVal(PID::BD2W) },
+            { "slot_4_id", slotVal(PID::PX1) },  { "slot_5_id", slotVal(PID::CE2W) },
+            { "slot_6_id", slotVal(PID::DM2W) }, { "slot_7_id", slotVal(PID::RV6) },
+            { "bp1wBypass", 0.0f }, { "bp1wMode", 0.0f }, { "bp1wLevel", 0.56f }, { "bp1wGain", 0.40f },
+            { "rv6_bypass", 0.0f }, { "rv6_mode", 3.0f }, { "rv6_e_level", 0.48f }, { "rv6_tone", 0.64f }, { "rv6_time", 0.45f }
+        },
+
+        // 17: Celestial Shimmer Pad (CP-1X + DC-2W SDD-320 + DM-2w Custom + RV-6 Shimmer)
+        {
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::CP1X) },
+            { "slot_2_id", slotVal(PID::MO2) },  { "slot_3_id", slotVal(PID::BP1W) },
+            { "slot_4_id", slotVal(PID::BD2W) }, { "slot_5_id", slotVal(PID::DC2W) },
+            { "slot_6_id", slotVal(PID::DM2W) }, { "slot_7_id", slotVal(PID::RV6) },
+            { "cp1xBypass", 0.0f }, { "cp1xLevel", 0.54f }, { "cp1xAttack", 0.46f }, { "cp1xRatio", 0.38f }, { "cp1xComp", 0.46f },
+            { "dc2w_bypass", 0.0f }, { "dc2w_mode", 1.0f }, { "dc2w_button", 2.0f },
+            { "dm2wBypass", 0.0f }, { "dm2wMode", 1.0f }, { "dm2wRepeatRate", 0.58f }, { "dm2wEcho", 0.42f }, { "dm2wIntensity", 0.44f },
+            { "rv6_bypass", 0.0f }, { "rv6_mode", 4.0f }, { "rv6_e_level", 0.52f }, { "rv6_tone", 0.58f }, { "rv6_time", 0.72f }
         }
     }};
 
@@ -284,7 +335,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
         juce::StringArray{
             "TU-3W Only", "XS-1 Only", "CP-1X Only", "MO-2 Only", "BP-1W Only",
             "BD-2w Only", "PX-1 Only", "CE-2w Only", "DC-2W Only", "RT-2 Only",
-            "DM-2w Only", "All (Chain)"
+            "DM-2w Only", "RV-6 Only", "All (Chain)"
         },
         kAllChainIdx));
 
@@ -567,10 +618,40 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
         "RT-2 Bypass",
         true));
 
+    // RV-6 Reverb parameters
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "rv6_e_level", 1 },
+        "RV-6 E.LEVEL",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.38f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "rv6_tone", 1 },
+        "RV-6 TONE",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.55f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "rv6_time", 1 },
+        "RV-6 TIME",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.48f));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "rv6_mode", 1 },
+        "RV-6 MODE",
+        juce::StringArray{ "Room", "Hall", "Plate", "Spring", "Shimmer" },
+        1));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "rv6_bypass", 1 },
+        "RV-6 Bypass",
+        true));
+
     // Modular 8-Slot Routing Parameters (slot_0_id .. slot_7_id)
     const juce::StringArray slotChoices {
         "Empty", "TU-3W", "XS-1", "CP-1X", "MO-2", "BP-1W",
-        "BD-2w", "PX-1", "CE-2w", "DC-2W", "RT-2", "DM-2w"
+        "BD-2w", "PX-1", "CE-2w", "DC-2W", "RT-2", "DM-2w", "RV-6"
     };
 
     for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
@@ -639,7 +720,11 @@ void PresetManager::buildFactoryPresets()
         { "Eb Half-Step Drop",    "Pitch & Overtone",    true, 10, {} },
         { "12-String Shimmer",    "Pitch & Overtone",    true, 11, {} },
         { "Sub-Octave Blues",     "Pitch & Overtone",    true, 12, {} },
-        { "Organ Overtone Pad",   "Pitch & Overtone",    true, 13, {} }
+        { "Organ Overtone Pad",   "Pitch & Overtone",    true, 13, {} },
+        { "Studio Room Blues",    "Delay & Reverb",      true, 14, {} },
+        { "Cathedral Hall Clean", "Delay & Reverb",      true, 15, {} },
+        { "Vintage Spring Surf",  "Delay & Reverb",      true, 16, {} },
+        { "Celestial Shimmer Pad","Delay & Reverb",      true, 17, {} }
     };
 }
 

@@ -72,6 +72,12 @@ BossBD2SimAudioProcessor::BossBD2SimAudioProcessor()
     rt2SpeedParam  = apvts.getRawParameterValue("rt2_speed");
     rt2BypassParam = apvts.getRawParameterValue("rt2_bypass");
 
+    rv6ELevelParam = apvts.getRawParameterValue("rv6_e_level");
+    rv6ToneParam   = apvts.getRawParameterValue("rv6_tone");
+    rv6TimeParam   = apvts.getRawParameterValue("rv6_time");
+    rv6ModeParam   = apvts.getRawParameterValue("rv6_mode");
+    rv6BypassParam = apvts.getRawParameterValue("rv6_bypass");
+
     for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
     {
         slotIdParams[static_cast<std::size_t>(s)] =
@@ -89,8 +95,9 @@ BossBD2SimAudioProcessor::BossBD2SimAudioProcessor()
     dc2wPedal = modularBoard.getDC2w();
     rt2Pedal  = modularBoard.getRT2();
     dm2wPedal = modularBoard.getDM2w();
+    rv6Pedal  = modularBoard.getRV6();
 
-    presetManager.loadFactoryPreset(3, false); // Classic Blues default 8-slot board (<0.2 ms)
+    presetManager.loadFactoryPreset(15, false); // Cathedral Hall Clean (8 slots com RV-6, DC-2W, MO-2 e RT-2)
     modularBoard.setInitialSlots(presetManager.getCurrentSlots());
 }
 
@@ -323,6 +330,16 @@ void BossBD2SimAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         rt2Pedal->setBypassed(rt2BypassParam->load(std::memory_order_relaxed) >= 0.5f);
     }
 
+    if (rv6Pedal != nullptr)
+    {
+        rv6Pedal->setELevel(rv6ELevelParam->load(std::memory_order_relaxed));
+        rv6Pedal->setTone(rv6ToneParam->load(std::memory_order_relaxed));
+        rv6Pedal->setTime(rv6TimeParam->load(std::memory_order_relaxed));
+        const int rvMode = juce::jlimit(0, 4, juce::roundToInt(rv6ModeParam->load(std::memory_order_relaxed)));
+        rv6Pedal->setMode(static_cast<BossBD2Sim::DSP::BossRV6::Mode>(rvMode));
+        rv6Pedal->setBypassed(rv6BypassParam->load(std::memory_order_relaxed) >= 0.5f);
+    }
+
     const int routing = juce::jlimit(0,
                                      static_cast<int>(BossBD2Sim::PedalRoute::AllChain),
                                      juce::roundToInt(pedalRoutingParam->load(std::memory_order_relaxed)));
@@ -349,7 +366,8 @@ void BossBD2SimAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         case BossBD2Sim::PedalRoute::CE2w: processSolo(ce2wPedal); break;
         case BossBD2Sim::PedalRoute::DC2w: processSolo(dc2wPedal); break;
         case BossBD2Sim::PedalRoute::RT2:  processSolo(rt2Pedal);  break;
-        case BossBD2Sim::PedalRoute::DM2w:     processSolo(dm2wPedal); break;
+        case BossBD2Sim::PedalRoute::DM2w: processSolo(dm2wPedal); break;
+        case BossBD2Sim::PedalRoute::RV6:  processSolo(rv6Pedal);  break;
         case BossBD2Sim::PedalRoute::AllChain:
         default:
         {

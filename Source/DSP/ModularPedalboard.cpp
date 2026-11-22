@@ -30,6 +30,7 @@ ModularPedalboard::ModularPedalboard()
     dc2wPedal = create.template operator()<BossDC2w>(PedalID::DC2W);
     rt2Pedal  = create.template operator()<BossRT2>(PedalID::RT2);
     dm2wPedal = create.template operator()<BossDM2w>(PedalID::DM2W);
+    rv6Pedal  = create.template operator()<BossRV6>(PedalID::RV6);
 }
 
 void ModularPedalboard::prepare(double sampleRate, int maxBlockSize, int numChannels)

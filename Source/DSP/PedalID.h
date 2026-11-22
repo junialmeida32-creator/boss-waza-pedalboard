@@ -21,11 +21,12 @@ enum class PedalID : int
     DC2W  = 9,
     RT2   = 10,
     DM2W  = 11,
-    Count = 12
+    RV6   = 12,
+    Count = 13
 };
 
 constexpr int kNumModularSlots = 8;
-constexpr int kNumPedalModels  = 11;
+constexpr int kNumPedalModels  = 12;
 
 constexpr std::array<const char*, kNumModularSlots> kSlotParamIds {{
     "slot_0_id",
@@ -73,7 +74,8 @@ constexpr std::array<PedalMetadata, kNumPedalModels> kPedalCatalog {{
     { PedalID::CE2W, "CE-2w", "CE-2w Chorus",           "MODULATION",       "BBD Analog Chorus & CE-1 Vibrato",  "ce2wBypass",  0xff4cc4e8u, 0xff1f6580u },
     { PedalID::DC2W, "DC-2W", "DC-2W Dimension C",      "MODULATION",       "4-Mode Spatial S / SDD-320 Chorus", "dc2w_bypass", 0xffb38cf5u, 0xff5a3787u },
     { PedalID::RT2,  "RT-2",  "RT-2 Rotary Ensemble",   "MODULATION",       "Rotary Horn/Drum Cabinet Sim",      "rt2_bypass",  0xffdbd0b4u, 0xff756541u },
-    { PedalID::DM2W, "DM-2w", "DM-2w Analog Delay",     "DELAY & REVERB",   "BBD Warm Echo (Std 300 / Cust 800)","dm2wBypass",  0xffe6434au, 0xff851a1fu }
+    { PedalID::DM2W, "DM-2w", "DM-2w Analog Delay",     "DELAY & REVERB",   "BBD Warm Echo (Std 300 / Cust 800)","dm2wBypass",  0xffe6434au, 0xff851a1fu },
+    { PedalID::RV6,  "RV-6",  "RV-6 Digital Reverb",    "DELAY & REVERB",   "5-Mode Studio Hall/Plate/Spring",   "rv6_bypass",  0xff9099a4u, 0xff454d58u }
 }};
 
 inline constexpr const PedalMetadata* getPedalMetadata(PedalID id) noexcept

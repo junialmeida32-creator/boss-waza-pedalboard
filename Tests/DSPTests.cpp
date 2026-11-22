@@ -7,6 +7,7 @@
 #include "DSP/BossCE2w.h"
 #include "DSP/BossDC2w.h"
 #include "DSP/BossRT2.h"
+#include "DSP/BossRV6.h"
 #include "DSP/BossMO2.h"
 #include "DSP/BossDM2w.h"
 #include "DSP/ModularPedalboard.h"
@@ -1665,17 +1666,17 @@ bool testPresetManagerV2()
     auto& apvts = proc.apvts;
     PresetManager pm(apvts, tempDir);
 
-    // 1. Verify exact 62-parameter count + full round-trip XML serialization
+    // 1. Verify exact 67-parameter count + full round-trip XML serialization
     std::vector<juce::String> allIds = PresetManager::getAllMusicalParameterIds();
     allIds.emplace_back("pedalRouting");
-    if (allIds.size() != 62)
+    if (allIds.size() != 67)
     {
-        std::cerr << "[FAIL] PresetManagerV2: expected 62 parameters, got " << allIds.size() << "\n";
+        std::cerr << "[FAIL] PresetManagerV2: expected 67 parameters, got " << allIds.size() << "\n";
         return false;
     }
 
     std::vector<std::pair<juce::String, float>> customValues;
-    customValues.reserve(62);
+    customValues.reserve(67);
     int distinctSlotChoice = 1;
     for (std::size_t i = 0; i < allIds.size(); ++i)
     {
@@ -1715,7 +1716,7 @@ bool testPresetManagerV2()
         customValues.emplace_back(id, actualSet);
     }
 
-    if (!pm.saveUserPreset("RoundTrip62"))
+    if (!pm.saveUserPreset("RoundTrip67"))
     {
         std::cerr << "[FAIL] PresetManagerV2: saveUserPreset failed\n";
         return false;
@@ -1731,7 +1732,7 @@ bool testPresetManagerV2()
     if (auto xml = juce::XmlDocument::parse(savedFile))
     {
         if (xml->getStringAttribute("schemaVersion") != "3"
-            || xml->getStringAttribute("presetName") != "RoundTrip62"
+            || xml->getStringAttribute("presetName") != "RoundTrip67"
             || xml->getStringAttribute("category") != "User Presets"
             || xml->getStringAttribute("isFactory") != "false")
         {
@@ -1779,13 +1780,14 @@ bool testPresetManagerV2()
         || apvts.getRawParameterValue("mo2_bypass")->load() < 0.5f
         || apvts.getRawParameterValue("dc2w_bypass")->load() < 0.5f
         || apvts.getRawParameterValue("rt2_bypass")->load() < 0.5f
-        || apvts.getRawParameterValue("dm2wBypass")->load() < 0.5f)
+        || apvts.getRawParameterValue("dm2wBypass")->load() < 0.5f
+        || apvts.getRawParameterValue("rv6_bypass")->load() < 0.5f)
     {
         std::cerr << "[FAIL] PresetManagerV2: pedal state leaked from previous preset\n";
         return false;
     }
 
-    // 3. Process audio through all 14 factory presets cleanly (zero NaN / Inf)
+    // 3. Process audio through all 18 factory presets cleanly (zero NaN / Inf)
     PedalboardChain chain;
     auto* tu3 = chain.addPedal<BossTU3w>();
     auto* xs1 = chain.addPedal<BossXS1>();
@@ -1798,12 +1800,13 @@ bool testPresetManagerV2()
     auto* dc2 = chain.addPedal<BossDC2w>();
     auto* rt2 = chain.addPedal<BossRT2>();
     auto* dm2 = chain.addPedal<BossDM2w>();
+    auto* rv6 = chain.addPedal<BossRV6>();
     chain.prepare(kSampleRate, kBlockSize, 2);
 
     const int numFactory = pm.getNumFactoryPresets();
-    if (numFactory != 14)
+    if (numFactory != 18)
     {
-        std::cerr << "[FAIL] PresetManagerV2: expected 14 factory presets, got " << numFactory << "\n";
+        std::cerr << "[FAIL] PresetManagerV2: expected 18 factory presets, got " << numFactory << "\n";
         return false;
     }
 
@@ -1870,6 +1873,25 @@ bool testPresetManagerV2()
         dm2->setEcho(apvts.getRawParameterValue("dm2wEcho")->load());
         dm2->setIntensity(apvts.getRawParameterValue("dm2wIntensity")->load());
         dm2->setBypassed(apvts.getRawParameterValue("dm2wBypass")->load() >= 0.5f);
+        rv6->setELevel(apvts.getRawParameterValue("rv6_e_level")->load());
+        rv6->setTone(apvts.getRawParameterValue("rv6_tone")->load());
+        rv6->setTime(apvts.getRawParameterValue("rv6_time")->load());
+        rv6->setMode(static_cast<BossRV6::Mode>(juce::roundToInt(apvts.getRawParameterValue("rv6_mode")->load())));
+        rv6->setBypassed(apvts.getRawParameterValue("rv6_bypass")->load() >= 0.5f);
+
+        if (fIdx == 15)
+        {
+            const auto& catSlots = pm.getCurrentSlots();
+            if (catSlots[7] != BossBD2Sim::PedalID::RV6
+                || pm.findPedalSlot(BossBD2Sim::PedalID::DC2W) < 0
+                || pm.findPedalSlot(BossBD2Sim::PedalID::MO2) < 0
+                || pm.findPedalSlot(BossBD2Sim::PedalID::RT2) < 0
+                || pm.findPedalSlot(BossBD2Sim::PedalID::XS1) >= 0)
+            {
+                std::cerr << "[FAIL] PresetManagerV2: Cathedral Hall Clean slot layout unexpected\n";
+                return false;
+            }
+        }
 
         for (int b = 0; b < 4; ++b)
         {
@@ -1939,7 +1961,8 @@ bool testPresetManagerV2()
 
     if (!pm.applyXmlState(v1Xml, true)
         || std::abs(apvts.getRawParameterValue("gain")->load() - 0.77f) > 1e-4f
-        || apvts.getRawParameterValue("mo2_bypass")->load() < 0.5f)
+        || apvts.getRawParameterValue("mo2_bypass")->load() < 0.5f
+        || apvts.getRawParameterValue("rv6_bypass")->load() < 0.5f)
     {
         std::cerr << "[FAIL] PresetManagerV2: v1 XML backwards-compatibility check failed\n";
         return false;
@@ -1952,7 +1975,7 @@ bool testPresetManagerV2()
         return false;
     }
 
-    std::cout << "[PASS] PresetManagerV2 (62-param round-trip, 14 factory presets, isolation, dirty/revert/init, v1 compat)\n";
+    std::cout << "[PASS] PresetManagerV2 (67-param round-trip, 18 factory presets, isolation, dirty/revert/init, v1 compat)\n";
     return true;
 }
 
@@ -2152,6 +2175,203 @@ bool testModularBoardSprint21()
     return true;
 }
 
+bool testBossRV6Reverb()
+{
+    using namespace BossBD2Sim::DSP;
+
+    BossRV6 rv6;
+    rv6.prepare(kSampleRate, kBlockSize, 2);
+
+    // 1. Latency = 0 and bit-transparent bypass
+    if (rv6.getLatencySamples() != 0)
+    {
+        std::cerr << "[FAIL] BossRV6: expected 0 latency samples, got " << rv6.getLatencySamples() << "\n";
+        return false;
+    }
+
+    rv6.setBypassed(true);
+    rv6.reset();
+    juce::AudioBuffer<float> bypBuf(2, kBlockSize);
+    float maxBypDiff = 0.0f;
+    for (int i = 0; i < kBlockSize; ++i)
+    {
+        const float x = 0.25f * std::sin(2.0f * std::numbers::pi_v<float> * 330.0f
+                                        * static_cast<float>(i) / static_cast<float>(kSampleRate));
+        bypBuf.setSample(0, i, x);
+        bypBuf.setSample(1, i, x);
+    }
+    juce::AudioBuffer<float> refBuf;
+    refBuf.makeCopyOf(bypBuf);
+    rv6.process(bypBuf);
+    for (int i = 0; i < kBlockSize; ++i)
+        maxBypDiff = std::max(maxBypDiff, std::abs(bypBuf.getSample(0, i) - refBuf.getSample(0, i)));
+
+    if (maxBypDiff > 1e-6f)
+    {
+        std::cerr << "[FAIL] BossRV6: bypass was not transparent (maxDiff=" << maxBypDiff << ")\n";
+        return false;
+    }
+
+    // 2. Stability across all 5 modes (including Shimmer with TIME = 1.0)
+    rv6.setBypassed(false);
+    for (int m = 0; m < 5; ++m)
+    {
+        rv6.setMode(static_cast<BossRV6::Mode>(m));
+        rv6.setELevel(0.65f);
+        rv6.setTone(m == 4 ? 0.85f : 0.60f);
+        rv6.setTime(m == 4 ? 1.00f : 0.72f);
+        rv6.reset();
+
+        double tailEnergy = 0.0;
+        juce::AudioBuffer<float> modeBuf(2, kBlockSize);
+        for (int blk = 0; blk < 120; ++blk)
+        {
+            for (int i = 0; i < kBlockSize; ++i)
+            {
+                const int globalIdx = blk * kBlockSize + i;
+                const float dry = (globalIdx < 4800)
+                    ? 0.22f * std::sin(2.0f * std::numbers::pi_v<float> * 261.63f
+                                       * static_cast<float>(globalIdx) / static_cast<float>(kSampleRate))
+                    : 0.0f;
+                modeBuf.setSample(0, i, dry);
+                modeBuf.setSample(1, i, dry);
+            }
+
+            rv6.process(modeBuf);
+
+            for (int i = 0; i < kBlockSize; ++i)
+            {
+                const float l = modeBuf.getSample(0, i);
+                const float r = modeBuf.getSample(1, i);
+                if (!std::isfinite(l) || !std::isfinite(r) || std::abs(l) > 2.5f || std::abs(r) > 2.5f)
+                {
+                    std::cerr << "[FAIL] BossRV6: instability/clipping in mode " << m << " at block " << blk << "\n";
+                    return false;
+                }
+                if (blk >= 25 && blk < 60)
+                    tailEnergy += static_cast<double>(l) * l + static_cast<double>(r) * r;
+            }
+        }
+
+        const double tailRms = std::sqrt(tailEnergy / static_cast<double>(35 * kBlockSize * 2));
+        if (tailRms < 1e-4)
+        {
+            std::cerr << "[FAIL] BossRV6: missing wet tail in mode " << m << " (rms=" << tailRms << ")\n";
+            return false;
+        }
+    }
+
+    // 3. Decay tail scaling: TIME=0.85 >> TIME=0.15
+    auto measureDecayTailRms = [&](float timeSetting) -> double
+    {
+        rv6.setMode(BossRV6::Mode::Hall);
+        rv6.setELevel(0.60f);
+        rv6.setTone(0.55f);
+        rv6.setTime(timeSetting);
+        rv6.setBypassed(false);
+        rv6.reset();
+
+        double energy = 0.0;
+        int count     = 0;
+        juce::AudioBuffer<float> buf(2, kBlockSize);
+        for (int blk = 0; blk < 150; ++blk)
+        {
+            for (int i = 0; i < kBlockSize; ++i)
+            {
+                const int idx = blk * kBlockSize + i;
+                const float s = (idx < 2400)
+                    ? 0.25f * std::sin(2.0f * std::numbers::pi_v<float> * 220.0f
+                                       * static_cast<float>(idx) / static_cast<float>(kSampleRate))
+                    : 0.0f;
+                buf.setSample(0, i, s);
+                buf.setSample(1, i, s);
+            }
+            rv6.process(buf);
+
+            if (blk >= 45 && blk < 140)
+            {
+                for (int i = 0; i < kBlockSize; ++i)
+                {
+                    const float l = buf.getSample(0, i);
+                    const float r = buf.getSample(1, i);
+                    energy += static_cast<double>(l) * l + static_cast<double>(r) * r;
+                    count += 2;
+                }
+            }
+        }
+        return std::sqrt(energy / static_cast<double>(std::max(1, count)));
+    };
+
+    const double shortTailRms = measureDecayTailRms(0.15f);
+    const double longTailRms  = measureDecayTailRms(0.85f);
+    if (longTailRms <= shortTailRms * 3.0)
+    {
+        std::cerr << "[FAIL] BossRV6: decay tail did not scale with TIME (short=" << shortTailRms
+                  << ", long=" << longTailRms << ")\n";
+        return false;
+    }
+
+    // 4. Stereo decorrelation without mono phase cancellation on identical dual-mono input
+    rv6.setMode(BossRV6::Mode::Hall);
+    rv6.setELevel(0.65f);
+    rv6.setTone(0.58f);
+    rv6.setTime(0.60f);
+    rv6.setBypassed(false);
+    rv6.reset();
+
+    double sumLSq   = 0.0;
+    double sumRSq   = 0.0;
+    double sumDiffSq = 0.0;
+    double sumMonoSq = 0.0;
+    int stereoCount  = 0;
+
+    juce::AudioBuffer<float> stBuf(2, kBlockSize);
+    for (int blk = 0; blk < 90; ++blk)
+    {
+        for (int i = 0; i < kBlockSize; ++i)
+        {
+            const int idx = blk * kBlockSize + i;
+            const float x = (idx < 3600)
+                ? 0.25f * std::sin(2.0f * std::numbers::pi_v<float> * 196.0f
+                                   * static_cast<float>(idx) / static_cast<float>(kSampleRate))
+                : 0.0f;
+            stBuf.setSample(0, i, x);
+            stBuf.setSample(1, i, x);
+        }
+        rv6.process(stBuf);
+
+        if (blk >= 12)
+        {
+            for (int i = 0; i < kBlockSize; ++i)
+            {
+                const double l = stBuf.getSample(0, i);
+                const double r = stBuf.getSample(1, i);
+                const double m = 0.5 * (l + r);
+                sumLSq    += l * l;
+                sumRSq    += r * r;
+                sumDiffSq += (l - r) * (l - r);
+                sumMonoSq += m * m;
+                ++stereoCount;
+            }
+        }
+    }
+
+    const double avgChanRms = 0.5 * (std::sqrt(sumLSq / stereoCount) + std::sqrt(sumRSq / stereoCount));
+    const double diffRms    = std::sqrt(sumDiffSq / stereoCount);
+    const double monoRms    = std::sqrt(sumMonoSq / stereoCount);
+
+    if (diffRms < 0.005 || monoRms <= 0.55 * avgChanRms)
+    {
+        std::cerr << "[FAIL] BossRV6: stereo decorrelation/mono sum check failed (diffRms=" << diffRms
+                  << ", monoRms=" << monoRms << ", avgChan=" << avgChanRms << ")\n";
+        return false;
+    }
+
+    std::cout << "[PASS] BossRV6Reverb (5 modes + Shimmer TIME=1.0 stable, shortTail=" << shortTailRms
+              << ", longTail=" << longTailRms << ", stereoDiff=" << diffRms << ", monoRms=" << monoRms << ")\n";
+    return true;
+}
+
 } // namespace
 
 int main()
@@ -2176,6 +2396,7 @@ int main()
     allPassed &= testMO2MultiOvertoneAndModChain();
     allPassed &= testPresetManagerV2();
     allPassed &= testModularBoardSprint21();
+    allPassed &= testBossRV6Reverb();
 
     return allPassed ? 0 : 1;
 }

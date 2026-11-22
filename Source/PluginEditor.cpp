@@ -130,7 +130,9 @@ float getBossGlyphAdvance(juce::juce_wchar c, float capH) noexcept
         case 'y': return capH * 0.78f;
         case 'E':
         case 'T':
-        case '2': return capH * 0.82f;
+        case 'V':
+        case '2':
+        case '6': return capH * 0.82f;
         case 'R': return capH * 0.86f;
         case 'C':
         case 'D': return capH * 0.88f;
@@ -390,6 +392,28 @@ void drawBossGlyph(juce::Graphics& g,
             p.lineTo(x0 + w, xh);
             p.startNewSubPath(x0 + w, xh);
             p.lineTo(x0 + w, bot);
+            break;
+        }
+        case 'V':
+            p.startNewSubPath(x0, y);
+            p.lineTo(x0 + w * 0.50f, bot);
+            p.lineTo(x0 + w, y);
+            break;
+        case '6':
+        {
+            const float r    = capH * 0.14f;
+            const float mid6 = y + capH * 0.48f;
+            p.startNewSubPath(x0 + w * 0.92f, y + r * 0.6f);
+            p.lineTo(x0 + w - r, y);
+            p.lineTo(x0 + r, y);
+            p.lineTo(x0, y + r);
+            p.lineTo(x0, bot - r);
+            p.lineTo(x0 + r, bot);
+            p.lineTo(x0 + w - r, bot);
+            p.lineTo(x0 + w, bot - r);
+            p.lineTo(x0 + w, mid6 + r);
+            p.lineTo(x0 + w - r, mid6);
+            p.lineTo(x0, mid6);
             break;
         }
         case 'v':
@@ -1994,7 +2018,8 @@ enum class PedalVisualType
     DM2w,
     DC2w,
     RT2,
-    MO2
+    MO2,
+    RV6
 };
 
 struct ChassisTheme
@@ -2123,14 +2148,14 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         drawSideJack(382.0f, 354.0f + yOff, false, true);
         drawThumbscrew(false);
     }
-    else if (theme.type == PedalVisualType::DC2w)
+    else if (theme.type == PedalVisualType::DC2w || theme.type == PedalVisualType::RV6)
     {
-        // DC-2W hardware: dual chrome stereo outputs + dual chrome stereo inputs + silver Waza screw
+        // DC-2W & RV-6 hardware: dual chrome stereo outputs + dual chrome stereo inputs
         drawSideJack(44.0f,  300.0f + yOff, true, true);
         drawSideJack(44.0f,  336.0f + yOff, true, true);
         drawSideJack(382.0f, 300.0f + yOff, false, true);
         drawSideJack(382.0f, 336.0f + yOff, false, true);
-        drawThumbscrew(true);
+        drawThumbscrew(theme.type == PedalVisualType::DC2w);
     }
     else if (theme.type == PedalVisualType::RT2)
     {
@@ -2605,6 +2630,98 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
 
         drawBossDM2wTypography(g, theme.silkscreen, yOff);
     }
+    else if (theme.type == PedalVisualType::RV6)
+    {
+        // RV-6 widened charcoal-black recessed control plate with crisp white ink
+        const juce::Rectangle<float> rvPlate(68.0f, 62.0f + yOff, 304.0f, 224.0f);
+        juce::ColourGradient rvPlateGrad(
+            juce::Colour(0xff23272e), rvPlate.getX(), rvPlate.getY(),
+            juce::Colour(0xff13161b), rvPlate.getX(), rvPlate.getBottom(),
+            false);
+        g.setGradientFill(rvPlateGrad);
+        g.fillRoundedRectangle(rvPlate, 7.0f);
+
+        juce::ColourGradient rvPlateShadow(
+            juce::Colour(0x55000000), rvPlate.getX(), rvPlate.getY(),
+            juce::Colour(0x00000000), rvPlate.getX(), rvPlate.getY() + 14.0f,
+            false);
+        g.setGradientFill(rvPlateShadow);
+        g.fillRoundedRectangle(rvPlate, 7.0f);
+
+        g.setColour(juce::Colour(0x99000000));
+        g.drawRoundedRectangle(rvPlate, 7.0f, 1.2f);
+        g.setColour(juce::Colour(0x38ffffff));
+        g.drawRoundedRectangle(rvPlate.expanded(0.8f), 7.5f, 0.8f);
+
+        const juce::Colour rvInk = theme.silkscreen;
+        g.setColour(rvInk);
+        g.setFont(juce::Font(juce::FontOptions(11.0f).withStyle("Bold")));
+        g.drawText("CHECK", 180, 65 + static_cast<int>(yOff), 80, 14, juce::Justification::centred, false);
+
+        // 4 inline knob headers above E.LEVEL / TONE / TIME / MODE
+        g.setFont(juce::Font(juce::FontOptions(11.2f).withStyle("Bold")));
+        g.drawFittedText("E.LEVEL", 76,  117 + static_cast<int>(yOff), 66, 14, juce::Justification::centred, 1, 0.88f);
+        g.drawFittedText("TONE",    148, 117 + static_cast<int>(yOff), 66, 14, juce::Justification::centred, 1, 0.88f);
+        g.drawFittedText("TIME",    220, 117 + static_cast<int>(yOff), 66, 14, juce::Justification::centred, 1, 0.88f);
+        g.drawFittedText("MODE",    292, 117 + static_cast<int>(yOff), 66, 14, juce::Justification::centred, 1, 0.88f);
+
+        // Reference dots around E.LEVEL / TONE / TIME knobs
+        for (float kx : { 109.0f, 181.0f, 253.0f })
+        {
+            const float ky = 181.0f + yOff;
+            for (float angle : { -2.35619f, 0.0f, 2.35619f })
+            {
+                const float dx = kx + std::sin(angle) * 35.5f;
+                const float dy = ky - std::cos(angle) * 35.5f;
+                g.fillEllipse(dx - 2.0f, dy - 2.0f, 4.0f, 4.0f);
+            }
+        }
+
+        // 5-position radial tick marks around MODE rotary switch (-135, -67.5, 0, +67.5, +135 deg)
+        {
+            const float mx = 325.0f;
+            const float my = 181.0f + yOff;
+            for (int m = 0; m < 5; ++m)
+            {
+                const float deg = -135.0f + static_cast<float>(m) * 67.5f;
+                const float rad = juce::degreesToRadians(deg);
+                const float rIn = 33.5f;
+                const float rOut = 38.5f;
+                g.drawLine(mx + rIn * std::sin(rad), my - rIn * std::cos(rad),
+                           mx + rOut * std::sin(rad), my - rOut * std::cos(rad), 1.7f);
+            }
+        }
+
+        // 5-Mode bottom bezel strip on upper dark panel
+        const juce::Rectangle<float> modeStrip(78.0f, 240.0f + yOff, 284.0f, 34.0f);
+        g.setColour(juce::Colour(0xff0d1014));
+        g.fillRoundedRectangle(modeStrip, 4.5f);
+        g.setColour(juce::Colour(0x30ffffff));
+        g.drawRoundedRectangle(modeStrip, 4.5f, 0.8f);
+
+        static constexpr const char* kRv6ModeShort[5] = { "ROOM", "HALL", "PLATE", "SPRING", "SHIMMER" };
+        g.setFont(juce::Font(juce::FontOptions(9.4f).withStyle("Bold")));
+        const float cellW = modeStrip.getWidth() / 5.0f;
+        for (int m = 0; m < 5; ++m)
+        {
+            g.setColour(rvInk.withAlpha(0.78f));
+            g.drawFittedText(kRv6ModeShort[m],
+                             juce::roundToInt(modeStrip.getX() + static_cast<float>(m) * cellW + 1.0f),
+                             juce::roundToInt(modeStrip.getY() + 4.0f),
+                             juce::roundToInt(cellW - 2.0f),
+                             16,
+                             juce::Justification::centred,
+                             1,
+                             0.78f);
+        }
+
+        // Titanium central strip (high-contrast dark ink): dual stereo I/O + Reverb / RV-6
+        const juce::Colour stripInk(0xff0b0c0f);
+        drawStereoDualIoSilkscreen(g, stripInk, juce::Colour(0xff8a939c), yOff);
+
+        drawBossGeometricText(g, "Reverb", 76.0f, 370.0f + yOff, 24.0f, 4.7f, stripInk, juce::Justification::centred, 288.0f);
+        drawBossGeometricText(g, "RV-6",   220.0f, 404.0f + yOff, 14.5f, 3.2f, stripInk, juce::Justification::centredRight, 134.0f);
+    }
     else if (theme.type == PedalVisualType::DC2w)
     {
         // Upper matte black panel (crisp white ink): numbered boxes [1][2][3][4], bars + MODE SELECTOR, S / SDD-320
@@ -2810,10 +2927,11 @@ void drawCheckLed(juce::Graphics& g,
     }
     else
     {
-        g.setColour(activeLedColour.darker(0.84f));
+        const bool isGreenDominant = activeLedColour.getGreen() > activeLedColour.getRed();
+        g.setColour(juce::Colour(isGreenDominant ? 0xff1d2620 : 0xff2c1414));
         g.fillEllipse(ledBounds);
-        g.setColour(juce::Colour(0x33ffffff));
-        g.fillEllipse(cx - 3.0f, cy - 3.2f, 2.4f, 1.8f);
+        g.setColour(juce::Colour(0x22ffffff));
+        g.fillEllipse(cx - 3.0f, cy - 3.2f, 2.2f, 1.6f);
     }
 
     g.setColour(juce::Colour(0x99000000));
@@ -2907,7 +3025,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     {
         static constexpr const char* kBypassParamIds[static_cast<int>(BossBD2Sim::PedalRoute::NumPedals)] = {
             "tu3wBypass", "xs1_bypass", "cp1xBypass", "mo2_bypass", "bp1wBypass",
-            "bypass", "px1_bypass", "ce2wBypass", "dc2w_bypass", "rt2_bypass", "dm2wBypass"
+            "bypass", "px1_bypass", "ce2wBypass", "dc2w_bypass", "rt2_bypass", "dm2wBypass", "rv6_bypass"
         };
         const int r = juce::jlimit(0, static_cast<int>(BossBD2Sim::PedalRoute::NumPedals) - 1, lastRoutingMode);
         if (auto* param = audioProcessor.getAPVTS().getParameter(kBypassParamIds[r]))
@@ -3345,6 +3463,27 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     mo2FootswitchButton.setTopThirdBossLogo(true);
     addAndMakeVisible(mo2FootswitchButton);
 
+    // --- RV-6 Digital Reverb Controls ---
+    configureKnob(rv6ELevelSlider, 0.38);
+    configureKnob(rv6ToneSlider,   0.55);
+    configureKnob(rv6TimeSlider,   0.48);
+    configureKnob(rv6ModeSlider,   1.0);
+    rv6ModeSlider.setRange(0.0, 4.0, 1.0);
+    rv6ModeSlider.setRotaryParameters(1.25f * std::numbers::pi_v<float>,
+                                      2.75f * std::numbers::pi_v<float>,
+                                      true);
+    BossBD2Sim::UI::BD2LookAndFeel::setKnobStyle(rv6ELevelSlider, BossBD2Sim::UI::BD2LookAndFeel::KnobStyle::BossBlackSilverCap);
+    BossBD2Sim::UI::BD2LookAndFeel::setKnobStyle(rv6ToneSlider,   BossBD2Sim::UI::BD2LookAndFeel::KnobStyle::BossBlackSilverCap);
+    BossBD2Sim::UI::BD2LookAndFeel::setKnobStyle(rv6TimeSlider,   BossBD2Sim::UI::BD2LookAndFeel::KnobStyle::BossBlackSilverCap);
+    BossBD2Sim::UI::BD2LookAndFeel::setKnobStyle(rv6ModeSlider,   BossBD2Sim::UI::BD2LookAndFeel::KnobStyle::BossBlackSilverCap);
+    addAndMakeVisible(rv6ELevelSlider);
+    addAndMakeVisible(rv6ToneSlider);
+    addAndMakeVisible(rv6TimeSlider);
+    addAndMakeVisible(rv6ModeSlider);
+    rv6FootswitchButton.setShowWazaBadge(false);
+    rv6FootswitchButton.setTopThirdBossLogo(true);
+    addAndMakeVisible(rv6FootswitchButton);
+
     auto& apvts = audioProcessor.getAPVTS();
     tu3wBypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "tu3wBypass", tu3wFootswitchButton);
 
@@ -3399,6 +3538,12 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     mo2DetuneAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "mo2_detune", mo2DetuneSlider);
     mo2ModeAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "mo2_mode", mo2ModeSlider);
     mo2BypassAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "mo2_bypass", mo2FootswitchButton);
+
+    rv6ELevelAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "rv6_e_level", rv6ELevelSlider);
+    rv6ToneAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "rv6_tone", rv6ToneSlider);
+    rv6TimeAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "rv6_time", rv6TimeSlider);
+    rv6ModeAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "rv6_mode", rv6ModeSlider);
+    rv6BypassAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "rv6_bypass", rv6FootswitchButton);
 
     buildChassisCaches();
     setWantsKeyboardFocus(true);
@@ -3457,6 +3602,11 @@ BossBD2AudioProcessorEditor::~BossBD2AudioProcessorEditor()
     mo2DetuneSlider.setLookAndFeel(nullptr);
     mo2ModeSlider.setLookAndFeel(nullptr);
     mo2FootswitchButton.setLookAndFeel(nullptr);
+    rv6ELevelSlider.setLookAndFeel(nullptr);
+    rv6ToneSlider.setLookAndFeel(nullptr);
+    rv6TimeSlider.setLookAndFeel(nullptr);
+    rv6ModeSlider.setLookAndFeel(nullptr);
+    rv6FootswitchButton.setLookAndFeel(nullptr);
 
     setLookAndFeel(nullptr);
 }
@@ -3527,6 +3677,7 @@ const juce::Image& BossBD2AudioProcessorEditor::getChassisCacheForPedal(BossBD2S
         case BossBD2Sim::PedalID::DC2W: return dc2wChassisCache;
         case BossBD2Sim::PedalID::RT2:  return rt2ChassisCache;
         case BossBD2Sim::PedalID::DM2W: return dm2wChassisCache;
+        case BossBD2Sim::PedalID::RV6:  return rv6ChassisCache;
         case BossBD2Sim::PedalID::Empty:
         case BossBD2Sim::PedalID::Count:
         default:
@@ -3806,6 +3957,7 @@ void BossBD2AudioProcessorEditor::updatePedalLayoutAndVisibility()
     const bool showDc2 = (isChain && isMounted(PID::DC2W)) || (routing == static_cast<int>(PR::DC2w));
     const bool showRt2 = (isChain && isMounted(PID::RT2))  || (routing == static_cast<int>(PR::RT2));
     const bool showDm2 = (isChain && isMounted(PID::DM2W)) || (routing == static_cast<int>(PR::DM2w));
+    const bool showRv6 = (isChain && isMounted(PID::RV6))  || (routing == static_cast<int>(PR::RV6));
 
     if (getWidth() != 980 || getHeight() != 720)
         setSize(980, 720);
@@ -3894,6 +4046,13 @@ void BossBD2AudioProcessorEditor::updatePedalLayoutAndVisibility()
     dm2wEchoSlider.setVisible(showDm2);
     dm2wModeSwitch.setVisible(showDm2);
     dm2wFootswitchButton.setVisible(showDm2);
+
+    // RV-6 Digital Reverb
+    rv6ELevelSlider.setVisible(showRv6);
+    rv6ToneSlider.setVisible(showRv6);
+    rv6TimeSlider.setVisible(showRv6);
+    rv6ModeSlider.setVisible(showRv6);
+    rv6FootswitchButton.setVisible(showRv6);
 
     // Persistent Row 1 & Row 2 header controls (always visible)
     routeChainBtn.setVisible(true);
@@ -3999,11 +4158,14 @@ void BossBD2AudioProcessorEditor::showPedalSelectorMenu()
     addPedalEntry(menu, BossBD2Sim::PedalID::BD2W);
     addPedalEntry(menu, BossBD2Sim::PedalID::PX1);
 
-    menu.addSectionHeader("MODULATION & DELAY");
+    menu.addSectionHeader("MODULATION");
     addPedalEntry(menu, BossBD2Sim::PedalID::CE2W);
     addPedalEntry(menu, BossBD2Sim::PedalID::DC2W);
     addPedalEntry(menu, BossBD2Sim::PedalID::RT2);
+
+    menu.addSectionHeader("DELAY & REVERB");
     addPedalEntry(menu, BossBD2Sim::PedalID::DM2W);
+    addPedalEntry(menu, BossBD2Sim::PedalID::RV6);
 
     juce::Component::SafePointer<BossBD2AudioProcessorEditor> safeThis(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(pedalSelectBtn),
@@ -4074,11 +4236,12 @@ void BossBD2AudioProcessorEditor::showPresetSelectorMenu()
         }
     }
 
-    static constexpr const char* kFactorySections[4][2] = {
+    static constexpr const char* kFactorySections[5][2] = {
         { "Clean & Dynamics",    "CLEAN & DYNAMICS" },
         { "Blues & Drive",       "BLUES & DRIVE" },
         { "Modulation & Rotary", "MODULATION & ROTARY" },
-        { "Pitch & Overtone",    "PITCH & OVERTONE" }
+        { "Pitch & Overtone",    "PITCH & OVERTONE" },
+        { "Delay & Reverb",      "DELAY & REVERB" }
     };
 
     for (const auto& sec : kFactorySections)
@@ -4325,7 +4488,8 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
                 "Solo: CE-2w Chorus",
                 "Solo: DC-2W Dim C",
                 "Solo: RT-2 Rotary",
-                "Solo: DM-2w Delay"
+                "Solo: DM-2w Delay",
+                "Solo: RV-6 Reverb"
             };
             pedalSelectBtn.setButtonText(isChain ? "Select Pedal..."
                                                  : kSoloLabels[juce::jlimit(0, static_cast<int>(PR::NumPedals) - 1, r)]);
@@ -4499,6 +4663,7 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
     const auto* px1BypP = apvts.getRawParameterValue("px1_bypass");
     const auto* ce2BypP = apvts.getRawParameterValue("ce2wBypass");
     const auto* dm2BypP = apvts.getRawParameterValue("dm2wBypass");
+    const auto* rv6BypP = apvts.getRawParameterValue("rv6_bypass");
     const bool tu3Byp   = (tu3BypP != nullptr) && (tu3BypP->load(std::memory_order_relaxed) >= 0.5f);
     const bool xs1Byp   = (xs1BypP != nullptr) && (xs1BypP->load(std::memory_order_relaxed) >= 0.5f);
     const bool cp1Byp   = (cp1BypP != nullptr) && (cp1BypP->load(std::memory_order_relaxed) >= 0.5f);
@@ -4507,11 +4672,13 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
     const bool px1Byp   = (px1BypP != nullptr) && (px1BypP->load(std::memory_order_relaxed) >= 0.5f);
     const bool ce2Byp   = (ce2BypP != nullptr) && (ce2BypP->load(std::memory_order_relaxed) >= 0.5f);
     const bool dm2Byp   = (dm2BypP != nullptr) && (dm2BypP->load(std::memory_order_relaxed) >= 0.5f);
+    const bool rv6Byp   = (rv6BypP != nullptr) && (rv6BypP->load(std::memory_order_relaxed) >= 0.5f);
 
     if (tu3Byp != lastTu3Bypassed || xs1Byp != lastXs1Bypassed
         || cp1Byp != lastCp1Bypassed || bp1Byp != lastBp1Bypassed
         || bd2Byp != lastBd2Bypassed || px1Byp != lastPx1Bypassed
-        || ce2Byp != lastCe2Bypassed || dm2Byp != lastDm2Bypassed)
+        || ce2Byp != lastCe2Bypassed || dm2Byp != lastDm2Bypassed
+        || rv6Byp != lastRv6Bypassed)
     {
         lastTu3Bypassed = tu3Byp;
         lastXs1Bypassed = xs1Byp;
@@ -4521,6 +4688,7 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
         lastPx1Bypassed = px1Byp;
         lastCe2Bypassed = ce2Byp;
         lastDm2Bypassed = dm2Byp;
+        lastRv6Bypassed = rv6Byp;
         repaint();
     }
 
@@ -4575,6 +4743,14 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
         repaint();
     }
 
+    const int rv6Mode = juce::jlimit(0, 4, juce::roundToInt(
+        audioProcessor.getAPVTS().getRawParameterValue("rv6_mode")->load(std::memory_order_relaxed)));
+    if (rv6Mode != lastRv6Mode)
+    {
+        lastRv6Mode = rv6Mode;
+        repaint();
+    }
+
     using PR = BossBD2Sim::PedalRoute;
     const bool viewedBypassed = (lastRoutingMode == static_cast<int>(PR::TU3w)) ? tu3Byp
                               : (lastRoutingMode == static_cast<int>(PR::XS1))  ? xs1Byp
@@ -4586,6 +4762,7 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
                               : (lastRoutingMode == static_cast<int>(PR::DC2w)) ? dcByp
                               : (lastRoutingMode == static_cast<int>(PR::RT2))  ? rtByp
                               : (lastRoutingMode == static_cast<int>(PR::DM2w)) ? dm2Byp
+                              : (lastRoutingMode == static_cast<int>(PR::RV6))  ? rv6Byp
                                                                                 : bd2Byp;
     styleUtilityButton(topBypassBtn,
                        viewedBypassed ? juce::Colour(0xff6b2222) : juce::Colour(0xff262b33),
@@ -4683,6 +4860,23 @@ void BossBD2AudioProcessorEditor::timerCallback()
     if (mo2Changed)
         lastReadoutMo2 = rMo2;
 
+    static constexpr const char* kRv6ModeNames[5] = { "ROOM", "HALL", "PLATE", "SPRING", "SHIMMER" };
+    juce::String rRv6;
+    if (rv6ELevelSlider.isMouseOverOrDragging())
+        rRv6 = "E.LEVEL: " + juce::String(juce::roundToInt(rv6ELevelSlider.getValue() * 100.0)) + "%";
+    else if (rv6ToneSlider.isMouseOverOrDragging())
+        rRv6 = "TONE: " + juce::String(juce::roundToInt(rv6ToneSlider.getValue() * 100.0)) + "%";
+    else if (rv6TimeSlider.isMouseOverOrDragging())
+        rRv6 = "TIME: " + juce::String(juce::roundToInt(rv6TimeSlider.getValue() * 100.0)) + "%";
+    else if (rv6ModeSlider.isMouseOverOrDragging())
+        rRv6 = juce::String("MODE: ") + kRv6ModeNames[juce::jlimit(0, 4, juce::roundToInt(rv6ModeSlider.getValue()))];
+    else
+        rRv6 = juce::String("MODE: ") + kRv6ModeNames[juce::jlimit(0, 4, lastRv6Mode)];
+
+    const bool rv6Changed   = (rRv6 != lastReadoutRv6);
+    if (rv6Changed)
+        lastReadoutRv6 = rRv6;
+
     const bool meterActive  = (grDb > 0.02f || lastCp1GrDb > 0.02f);
     const bool tunerChanged = (tuNote != lastTu3Note || tuSig != lastTu3HasSignal || std::abs(tuCents - lastTu3Cents) > 0.5f);
     const bool rt2Animating = ((lastRoutingMode == static_cast<int>(BossBD2Sim::PedalRoute::RT2)
@@ -4690,7 +4884,7 @@ void BossBD2AudioProcessorEditor::timerCallback()
                                && !lastRt2Bypassed
                                && (std::abs(hornP - lastRt2HornPhase) > 0.002f || std::abs(drumP - lastRt2DrumPhase) > 0.002f));
 
-    if (meterActive || tunerChanged || rt2Animating || rRt2 != lastReadoutRt2 || mo2Changed
+    if (meterActive || tunerChanged || rt2Animating || rRt2 != lastReadoutRt2 || mo2Changed || rv6Changed
         || r0 != lastReadoutTu3 || rXs1 != lastReadoutXs1 || r1 != lastReadoutCp1 || r2 != lastReadoutBp1
         || r3 != lastReadoutBd2 || r4 != lastReadoutPx1 || r5 != lastReadoutCe2 || r6 != lastReadoutDm2)
     {
@@ -4825,6 +5019,16 @@ void BossBD2AudioProcessorEditor::buildChassisCaches()
         .upperBot     = juce::Colour(0xffc0bab0),
         .silkscreen   = juce::Colour(0xff08121d),
         .type         = PedalVisualType::MO2
+    });
+
+    rv6ChassisCache = renderSteppedPedalImage({
+        .topHighlight = juce::Colour(0xff929aa2),
+        .midBody      = juce::Colour(0xff6b737c),
+        .bottomShadow = juce::Colour(0xff424850),
+        .upperTop     = juce::Colour(0xff23272d),
+        .upperBot     = juce::Colour(0xff14171c),
+        .silkscreen   = juce::Colour(0xfff2f5f8),
+        .type         = PedalVisualType::RV6
     });
 }
 
@@ -5234,9 +5438,36 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
         }
     };
 
+    auto drawRv6ModeStrip = [&](float xOffset, float yOffset)
+    {
+        const float s      = pedScale;
+        const float yOff   = 22.0f;
+        const float stripX = xOffset + 78.0f * s;
+        const float stripY = yOffset + (240.0f + yOff) * s;
+        const float stripW = 284.0f * s;
+        const float cellW  = stripW / 5.0f;
+        const int activeM  = juce::jlimit(0, 4, lastRv6Mode);
+
+        const float cellX = stripX + static_cast<float>(activeM) * cellW;
+        const float padX  = 3.0f * s;
+        const juce::Rectangle<float> barRect(cellX + padX, stripY + 23.0f * s, cellW - padX * 2.0f, 5.5f * s);
+
+        if (!lastRv6Bypassed)
+        {
+            g.setColour(juce::Colour(0xff44c4ff));
+            g.fillRoundedRectangle(barRect, 2.5f * s);
+            g.setColour(juce::Colour(0x66ffffff));
+            g.fillRoundedRectangle(barRect.reduced(4.0f * s, 1.5f * s), 1.5f * s);
+        }
+        else
+        {
+            g.setColour(juce::Colour(0xff3e4652));
+            g.fillRoundedRectangle(barRect, 2.5f * s);
+        }
+    };
+
     auto drawPedalSlot = [&](const juce::Image& cache, float xOffset, float yOffset, bool isBypassed,
-                             const juce::String& readout, juce::Colour pillBorder, float ledY,
-                             float ledX = 220.0f, bool compactLed = false,
+                             float ledY, float ledX = 220.0f, bool compactLed = false,
                              juce::Colour activeLedCol = juce::Colour(0xffff3a2f))
     {
         g.setColour(juce::Colours::white);
@@ -5245,7 +5476,6 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                     juce::RectanglePlacement::stretchToFit);
 
         drawCheckLed(g, xOffset + ledX * pedScale, yOffset + ledY * pedScale, isBypassed, compactLed, activeLedCol);
-        drawReadoutPill(g, xOffset + 220.0f * pedScale, yOffset + 294.0f * pedScale, readout, pillBorder);
         g.setColour(juce::Colours::white);
     };
 
@@ -5256,40 +5486,44 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
         switch (id)
         {
             case PID::TU3W:
-                drawPedalSlot(tu3wChassisCache, px, py, lastTu3Bypassed, lastReadoutTu3, juce::Colour(0xffffffff), 101.0f, 202.0f);
+                drawPedalSlot(tu3wChassisCache, px, py, lastTu3Bypassed, 101.0f, 202.0f);
                 drawTu3wDisplay(px, py);
                 break;
             case PID::XS1:
-                drawPedalSlot(xs1ChassisCache, px, py, lastXs1Bypassed, lastReadoutXs1, juce::Colour(0xff4ca1de), 108.0f);
+                drawPedalSlot(xs1ChassisCache, px, py, lastXs1Bypassed, 108.0f);
                 break;
             case PID::CP1X:
-                drawPedalSlot(cp1xChassisCache, px, py, lastCp1Bypassed, lastReadoutCp1, juce::Colour(0xff67c2ff), 104.0f);
+                drawPedalSlot(cp1xChassisCache, px, py, lastCp1Bypassed, 104.0f);
                 drawCp1xGainMeter(px, py);
                 break;
             case PID::MO2:
-                drawPedalSlot(mo2ChassisCache, px, py, lastMo2Bypassed, lastReadoutMo2, juce::Colour(0xff6aa9cf), 108.0f);
+                drawPedalSlot(mo2ChassisCache, px, py, lastMo2Bypassed, 108.0f);
                 break;
             case PID::BP1W:
-                drawPedalSlot(bp1wChassisCache, px, py, lastBp1Bypassed, lastReadoutBp1, juce::Colour(0xff14161a), 110.0f);
+                drawPedalSlot(bp1wChassisCache, px, py, lastBp1Bypassed, 110.0f);
                 break;
             case PID::BD2W:
-                drawPedalSlot(bd2wChassisCache, px, py, lastBd2Bypassed, lastReadoutBd2, juce::Colour(0xfff5dc28), 110.0f);
+                drawPedalSlot(bd2wChassisCache, px, py, lastBd2Bypassed, 110.0f);
                 break;
             case PID::PX1:
-                drawPedalSlot(px1ChassisCache, px, py, lastPx1Bypassed, lastReadoutPx1, juce::Colour(0xff006bb6), 112.0f, 220.0f, true);
+                drawPedalSlot(px1ChassisCache, px, py, lastPx1Bypassed, 112.0f, 220.0f, true);
                 break;
             case PID::CE2W:
-                drawPedalSlot(ce2wChassisCache, px, py, lastCe2Bypassed, lastReadoutCe2, juce::Colour(0xffffffff), 110.0f);
+                drawPedalSlot(ce2wChassisCache, px, py, lastCe2Bypassed, 110.0f);
                 break;
             case PID::DC2W:
-                drawPedalSlot(dc2wChassisCache, px, py, lastDc2wBypassed, lastReadoutDc2w, juce::Colour(0xffc4a6f2), 110.0f);
+                drawPedalSlot(dc2wChassisCache, px, py, lastDc2wBypassed, 110.0f);
                 break;
             case PID::RT2:
-                drawPedalSlot(rt2ChassisCache, px, py, lastRt2Bypassed, lastReadoutRt2, juce::Colour(0xffdbd2bc), 108.0f, 220.0f, false, rt2LedCol);
+                drawPedalSlot(rt2ChassisCache, px, py, lastRt2Bypassed, 108.0f, 220.0f, false, rt2LedCol);
                 drawRt2RotorDisplay(px, py);
                 break;
             case PID::DM2W:
-                drawPedalSlot(dm2wChassisCache, px, py, lastDm2Bypassed, lastReadoutDm2, juce::Colour(0xfff5dc28), 110.0f);
+                drawPedalSlot(dm2wChassisCache, px, py, lastDm2Bypassed, 110.0f);
+                break;
+            case PID::RV6:
+                drawPedalSlot(rv6ChassisCache, px, py, lastRv6Bypassed, 96.0f);
+                drawRv6ModeStrip(px, py);
                 break;
             case PID::Empty:
             case PID::Count:
@@ -5312,7 +5546,31 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
     }
     else
     {
-        drawPedalById(BossBD2Sim::routeIndexToPedalID(lastRoutingMode), singleX, singleOriginY);
+        const auto soloId = BossBD2Sim::routeIndexToPedalID(lastRoutingMode);
+        drawPedalById(soloId, singleX, singleOriginY);
+
+        juce::String soloReadout;
+        juce::Colour soloBorder(0xff6b7482);
+        switch (soloId)
+        {
+            case PID::TU3W: soloReadout = lastReadoutTu3;  soloBorder = juce::Colour(0xffffffff); break;
+            case PID::XS1:  soloReadout = lastReadoutXs1;  soloBorder = juce::Colour(0xff4ca1de); break;
+            case PID::CP1X: soloReadout = lastReadoutCp1;  soloBorder = juce::Colour(0xff67c2ff); break;
+            case PID::MO2:  soloReadout = lastReadoutMo2;  soloBorder = juce::Colour(0xff6aa9cf); break;
+            case PID::BP1W: soloReadout = lastReadoutBp1;  soloBorder = juce::Colour(0xffd6ccba); break;
+            case PID::BD2W: soloReadout = lastReadoutBd2;  soloBorder = juce::Colour(0xfff5dc28); break;
+            case PID::PX1:  soloReadout = lastReadoutPx1;  soloBorder = juce::Colour(0xff006bb6); break;
+            case PID::CE2W: soloReadout = lastReadoutCe2;  soloBorder = juce::Colour(0xffffffff); break;
+            case PID::DC2W: soloReadout = lastReadoutDc2w; soloBorder = juce::Colour(0xffc4a6f2); break;
+            case PID::RT2:  soloReadout = lastReadoutRt2;  soloBorder = juce::Colour(0xffdbd2bc); break;
+            case PID::DM2W: soloReadout = lastReadoutDm2;  soloBorder = juce::Colour(0xfff5dc28); break;
+            case PID::RV6:  soloReadout = lastReadoutRv6;  soloBorder = juce::Colour(0xff929aa2); break;
+            case PID::Empty:
+            case PID::Count:
+            default:
+                break;
+        }
+        drawReadoutPill(g, static_cast<float>(getWidth()) * 0.5f, 697.0f, soloReadout, soloBorder);
     }
 
     // 4. Redesigned Top Header (76 px: Row 1 = 36 px Navigation/Routing, Row 2 = 40 px Presets/Output)
@@ -5477,6 +5735,7 @@ void BossBD2AudioProcessorEditor::resized()
     const auto dc2Orig = originFor(BossBD2Sim::PedalID::DC2W);
     const auto rt2Orig = originFor(BossBD2Sim::PedalID::RT2);
     const auto dm2Orig = originFor(BossBD2Sim::PedalID::DM2W);
+    const auto rv6Orig = originFor(BossBD2Sim::PedalID::RV6);
 
     const float tu3X = tu3Orig.x, tu3Y = tu3Orig.y;
     const float xs1X = xs1Orig.x, xs1Y = xs1Orig.y;
@@ -5489,6 +5748,7 @@ void BossBD2AudioProcessorEditor::resized()
     const float dc2X = dc2Orig.x, dc2Y = dc2Orig.y;
     const float rt2X = rt2Orig.x, rt2Y = rt2Orig.y;
     const float dm2X = dm2Orig.x, dm2Y = dm2Orig.y;
+    const float rv6X = rv6Orig.x, rv6Y = rv6Orig.y;
 
     // XS-1 Poly Shifter Pedal Controls
     placeScaled(xs1BalanceSlider,     xs1X, xs1Y, 91.0f,  95.0f,  102.0f, 102.0f);
@@ -5577,4 +5837,11 @@ void BossBD2AudioProcessorEditor::resized()
     placeScaled(dm2wIntensitySlider,  dm2X, dm2Y, 262.0f, 102.0f, 94.0f, 94.0f);
     placeScaled(dm2wEchoSlider,       dm2X, dm2Y, 185.0f, 182.0f, 70.0f, 70.0f);
     placeScaled(dm2wFootswitchButton, dm2X, dm2Y, 74.0f,  434.0f, 292.0f, 238.0f);
+
+    // RV-6 Digital Reverb Pedal Controls
+    placeScaled(rv6ELevelSlider,      rv6X, rv6Y,  76.0f, 148.0f,  66.0f,  66.0f);
+    placeScaled(rv6ToneSlider,        rv6X, rv6Y, 148.0f, 148.0f,  66.0f,  66.0f);
+    placeScaled(rv6TimeSlider,        rv6X, rv6Y, 220.0f, 148.0f,  66.0f,  66.0f);
+    placeScaled(rv6ModeSlider,        rv6X, rv6Y, 292.0f, 148.0f,  66.0f,  66.0f);
+    placeScaled(rv6FootswitchButton,  rv6X, rv6Y,  74.0f, 434.0f, 292.0f, 238.0f);
 }

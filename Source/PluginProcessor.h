@@ -10,6 +10,7 @@
 #include "DSP/BossDC2w.h"
 #include "DSP/BossMO2.h"
 #include "DSP/BossRT2.h"
+#include "DSP/BossRV6.h"
 #include "DSP/BossDM2w.h"
 #include "DSP/ModularPedalboard.h"
 #include "DSP/PedalID.h"
@@ -34,8 +35,9 @@ enum class PedalRoute : int
     DC2w      = 8,
     RT2       = 9,
     DM2w      = 10,
-    AllChain  = 11,
-    NumPedals = 11
+    RV6       = 11,
+    AllChain  = 12,
+    NumPedals = 12
 };
 } // namespace BossBD2Sim
 
@@ -116,6 +118,7 @@ private:
     BossBD2Sim::DSP::BossDC2w* dc2wPedal = nullptr;
     BossBD2Sim::DSP::BossRT2*  rt2Pedal  = nullptr;
     BossBD2Sim::DSP::BossDM2w* dm2wPedal = nullptr;
+    BossBD2Sim::DSP::BossRV6*  rv6Pedal  = nullptr;
 
     std::array<std::atomic<float>*, BossBD2Sim::kNumModularSlots> slotIdParams {};
 
@@ -182,6 +185,12 @@ private:
     std::atomic<float>* rt2ModeParam   = nullptr;
     std::atomic<float>* rt2SpeedParam  = nullptr;
     std::atomic<float>* rt2BypassParam = nullptr;
+
+    std::atomic<float>* rv6ELevelParam = nullptr;
+    std::atomic<float>* rv6ToneParam   = nullptr;
+    std::atomic<float>* rv6TimeParam   = nullptr;
+    std::atomic<float>* rv6ModeParam   = nullptr;
+    std::atomic<float>* rv6BypassParam = nullptr;
 
     int lastReportedLatency = -1;
 

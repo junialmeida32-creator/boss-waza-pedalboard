@@ -77,6 +77,8 @@ target_sources(BossBD2Sim
         Source/DSP/BossMO2.h
         Source/DSP/BossRT2.cpp
         Source/DSP/BossRT2.h
+        Source/DSP/BossRV6.cpp
+        Source/DSP/BossRV6.h
         Source/DSP/BossDM2w.cpp
         Source/DSP/BossDM2w.h
         Source/DSP/PedalboardChain.cpp
@@ -142,6 +144,8 @@ add_executable(BossBD2Tests
     Source/DSP/BossMO2.h
     Source/DSP/BossRT2.cpp
     Source/DSP/BossRT2.h
+    Source/DSP/BossRV6.cpp
+    Source/DSP/BossRV6.h
     Source/DSP/BossDM2w.cpp
     Source/DSP/BossDM2w.h
     Source/DSP/PedalboardChain.cpp

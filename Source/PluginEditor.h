@@ -262,6 +262,13 @@ private:
     juce::Slider mo2ModeSlider;
     BossBD2Sim::UI::FootswitchButton mo2FootswitchButton;
 
+    // RV-6 Digital Reverb controls
+    juce::Slider rv6ELevelSlider;
+    juce::Slider rv6ToneSlider;
+    juce::Slider rv6TimeSlider;
+    juce::Slider rv6ModeSlider;
+    BossBD2Sim::UI::FootswitchButton rv6FootswitchButton;
+
     // APVTS Attachments
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> tu3wBypassAttachment;
 
@@ -317,6 +324,12 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> mo2ModeAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> mo2BypassAttachment;
 
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> rv6ELevelAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> rv6ToneAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> rv6TimeAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> rv6ModeAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> rv6BypassAttachment;
+
     // Cached 2x Retina studio backgrounds + stepped pedal chassis
     juce::Image tu3wChassisCache;
     juce::Image xs1ChassisCache;
@@ -329,6 +342,7 @@ private:
     juce::Image dc2wChassisCache;
     juce::Image rt2ChassisCache;
     juce::Image mo2ChassisCache;
+    juce::Image rv6ChassisCache;
 
     int lastRoutingMode      = -1;
     bool lastTu3Bypassed     = true;
@@ -364,6 +378,9 @@ private:
     int lastMo2Mode          = -1;
     bool lastMo2Bypassed     = true;
     juce::String lastReadoutMo2;
+    int lastRv6Mode          = -1;
+    bool lastRv6Bypassed     = true;
+    juce::String lastReadoutRv6;
     bool lastPresetDirty       = false;
     juce::String lastPresetDisplayText;
     int saveFeedbackTicks      = 0;
