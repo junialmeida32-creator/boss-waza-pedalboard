@@ -72,19 +72,26 @@ BossBD2SimAudioProcessor::BossBD2SimAudioProcessor()
     rt2SpeedParam  = apvts.getRawParameterValue("rt2_speed");
     rt2BypassParam = apvts.getRawParameterValue("rt2_bypass");
 
-    tu3wPedal = pedalChain.addPedal<BossBD2Sim::DSP::BossTU3w>(); // Index 0
-    xs1Pedal  = pedalChain.addPedal<BossBD2Sim::DSP::BossXS1>();  // Index 1
-    cp1xPedal = pedalChain.addPedal<BossBD2Sim::DSP::BossCP1X>(); // Index 2
-    mo2Pedal  = pedalChain.addPedal<BossBD2Sim::DSP::BossMO2>();  // Index 3
-    bp1wPedal = pedalChain.addPedal<BossBD2Sim::DSP::BossBP1w>(); // Index 4
-    bd2Pedal  = pedalChain.addPedal<BossBD2Sim::DSP::BossBD2>();  // Index 5
-    px1Pedal  = pedalChain.addPedal<BossBD2Sim::DSP::BossPX1>();  // Index 6 (Post-Drive default)
-    ce2wPedal = pedalChain.addPedal<BossBD2Sim::DSP::BossCE2w>(); // Index 7
-    dc2wPedal = pedalChain.addPedal<BossBD2Sim::DSP::BossDC2w>(); // Index 8
-    rt2Pedal  = pedalChain.addPedal<BossBD2Sim::DSP::BossRT2>();  // Index 9
-    dm2wPedal = pedalChain.addPedal<BossBD2Sim::DSP::BossDM2w>(); // Index 10
+    for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
+    {
+        slotIdParams[static_cast<std::size_t>(s)] =
+            apvts.getRawParameterValue(BossBD2Sim::kSlotParamIds[static_cast<std::size_t>(s)]);
+    }
 
-    presetManager.loadFactoryPreset(3, false); // Classic Blues default board state
+    tu3wPedal = modularBoard.getTU3w();
+    xs1Pedal  = modularBoard.getXS1();
+    cp1xPedal = modularBoard.getCP1X();
+    mo2Pedal  = modularBoard.getMO2();
+    bp1wPedal = modularBoard.getBP1w();
+    bd2Pedal  = modularBoard.getBD2();
+    px1Pedal  = modularBoard.getPX1();
+    ce2wPedal = modularBoard.getCE2w();
+    dc2wPedal = modularBoard.getDC2w();
+    rt2Pedal  = modularBoard.getRT2();
+    dm2wPedal = modularBoard.getDM2w();
+
+    presetManager.loadFactoryPreset(3, false); // Classic Blues default 8-slot board (<0.2 ms)
+    modularBoard.setInitialSlots(presetManager.getCurrentSlots());
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout BossBD2SimAudioProcessor::createParameterLayout()
@@ -149,7 +156,7 @@ void BossBD2SimAudioProcessor::changeProgramName(int index, const juce::String& 
 void BossBD2SimAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
     const int numChannels = std::max(getTotalNumInputChannels(), getTotalNumOutputChannels());
-    pedalChain.prepare(sampleRate, samplesPerBlock, std::max(1, numChannels));
+    modularBoard.prepare(sampleRate, samplesPerBlock, std::max(1, numChannels));
 
     if (bd2Pedal != nullptr && oversamplingModeParam != nullptr)
     {
@@ -157,13 +164,26 @@ void BossBD2SimAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBl
         bd2Pedal->setOversamplingMode(static_cast<BossBD2Sim::DSP::BossBD2::OversamplingMode>(osIdx));
     }
 
-    lastReportedLatency = pedalChain.getLatencySamples();
+    std::array<BossBD2Sim::PedalID, BossBD2Sim::kNumModularSlots> slots {};
+    for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
+    {
+        const auto idx = static_cast<std::size_t>(s);
+        const auto* p  = slotIdParams[idx];
+        const int val  = (p != nullptr)
+                             ? juce::jlimit(0, static_cast<int>(BossBD2Sim::PedalID::Count) - 1,
+                                            juce::roundToInt(p->load(std::memory_order_relaxed)))
+                             : 0;
+        slots[idx] = static_cast<BossBD2Sim::PedalID>(val);
+    }
+
+    modularBoard.setInitialSlots(slots);
+    lastReportedLatency = modularBoard.getLatencySamples(slots);
     setLatencySamples(lastReportedLatency);
 }
 
 void BossBD2SimAudioProcessor::releaseResources()
 {
-    pedalChain.reset();
+    modularBoard.reset();
 }
 
 bool BossBD2SimAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
@@ -271,14 +291,6 @@ void BossBD2SimAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         px1Pedal->setParam2(px1P2Param->load(std::memory_order_relaxed));
         px1Pedal->setParam3(px1P3Param->load(std::memory_order_relaxed));
         px1Pedal->setBypassed(px1BypassParam->load(std::memory_order_relaxed) >= 0.5f);
-
-        const bool wantPostDrive = (juce::roundToInt(px1PositionParam->load(std::memory_order_relaxed)) == 1);
-        if (wantPostDrive != currentPx1PostDrive)
-        {
-            currentPx1PostDrive = wantPostDrive;
-            pedalChain.swapPedals(static_cast<std::size_t>(BossBD2Sim::PedalRoute::BD2w),
-                                  static_cast<std::size_t>(BossBD2Sim::PedalRoute::PX1)); // Zero-allocation swap between BD-2w and PX-1
-        }
     }
 
     if (mo2Pedal != nullptr)
@@ -340,9 +352,23 @@ void BossBD2SimAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         case BossBD2Sim::PedalRoute::DM2w:     processSolo(dm2wPedal); break;
         case BossBD2Sim::PedalRoute::AllChain:
         default:
-            pedalChain.process(buffer);
-            activeLatency = pedalChain.getLatencySamples();
+        {
+            std::array<BossBD2Sim::PedalID, BossBD2Sim::kNumModularSlots> slots {};
+            for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
+            {
+                const auto idx = static_cast<std::size_t>(s);
+                const auto* p  = slotIdParams[idx];
+                const int val  = (p != nullptr)
+                                     ? juce::jlimit(0, static_cast<int>(BossBD2Sim::PedalID::Count) - 1,
+                                                    juce::roundToInt(p->load(std::memory_order_relaxed)))
+                                     : 0;
+                slots[idx] = static_cast<BossBD2Sim::PedalID>(val);
+            }
+
+            modularBoard.process(buffer, slots);
+            activeLatency = modularBoard.getLatencySamples(slots);
             break;
+        }
     }
 
     if (activeLatency != lastReportedLatency)

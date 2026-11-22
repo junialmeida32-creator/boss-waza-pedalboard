@@ -1,0 +1,101 @@
+#pragma once
+
+#include "BossBD2.h"
+#include "BossBP1w.h"
+#include "BossCE2w.h"
+#include "BossCP1X.h"
+#include "BossDC2w.h"
+#include "BossDM2w.h"
+#include "BossMO2.h"
+#include "BossPX1.h"
+#include "BossRT2.h"
+#include "BossTU3w.h"
+#include "BossXS1.h"
+#include "IPedalEffect.h"
+#include "PedalID.h"
+
+#include <array>
+#include <memory>
+
+namespace BossBD2Sim::DSP
+{
+
+/**
+ * @brief Lock-free modular 8-slot pedalboard managing a fixed pool of all 11 pedal engines.
+ *
+ * Only pedals mounted in the 8 slots are processed in processBlock() (0% CPU for unmounted pedals).
+ * Slot reconfigurations crossfade smoothly (~8 ms) with zero heap allocations on the audio thread.
+ */
+class ModularPedalboard final
+{
+public:
+    ModularPedalboard();
+    ~ModularPedalboard() = default;
+
+    void prepare(double sampleRate, int maxBlockSize, int numChannels);
+    void reset();
+
+    void setInitialSlots(const std::array<PedalID, kNumModularSlots>& slots) noexcept;
+    void process(juce::AudioBuffer<float>& buffer,
+                 const std::array<PedalID, kNumModularSlots>& targetSlots);
+
+    [[nodiscard]] int getLatencySamples(const std::array<PedalID, kNumModularSlots>& slots) const noexcept;
+    [[nodiscard]] int getSoloLatencySamples(PedalID id) const noexcept;
+
+    [[nodiscard]] IPedalEffect* getPedal(PedalID id) noexcept;
+    [[nodiscard]] const IPedalEffect* getPedal(PedalID id) const noexcept;
+
+    [[nodiscard]] BossTU3w* getTU3w() noexcept { return tu3wPedal; }
+    [[nodiscard]] BossXS1*  getXS1()  noexcept { return xs1Pedal; }
+    [[nodiscard]] BossCP1X* getCP1X() noexcept { return cp1xPedal; }
+    [[nodiscard]] BossMO2*  getMO2()  noexcept { return mo2Pedal; }
+    [[nodiscard]] BossBP1w* getBP1w() noexcept { return bp1wPedal; }
+    [[nodiscard]] BossBD2*  getBD2()  noexcept { return bd2Pedal; }
+    [[nodiscard]] BossPX1*  getPX1()  noexcept { return px1Pedal; }
+    [[nodiscard]] BossCE2w* getCE2w() noexcept { return ce2wPedal; }
+    [[nodiscard]] BossDC2w* getDC2w() noexcept { return dc2wPedal; }
+    [[nodiscard]] BossRT2*  getRT2()  noexcept { return rt2Pedal; }
+    [[nodiscard]] BossDM2w* getDM2w() noexcept { return dm2wPedal; }
+
+    [[nodiscard]] const BossTU3w* getTU3w() const noexcept { return tu3wPedal; }
+    [[nodiscard]] const BossCP1X* getCP1X() const noexcept { return cp1xPedal; }
+    [[nodiscard]] const BossRT2*  getRT2()  const noexcept { return rt2Pedal; }
+
+private:
+    enum class FadePhase
+    {
+        Stable,
+        FadingOut,
+        FadingIn
+    };
+
+    static std::array<PedalID, kNumModularSlots> sanitizeSlots(
+        const std::array<PedalID, kNumModularSlots>& input) noexcept;
+    void processSlotConfiguration(juce::AudioBuffer<float>& buffer,
+                                  const std::array<PedalID, kNumModularSlots>& slots) noexcept;
+    void resetNewlyMountedPedals(const std::array<PedalID, kNumModularSlots>& oldSlots,
+                                 const std::array<PedalID, kNumModularSlots>& newSlots) noexcept;
+
+    std::array<std::unique_ptr<IPedalEffect>, kNumPedalModels> pool;
+
+    BossTU3w* tu3wPedal = nullptr;
+    BossXS1*  xs1Pedal  = nullptr;
+    BossCP1X* cp1xPedal = nullptr;
+    BossMO2*  mo2Pedal  = nullptr;
+    BossBP1w* bp1wPedal = nullptr;
+    BossBD2*  bd2Pedal  = nullptr;
+    BossPX1*  px1Pedal  = nullptr;
+    BossCE2w* ce2wPedal = nullptr;
+    BossDC2w* dc2wPedal = nullptr;
+    BossRT2*  rt2Pedal  = nullptr;
+    BossDM2w* dm2wPedal = nullptr;
+
+    std::array<PedalID, kNumModularSlots> activeSlots  = kDefaultModularSlots;
+    std::array<PedalID, kNumModularSlots> pendingSlots = kDefaultModularSlots;
+
+    FadePhase fadePhase = FadePhase::Stable;
+    int fadeSamples     = 192; // ~4 ms fade-out + ~4 ms fade-in = ~8 ms @ 48 kHz
+    int fadePos         = 0;
+};
+
+} // namespace BossBD2Sim::DSP

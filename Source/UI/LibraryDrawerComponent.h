@@ -1,0 +1,298 @@
+#pragma once
+
+#include "../DSP/PedalID.h"
+
+#include <array>
+#include <functional>
+#include <juce_gui_basics/juce_gui_basics.h>
+#include <vector>
+
+namespace BossBD2Sim::UI
+{
+
+class LibraryDrawerComponent final : public juce::Component
+{
+public:
+    LibraryDrawerComponent()
+    {
+        setInterceptsMouseClicks(true, true);
+
+        closeBtn.setButtonText("X");
+        closeBtn.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff282e38));
+        closeBtn.setColour(juce::TextButton::textColourOffId, juce::Colour(0xffd0d8e4));
+        closeBtn.setWantsKeyboardFocus(false);
+        closeBtn.setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        closeBtn.onClick = [this]
+        {
+            if (onCloseRequested)
+                onCloseRequested();
+        };
+        addAndMakeVisible(closeBtn);
+
+        viewport.setViewedComponent(&content, false);
+        viewport.setScrollBarsShown(true, false);
+        addAndMakeVisible(viewport);
+
+        buildCards();
+    }
+
+    void refreshSlotStatus(const std::array<BossBD2Sim::PedalID, BossBD2Sim::kNumModularSlots>& slots,
+                           int targetSlotIndex)
+    {
+        targetSlot = targetSlotIndex;
+
+        for (auto* card : cards)
+        {
+            int foundSlot = -1;
+            for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
+            {
+                if (slots[static_cast<std::size_t>(s)] == card->meta.id)
+                {
+                    foundSlot = s;
+                    break;
+                }
+            }
+            card->setMountedSlot(foundSlot);
+        }
+
+        repaint(0, 0, getWidth(), 54);
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto bounds = getLocalBounds().toFloat();
+
+        // Soft left edge drop shadow inside drawer component isn't needed if parent paints scrim,
+        // so draw crisp dark brushed panel with metallic left hairline.
+        g.setColour(juce::Colour(0xf7171a20));
+        g.fillRect(bounds);
+
+        g.setColour(juce::Colour(0xff232831));
+        g.fillRect(0, 0, getWidth(), 52);
+
+        g.setColour(juce::Colour(0xff3b4452));
+        g.drawVerticalLine(0, 0.0f, static_cast<float>(getHeight()));
+        g.drawHorizontalLine(52, 0.0f, static_cast<float>(getWidth()));
+
+        g.setColour(juce::Colour(0xffeaf0f8));
+        g.setFont(juce::Font(juce::FontOptions(12.5f).withStyle("Bold")));
+        g.drawText("PEDAL LIBRARY", 14, 8, getWidth() - 52, 18, juce::Justification::centredLeft, false);
+
+        g.setColour(targetSlot >= 0 ? juce::Colour(0xff7ec4ff) : juce::Colour(0xff8e98a6));
+        g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
+        const juce::String sub = (targetSlot >= 0)
+                                     ? ("Select pedal for Slot " + juce::String(targetSlot + 1) + " (or drag)")
+                                     : "Click or drag onto any board slot";
+        g.drawFittedText(sub, 14, 27, getWidth() - 52, 16, juce::Justification::centredLeft, 1, 0.75f);
+    }
+
+    void resized() override
+    {
+        closeBtn.setBounds(getWidth() - 34, 12, 24, 24);
+        viewport.setBounds(1, 53, getWidth() - 2, std::max(1, getHeight() - 54));
+
+        const int contentW = std::max(200, viewport.getMaximumVisibleWidth());
+        layoutContent(contentW);
+    }
+
+    std::function<void(BossBD2Sim::PedalID)> onPedalClicked;
+    std::function<void()> onCloseRequested;
+
+private:
+    class PedalCardComponent final : public juce::Component
+    {
+    public:
+        PedalCardComponent(const BossBD2Sim::PedalMetadata& m,
+                           std::function<void(BossBD2Sim::PedalID)> clickCb)
+            : meta(m),
+              onClicked(std::move(clickCb))
+        {
+            setMouseCursor(juce::MouseCursor::DraggingHandCursor);
+        }
+
+        void setMountedSlot(int slotIdx)
+        {
+            if (mountedSlot != slotIdx)
+            {
+                mountedSlot = slotIdx;
+                repaint();
+            }
+        }
+
+        void mouseEnter(const juce::MouseEvent&) override
+        {
+            hovered = true;
+            repaint();
+        }
+
+        void mouseExit(const juce::MouseEvent&) override
+        {
+            hovered = false;
+            repaint();
+        }
+
+        void mouseDown(const juce::MouseEvent&) override
+        {
+            dragStarted = false;
+        }
+
+        void mouseDrag(const juce::MouseEvent& e) override
+        {
+            if (!dragStarted && e.getDistanceFromDragStart() > 5)
+            {
+                if (auto* dnd = juce::DragAndDropContainer::findParentDragContainerFor(this))
+                {
+                    dragStarted = true;
+                    const juce::String desc = "lib:" + juce::String(static_cast<int>(meta.id));
+                    dnd->startDragging(desc, this);
+                }
+            }
+        }
+
+        void mouseUp(const juce::MouseEvent& e) override
+        {
+            if (!dragStarted && getLocalBounds().contains(e.getPosition()))
+            {
+                if (onClicked)
+                    onClicked(meta.id);
+            }
+            dragStarted = false;
+        }
+
+        void paint(juce::Graphics& g) override
+        {
+            const auto r = getLocalBounds().toFloat().reduced(1.0f);
+            g.setColour(hovered ? juce::Colour(0xff272e3a) : juce::Colour(0xff1e232b));
+            g.fillRoundedRectangle(r, 6.0f);
+
+            g.setColour(hovered ? juce::Colour(0xff526074) : juce::Colour(0xff303744));
+            g.drawRoundedRectangle(r, 6.0f, 1.0f);
+
+            // Characteristic pedal color stripe on left edge
+            const juce::Colour accent(meta.accentArgb);
+            g.setColour(accent);
+            g.fillRoundedRectangle(r.getX() + 2.0f, r.getY() + 4.0f, 5.0f, r.getHeight() - 8.0f, 2.5f);
+
+            // Short name
+            g.setColour(juce::Colour(0xfff0f4fa));
+            g.setFont(juce::Font(juce::FontOptions(12.5f).withStyle("Bold")));
+            g.drawText(meta.shortName,
+                       juce::Rectangle<int>(14, 6, 118, 18),
+                       juce::Justification::centredLeft, false);
+
+            // Status pill ("IN SLOT #" or "ADD")
+            const bool isMounted = (mountedSlot >= 0);
+            const auto pillRect  = juce::Rectangle<float>(r.getRight() - 68.0f, r.getY() + 6.0f, 60.0f, 16.0f);
+            g.setColour(isMounted ? juce::Colour(0xff19422b) : juce::Colour(0xff2a313c));
+            g.fillRoundedRectangle(pillRect, 4.0f);
+            g.setColour(isMounted ? juce::Colour(0xff369a60) : juce::Colour(0xff444e5e));
+            g.drawRoundedRectangle(pillRect, 4.0f, 0.8f);
+
+            g.setColour(isMounted ? juce::Colour(0xff84ffb5) : juce::Colour(0xffaab4c2));
+            g.setFont(juce::Font(juce::FontOptions(9.0f).withStyle("Bold")));
+            g.drawText(isMounted ? ("SLOT " + juce::String(mountedSlot + 1)) : "DRAG / +",
+                       pillRect.toNearestInt(),
+                       juce::Justification::centred, false);
+
+            // Subtitle description
+            g.setColour(juce::Colour(0xff9aa4b4));
+            g.setFont(juce::Font(juce::FontOptions(10.0f)));
+            g.drawFittedText(meta.subtitle,
+                             juce::Rectangle<int>(14, 27, getWidth() - 22, 16),
+                             juce::Justification::centredLeft, 1, 0.75f);
+        }
+
+        const BossBD2Sim::PedalMetadata& meta;
+        std::function<void(BossBD2Sim::PedalID)> onClicked;
+
+    private:
+        int mountedSlot  = -1;
+        bool hovered     = false;
+        bool dragStarted = false;
+    };
+
+    class ContentComponent final : public juce::Component
+    {
+    public:
+        struct HeaderLabel
+        {
+            juce::String title;
+            int y = 0;
+        };
+
+        std::vector<HeaderLabel> headers;
+
+        void paint(juce::Graphics& g) override
+        {
+            g.setFont(juce::Font(juce::FontOptions(10.0f).withStyle("Bold")));
+            for (const auto& h : headers)
+            {
+                g.setColour(juce::Colour(0xff7aa5d6));
+                g.drawText(h.title, 12, h.y, getWidth() - 24, 18, juce::Justification::centredLeft, false);
+                g.setColour(juce::Colour(0xff2c333f));
+                g.drawHorizontalLine(h.y + 18, 12.0f, static_cast<float>(getWidth() - 12));
+            }
+        }
+    };
+
+    void buildCards()
+    {
+        for (const auto& meta : BossBD2Sim::kPedalCatalog)
+        {
+            auto* card = ownedCards.add(new PedalCardComponent(
+                meta,
+                [this](BossBD2Sim::PedalID id)
+                {
+                    if (onPedalClicked)
+                        onPedalClicked(id);
+                }));
+            cards.push_back(card);
+            content.addAndMakeVisible(card);
+        }
+    }
+
+    void layoutContent(int width)
+    {
+        static constexpr const char* kCategories[5] = {
+            "UTILITY & PITCH",
+            "DYNAMICS",
+            "DRIVE",
+            "MODULATION",
+            "DELAY & REVERB"
+        };
+
+        content.headers.clear();
+        int y = 8;
+
+        for (const char* cat : kCategories)
+        {
+            bool headerAdded = false;
+            for (auto* card : cards)
+            {
+                if (juce::String(card->meta.category) == cat)
+                {
+                    if (!headerAdded)
+                    {
+                        content.headers.push_back({ cat, y });
+                        y += 22;
+                        headerAdded = true;
+                    }
+                    card->setBounds(10, y, width - 20, 50);
+                    y += 56;
+                }
+            }
+            y += 6;
+        }
+
+        content.setSize(width, std::max(y, viewport.getHeight()));
+    }
+
+    juce::TextButton closeBtn;
+    juce::Viewport viewport;
+    ContentComponent content;
+    juce::OwnedArray<PedalCardComponent> ownedCards;
+    std::vector<PedalCardComponent*> cards;
+    int targetSlot = -1;
+};
+
+} // namespace BossBD2Sim::UI

@@ -10,8 +10,7 @@ namespace BossBD2Sim::Presets
 namespace
 {
 
-constexpr int kNumPedals    = 11;
-constexpr int kAllChainIdx  = 11;
+constexpr int kAllChainIdx = 11;
 
 struct DefaultParamEntry
 {
@@ -19,15 +18,15 @@ struct DefaultParamEntry
     float neutralValue;
 };
 
-constexpr std::array<DefaultParamEntry, 54> kAllParamDefaults {{
+constexpr std::array<DefaultParamEntry, 62> kAllParamDefaults {{
     // BD-2w + Global (8)
     { "gain",             0.5f },
     { "tone",             0.5f },
     { "level",            0.5f },
     { "inputTrim",        0.0f },
-    { "bypass",           1.0f }, // bypassed in clean neutral init
+    { "bypass",           1.0f },
     { "wazaMode",         0.0f },
-    { "oversamplingMode", 2.0f }, // 4x
+    { "oversamplingMode", 2.0f },
     { "pedalRouting",     static_cast<float>(kAllChainIdx) },
 
     // XS-1 (5)
@@ -42,7 +41,7 @@ constexpr std::array<DefaultParamEntry, 54> kAllParamDefaults {{
     { "px1_p1",           0.5f },
     { "px1_p2",           0.5f },
     { "px1_p3",           0.5f },
-    { "px1_position",     1.0f }, // Post-Drive
+    { "px1_position",     1.0f },
     { "px1_bypass",       1.0f },
 
     // TU-3W (2)
@@ -52,7 +51,7 @@ constexpr std::array<DefaultParamEntry, 54> kAllParamDefaults {{
     // BP-1W (4)
     { "bp1wLevel",        0.5f },
     { "bp1wGain",         0.5f },
-    { "bp1wMode",         1.0f }, // NAT
+    { "bp1wMode",         1.0f },
     { "bp1wBypass",       1.0f },
 
     // CP-1X (5)
@@ -94,53 +93,54 @@ constexpr std::array<DefaultParamEntry, 54> kAllParamDefaults {{
     { "rt2_fast",         0.65f },
     { "rt2_mode",         0.0f },
     { "rt2_speed",        0.0f },
-    { "rt2_bypass",       1.0f }
-}};
+    { "rt2_bypass",       1.0f },
 
-constexpr std::array<const char*, kNumPedals> kBypassIds {{
-    "tu3wBypass",
-    "xs1_bypass",
-    "cp1xBypass",
-    "mo2_bypass",
-    "bp1wBypass",
-    "bypass",
-    "px1_bypass",
-    "ce2wBypass",
-    "dc2w_bypass",
-    "rt2_bypass",
-    "dm2wBypass"
+    // Modular Board 8 Slots (8) — default: TU3W, CP1X, BP1W, BD2W, PX1, CE2W, RT2, DM2W
+    { "slot_0_id", static_cast<float>(static_cast<int>(BossBD2Sim::kDefaultModularSlots[0])) },
+    { "slot_1_id", static_cast<float>(static_cast<int>(BossBD2Sim::kDefaultModularSlots[1])) },
+    { "slot_2_id", static_cast<float>(static_cast<int>(BossBD2Sim::kDefaultModularSlots[2])) },
+    { "slot_3_id", static_cast<float>(static_cast<int>(BossBD2Sim::kDefaultModularSlots[3])) },
+    { "slot_4_id", static_cast<float>(static_cast<int>(BossBD2Sim::kDefaultModularSlots[4])) },
+    { "slot_5_id", static_cast<float>(static_cast<int>(BossBD2Sim::kDefaultModularSlots[5])) },
+    { "slot_6_id", static_cast<float>(static_cast<int>(BossBD2Sim::kDefaultModularSlots[6])) },
+    { "slot_7_id", static_cast<float>(static_cast<int>(BossBD2Sim::kDefaultModularSlots[7])) }
 }};
 
 const std::vector<std::pair<const char*, float>>& getFactoryPresetOverrides(int factoryIndex)
 {
     using Pair = std::pair<const char*, float>;
+    using PID  = BossBD2Sim::PedalID;
+
+    auto slotVal = [](PID id) noexcept -> float { return static_cast<float>(static_cast<int>(id)); };
 
     static const std::array<std::vector<Pair>, 14> kPresets {{
-        // 0: Init (Clean Board) - all bypassed & neutral
+        // 0: Init (Clean Board) — Classic 8 slots (no XS-1 -> <0.2 ms), all bypassed
         {},
 
-        // 1: Studio Clean Comp (CP-1X + BP-1W NAT + DC-2W Mode 1)
+        // 1: Studio Clean Comp (CP-1X + BP-1W NAT + DC-2W Mode 1) -> mounts DC-2W in Slot 6
         {
+            { "slot_6_id", slotVal(PID::DC2W) },
             { "cp1xBypass", 0.0f }, { "cp1xLevel", 0.55f }, { "cp1xAttack", 0.45f }, { "cp1xRatio", 0.35f }, { "cp1xComp", 0.45f },
             { "bp1wBypass", 0.0f }, { "bp1wMode", 1.0f }, { "bp1wLevel", 0.58f }, { "bp1wGain", 0.32f },
             { "dc2w_bypass", 0.0f }, { "dc2w_mode", 0.0f }, { "dc2w_button", 0.0f }
         },
 
-        // 2: Boutique Edge (BP-1W RE + soft BD-2w)
+        // 2: Boutique Edge (BP-1W RE + soft BD-2w) — Classic 8 slots (<0.2 ms)
         {
             { "bp1wBypass", 0.0f }, { "bp1wMode", 0.0f }, { "bp1wLevel", 0.56f }, { "bp1wGain", 0.48f },
             { "bypass", 0.0f }, { "wazaMode", 0.0f }, { "gain", 0.28f }, { "tone", 0.54f }, { "level", 0.56f }
         },
 
-        // 3: Classic Blues (CP-1X + BD-2w + DM-2w)
+        // 3: Classic Blues (CP-1X + BD-2w + DM-2w) — Classic 8 slots (<0.2 ms)
         {
             { "cp1xBypass", 0.0f }, { "cp1xLevel", 0.52f }, { "cp1xAttack", 0.50f }, { "cp1xRatio", 0.35f }, { "cp1xComp", 0.38f },
             { "bypass", 0.0f }, { "wazaMode", 0.0f }, { "gain", 0.48f }, { "tone", 0.52f }, { "level", 0.54f },
             { "dm2wBypass", 0.0f }, { "dm2wMode", 0.0f }, { "dm2wRepeatRate", 0.42f }, { "dm2wEcho", 0.35f }, { "dm2wIntensity", 0.32f }
         },
 
-        // 4: Waza Lead Stack (BP-1W CE + BD-2w + PX-1 OD-1 PRE + DM-2w)
+        // 4: Waza Lead Stack (BP-1W CE + PX-1 OD-1 PRE + BD-2w + DM-2w)
         {
+            { "slot_3_id", slotVal(PID::PX1) }, { "slot_4_id", slotVal(PID::BD2W) },
             { "bp1wBypass", 0.0f }, { "bp1wMode", 2.0f }, { "bp1wLevel", 0.58f }, { "bp1wGain", 0.52f },
             { "bypass", 0.0f }, { "wazaMode", 1.0f }, { "gain", 0.68f }, { "tone", 0.54f }, { "level", 0.52f },
             { "px1_bypass", 0.0f }, { "px1_model", 0.0f }, { "px1_position", 0.0f }, { "px1_p1", 0.60f }, { "px1_p2", 0.55f }, { "px1_p3", 0.50f },
@@ -154,8 +154,9 @@ const std::vector<std::pair<const char*, float>>& getFactoryPresetOverrides(int 
             { "dm2wBypass", 0.0f }, { "dm2wMode", 1.0f }, { "dm2wRepeatRate", 0.48f }, { "dm2wEcho", 0.40f }, { "dm2wIntensity", 0.38f }
         },
 
-        // 6: 80s Dimension Clean (CP-1X + DC-2W SDD-320 + DM-2w)
+        // 6: 80s Dimension Clean (CP-1X + DC-2W SDD-320 + DM-2w) -> mounts DC-2W in Slot 6
         {
+            { "slot_6_id", slotVal(PID::DC2W) },
             { "cp1xBypass", 0.0f }, { "cp1xLevel", 0.54f }, { "cp1xAttack", 0.45f }, { "cp1xRatio", 0.40f }, { "cp1xComp", 0.48f },
             { "dc2w_bypass", 0.0f }, { "dc2w_mode", 1.0f }, { "dc2w_button", 2.0f },
             { "dm2wBypass", 0.0f }, { "dm2wMode", 1.0f }, { "dm2wRepeatRate", 0.52f }, { "dm2wEcho", 0.38f }, { "dm2wIntensity", 0.35f }
@@ -180,28 +181,44 @@ const std::vector<std::pair<const char*, float>>& getFactoryPresetOverrides(int 
             { "dm2wBypass", 0.0f }, { "dm2wMode", 1.0f }, { "dm2wRepeatRate", 0.48f }, { "dm2wEcho", 0.36f }, { "dm2wIntensity", 0.34f }
         },
 
-        // 10: Eb Half-Step Drop (XS-1 Down 1 ST + BD-2w)
+        // 10: Eb Half-Step Drop (XS-1 Down 1 ST + BD-2w) -> mounts XS-1 in Slot 1
         {
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::XS1) },
+            { "slot_2_id", slotVal(PID::CP1X) }, { "slot_3_id", slotVal(PID::BP1W) },
+            { "slot_4_id", slotVal(PID::BD2W) }, { "slot_5_id", slotVal(PID::CE2W) },
+            { "slot_6_id", slotVal(PID::RT2) },  { "slot_7_id", slotVal(PID::DM2W) },
             { "xs1_bypass", 0.0f }, { "xs1_balance", 1.0f }, { "xs1_shift", 0.0f }, { "xs1_direction", 0.0f }, { "xs1_switch_mode", 0.0f },
             { "bypass", 0.0f }, { "wazaMode", 0.0f }, { "gain", 0.62f }, { "tone", 0.52f }, { "level", 0.54f }
         },
 
-        // 11: 12-String Shimmer (XS-1 Up 1 OCT + CP-1X + CE-2w)
+        // 11: 12-String Shimmer (XS-1 Up 1 OCT + CP-1X + CE-2w) -> mounts XS-1 in Slot 1
         {
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::XS1) },
+            { "slot_2_id", slotVal(PID::CP1X) }, { "slot_3_id", slotVal(PID::BP1W) },
+            { "slot_4_id", slotVal(PID::BD2W) }, { "slot_5_id", slotVal(PID::CE2W) },
+            { "slot_6_id", slotVal(PID::RT2) },  { "slot_7_id", slotVal(PID::DM2W) },
             { "xs1_bypass", 0.0f }, { "xs1_balance", 0.42f }, { "xs1_shift", 7.0f }, { "xs1_direction", 2.0f }, { "xs1_switch_mode", 0.0f },
             { "cp1xBypass", 0.0f }, { "cp1xLevel", 0.54f }, { "cp1xAttack", 0.42f }, { "cp1xRatio", 0.38f }, { "cp1xComp", 0.45f },
             { "ce2wBypass", 0.0f }, { "ce2wMode", 0.0f }, { "ce2wRate", 0.34f }, { "ce2wDepth", 0.56f }
         },
 
-        // 12: Sub-Octave Blues (XS-1 Down 1 OCT + BD-2w + DM-2w)
+        // 12: Sub-Octave Blues (XS-1 Down 1 OCT + BD-2w + DM-2w) -> mounts XS-1 in Slot 1
         {
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::XS1) },
+            { "slot_2_id", slotVal(PID::CP1X) }, { "slot_3_id", slotVal(PID::BP1W) },
+            { "slot_4_id", slotVal(PID::BD2W) }, { "slot_5_id", slotVal(PID::CE2W) },
+            { "slot_6_id", slotVal(PID::RT2) },  { "slot_7_id", slotVal(PID::DM2W) },
             { "xs1_bypass", 0.0f }, { "xs1_balance", 0.48f }, { "xs1_shift", 7.0f }, { "xs1_direction", 0.0f }, { "xs1_switch_mode", 0.0f },
             { "bypass", 0.0f }, { "wazaMode", 0.0f }, { "gain", 0.54f }, { "tone", 0.50f }, { "level", 0.54f },
             { "dm2wBypass", 0.0f }, { "dm2wMode", 0.0f }, { "dm2wRepeatRate", 0.40f }, { "dm2wEcho", 0.32f }, { "dm2wIntensity", 0.30f }
         },
 
-        // 13: Organ Overtone Pad (MO-2 Mode 3 + DC-2W + RT-2 + DM-2w)
+        // 13: Organ Overtone Pad (MO-2 Mode 3 + DC-2W + RT-2 + DM-2w) -> mounts MO-2 & DC-2W
         {
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::MO2) },
+            { "slot_2_id", slotVal(PID::CP1X) }, { "slot_3_id", slotVal(PID::BP1W) },
+            { "slot_4_id", slotVal(PID::BD2W) }, { "slot_5_id", slotVal(PID::DC2W) },
+            { "slot_6_id", slotVal(PID::RT2) },  { "slot_7_id", slotVal(PID::DM2W) },
             { "mo2_bypass", 0.0f }, { "mo2_mode", 2.0f }, { "mo2_balance", 0.62f }, { "mo2_tone", 0.56f }, { "mo2_detune", 0.58f },
             { "dc2w_bypass", 0.0f }, { "dc2w_mode", 1.0f }, { "dc2w_button", 3.0f },
             { "rt2_bypass", 0.0f }, { "rt2_mode", 0.0f }, { "rt2_speed", 0.0f }, { "rt2_level", 0.56f }, { "rt2_drive", 0.22f }, { "rt2_slow", 0.42f }, { "rt2_fast", 0.68f },
@@ -478,7 +495,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
         "DC-2W Bypass",
         true));
 
-    // RT-2 Level (kept in original parameter index order for DAW session compatibility)
+    // RT-2 Level
     params.push_back(std::make_unique<juce::AudioParameterFloat>(
         juce::ParameterID{ "rt2_level", 1 },
         "RT-2 Level",
@@ -550,6 +567,22 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
         "RT-2 Bypass",
         true));
 
+    // Modular 8-Slot Routing Parameters (slot_0_id .. slot_7_id)
+    const juce::StringArray slotChoices {
+        "Empty", "TU-3W", "XS-1", "CP-1X", "MO-2", "BP-1W",
+        "BD-2w", "PX-1", "CE-2w", "DC-2W", "RT-2", "DM-2w"
+    };
+
+    for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
+    {
+        const auto defaultId = static_cast<int>(BossBD2Sim::kDefaultModularSlots[static_cast<std::size_t>(s)]);
+        params.push_back(std::make_unique<juce::AudioParameterChoice>(
+            juce::ParameterID{ BossBD2Sim::kSlotParamIds[static_cast<std::size_t>(s)], 1 },
+            "Slot " + juce::String(s + 1) + " Pedal",
+            slotChoices,
+            defaultId));
+    }
+
     return { params.begin(), params.end() };
 }
 
@@ -593,20 +626,16 @@ PresetManager::PresetManager(juce::AudioProcessorValueTreeState& apvtsRef,
 void PresetManager::buildFactoryPresets()
 {
     factoryPresets = {
-        // Clean & Dynamics
         { "Init (Clean Board)",   "Clean & Dynamics",    true,  0, {} },
         { "Studio Clean Comp",    "Clean & Dynamics",    true,  1, {} },
         { "Boutique Edge",        "Clean & Dynamics",    true,  2, {} },
-        // Blues & Drive
         { "Classic Blues",        "Blues & Drive",       true,  3, {} },
         { "Waza Lead Stack",      "Blues & Drive",       true,  4, {} },
         { "Vintage Tape Crunch",  "Blues & Drive",       true,  5, {} },
-        // Modulation & Rotary
         { "80s Dimension Clean",  "Modulation & Rotary", true,  6, {} },
         { "Classic CE-1 Chorus",  "Modulation & Rotary", true,  7, {} },
         { "Leslie Slow Swirl",    "Modulation & Rotary", true,  8, {} },
         { "Rotary Drive Solo",    "Modulation & Rotary", true,  9, {} },
-        // Pitch & Overtone
         { "Eb Half-Step Drop",    "Pitch & Overtone",    true, 10, {} },
         { "12-String Shimmer",    "Pitch & Overtone",    true, 11, {} },
         { "Sub-Octave Blues",     "Pitch & Overtone",    true, 12, {} },
@@ -675,6 +704,23 @@ void PresetManager::applyParameterSetWithDefaults(const std::vector<ParamPair>& 
 
     for (const auto& o : overrides)
         targetValues[o.id] = o.plainValue;
+
+    // Enforce single-instance rule if slot overrides contain duplicates
+    std::array<bool, static_cast<std::size_t>(BossBD2Sim::PedalID::Count)> seenPedal {};
+    for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
+    {
+        const char* slotKey = BossBD2Sim::kSlotParamIds[static_cast<std::size_t>(s)];
+        int pidVal          = juce::jlimit(0, static_cast<int>(BossBD2Sim::PedalID::Count) - 1,
+                                           juce::roundToInt(targetValues[slotKey]));
+        if (pidVal > 0)
+        {
+            if (seenPedal[static_cast<std::size_t>(pidVal)])
+                pidVal = 0;
+            else
+                seenPedal[static_cast<std::size_t>(pidVal)] = true;
+        }
+        targetValues[slotKey] = static_cast<float>(pidVal);
+    }
 
     for (const auto& d : kAllParamDefaults)
     {
@@ -784,7 +830,7 @@ bool PresetManager::savePresetToFile(const juce::File& file,
     if (xml == nullptr)
         return false;
 
-    xml->setAttribute("schemaVersion", "2");
+    xml->setAttribute("schemaVersion", "3");
     xml->setAttribute("presetName", cleanName);
     xml->setAttribute("category", category);
     xml->setAttribute("isFactory", "false");
@@ -859,7 +905,7 @@ bool PresetManager::applyXmlState(const juce::XmlElement& xml, bool preserveRout
     if (!xml.hasTagName(apvts.state.getType()))
         return false;
 
-    // Extract present parameter values so missing v1 parameters assume safe neutral/bypassed defaults
+    // Legacy v1/v2 XMLs without slot_*_id naturally inherit kDefaultModularSlots from kAllParamDefaults
     std::unordered_map<std::string, float> parsedValues;
     for (const auto* child : xml.getChildIterator())
     {
@@ -917,7 +963,7 @@ std::unique_ptr<juce::XmlElement> PresetManager::createStateXml() const
     auto xml         = state.createXml();
     if (xml != nullptr)
     {
-        xml->setAttribute("schemaVersion", "2");
+        xml->setAttribute("schemaVersion", "3");
         xml->setAttribute("presetName", currentPresetName);
         xml->setAttribute("category", currentPresetCategory);
         xml->setAttribute("isFactory", currentIsFactory ? "true" : "false");
@@ -957,6 +1003,115 @@ bool PresetManager::isDirty() const
     return false;
 }
 
+std::array<BossBD2Sim::PedalID, BossBD2Sim::kNumModularSlots> PresetManager::getCurrentSlots() const
+{
+    std::array<BossBD2Sim::PedalID, BossBD2Sim::kNumModularSlots> slots {};
+    for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
+    {
+        const auto idx = static_cast<std::size_t>(s);
+        if (const auto* raw = apvts.getRawParameterValue(BossBD2Sim::kSlotParamIds[idx]))
+        {
+            const int v = juce::jlimit(0, static_cast<int>(BossBD2Sim::PedalID::Count) - 1,
+                                       juce::roundToInt(raw->load(std::memory_order_relaxed)));
+            slots[idx] = static_cast<BossBD2Sim::PedalID>(v);
+        }
+    }
+    return slots;
+}
+
+int PresetManager::findPedalSlot(BossBD2Sim::PedalID id) const
+{
+    if (id == BossBD2Sim::PedalID::Empty)
+        return -1;
+
+    const auto slots = getCurrentSlots();
+    for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
+    {
+        if (slots[static_cast<std::size_t>(s)] == id)
+            return s;
+    }
+    return -1;
+}
+
+int PresetManager::findFirstEmptySlot() const
+{
+    const auto slots = getCurrentSlots();
+    for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
+    {
+        if (slots[static_cast<std::size_t>(s)] == BossBD2Sim::PedalID::Empty)
+            return s;
+    }
+    return -1;
+}
+
+void PresetManager::syncPx1PositionFromSlots()
+{
+    const int pxSlot  = findPedalSlot(BossBD2Sim::PedalID::PX1);
+    const int bd2Slot = findPedalSlot(BossBD2Sim::PedalID::BD2W);
+    if (pxSlot >= 0 && bd2Slot >= 0)
+    {
+        const float wantPos = (pxSlot < bd2Slot) ? 0.0f : 1.0f;
+        if (const auto* raw = apvts.getRawParameterValue("px1_position"))
+        {
+            if (std::abs(raw->load(std::memory_order_relaxed) - wantPos) > 0.25f)
+                applyPlainValue("px1_position", wantPos);
+        }
+    }
+}
+
+void PresetManager::assignPedalToSlot(int targetSlot, BossBD2Sim::PedalID pedalId)
+{
+    if (targetSlot < 0 || targetSlot >= BossBD2Sim::kNumModularSlots)
+        return;
+
+    const auto slots       = getCurrentSlots();
+    const auto currentAtDst = slots[static_cast<std::size_t>(targetSlot)];
+    if (currentAtDst == pedalId)
+        return;
+
+    if (pedalId != BossBD2Sim::PedalID::Empty)
+    {
+        const int existingSlot = findPedalSlot(pedalId);
+        if (existingSlot >= 0 && existingSlot != targetSlot)
+        {
+            // Single-instance rule: clean swap with the slot currently holding pedalId
+            applyPlainValue(BossBD2Sim::kSlotParamIds[static_cast<std::size_t>(existingSlot)],
+                            static_cast<float>(static_cast<int>(currentAtDst)));
+        }
+    }
+
+    applyPlainValue(BossBD2Sim::kSlotParamIds[static_cast<std::size_t>(targetSlot)],
+                    static_cast<float>(static_cast<int>(pedalId)));
+    syncPx1PositionFromSlots();
+}
+
+void PresetManager::swapSlots(int slotA, int slotB)
+{
+    if (slotA < 0 || slotA >= BossBD2Sim::kNumModularSlots
+        || slotB < 0 || slotB >= BossBD2Sim::kNumModularSlots
+        || slotA == slotB)
+        return;
+
+    const auto slots = getCurrentSlots();
+    const auto aId   = slots[static_cast<std::size_t>(slotA)];
+    const auto bId   = slots[static_cast<std::size_t>(slotB)];
+
+    applyPlainValue(BossBD2Sim::kSlotParamIds[static_cast<std::size_t>(slotA)],
+                    static_cast<float>(static_cast<int>(bId)));
+    applyPlainValue(BossBD2Sim::kSlotParamIds[static_cast<std::size_t>(slotB)],
+                    static_cast<float>(static_cast<int>(aId)));
+    syncPx1PositionFromSlots();
+}
+
+void PresetManager::removePedalFromSlot(int slotIndex)
+{
+    if (slotIndex < 0 || slotIndex >= BossBD2Sim::kNumModularSlots)
+        return;
+
+    applyPlainValue(BossBD2Sim::kSlotParamIds[static_cast<std::size_t>(slotIndex)],
+                    static_cast<float>(static_cast<int>(BossBD2Sim::PedalID::Empty)));
+}
+
 int PresetManager::getCurrentCombinedIndex() const
 {
     const auto all = getAllPresets();
@@ -974,12 +1129,23 @@ int PresetManager::getCurrentCombinedIndex() const
 int PresetManager::countActivePedals() const
 {
     int count = 0;
-    for (const char* bypassId : kBypassIds)
+    const auto slots = getCurrentSlots();
+    std::array<bool, static_cast<std::size_t>(BossBD2Sim::PedalID::Count)> counted {};
+
+    for (const auto id : slots)
     {
-        if (const auto* raw = apvts.getRawParameterValue(bypassId))
+        const int idx = static_cast<int>(id);
+        if (idx <= 0 || idx >= static_cast<int>(BossBD2Sim::PedalID::Count) || counted[static_cast<std::size_t>(idx)])
+            continue;
+
+        counted[static_cast<std::size_t>(idx)] = true;
+        if (const auto* meta = BossBD2Sim::getPedalMetadata(id))
         {
-            if (raw->load(std::memory_order_relaxed) < 0.5f)
-                ++count;
+            if (const auto* raw = apvts.getRawParameterValue(meta->bypassParamId))
+            {
+                if (raw->load(std::memory_order_relaxed) < 0.5f)
+                    ++count;
+            }
         }
     }
     return count;

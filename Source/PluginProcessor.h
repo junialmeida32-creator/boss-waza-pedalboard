@@ -11,7 +11,8 @@
 #include "DSP/BossMO2.h"
 #include "DSP/BossRT2.h"
 #include "DSP/BossDM2w.h"
-#include "DSP/PedalboardChain.h"
+#include "DSP/ModularPedalboard.h"
+#include "DSP/PedalID.h"
 #include "Presets/PresetManager.h"
 
 #include <array>
@@ -103,19 +104,20 @@ public:
 private:
     juce::AudioProcessorValueTreeState apvts;
     BossBD2Sim::Presets::PresetManager presetManager;
-    BossBD2Sim::DSP::PedalboardChain pedalChain;
+    BossBD2Sim::DSP::ModularPedalboard modularBoard;
     BossBD2Sim::DSP::BossTU3w* tu3wPedal = nullptr;
     BossBD2Sim::DSP::BossXS1*  xs1Pedal  = nullptr;
     BossBD2Sim::DSP::BossCP1X* cp1xPedal = nullptr;
     BossBD2Sim::DSP::BossMO2*  mo2Pedal  = nullptr;
     BossBD2Sim::DSP::BossBP1w* bp1wPedal = nullptr;
-    BossBD2Sim::DSP::BossBD2* bd2Pedal   = nullptr;
-    BossBD2Sim::DSP::BossPX1* px1Pedal   = nullptr;
+    BossBD2Sim::DSP::BossBD2*  bd2Pedal  = nullptr;
+    BossBD2Sim::DSP::BossPX1*  px1Pedal  = nullptr;
     BossBD2Sim::DSP::BossCE2w* ce2wPedal = nullptr;
     BossBD2Sim::DSP::BossDC2w* dc2wPedal = nullptr;
     BossBD2Sim::DSP::BossRT2*  rt2Pedal  = nullptr;
     BossBD2Sim::DSP::BossDM2w* dm2wPedal = nullptr;
-    bool currentPx1PostDrive = true;
+
+    std::array<std::atomic<float>*, BossBD2Sim::kNumModularSlots> slotIdParams {};
 
     std::atomic<float>* px1ModelParam    = nullptr;
     std::atomic<float>* px1P1Param       = nullptr;

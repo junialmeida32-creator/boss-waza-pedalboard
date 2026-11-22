@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../DSP/PedalID.h"
+
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <array>
 #include <utility>
@@ -55,6 +57,14 @@ public:
     void captureCleanSnapshot();
     bool isDirty() const;
 
+    // Modular 8-slot helpers (single-instance rule + swap)
+    std::array<BossBD2Sim::PedalID, BossBD2Sim::kNumModularSlots> getCurrentSlots() const;
+    int findPedalSlot(BossBD2Sim::PedalID id) const;
+    int findFirstEmptySlot() const;
+    void assignPedalToSlot(int targetSlot, BossBD2Sim::PedalID pedalId);
+    void swapSlots(int slotA, int slotB);
+    void removePedalFromSlot(int slotIndex);
+
     int getCurrentFactoryProgramIndex() const noexcept { return currentFactoryIndex; }
     int getCurrentCombinedIndex() const;
     const juce::String& getCurrentPresetName() const noexcept { return currentPresetName; }
@@ -78,6 +88,7 @@ private:
                                        bool preserveRouting);
     void applySnapshotValues(const std::vector<std::pair<juce::String, float>>& snapshot,
                              bool preserveRouting);
+    void syncPx1PositionFromSlots();
 
     juce::AudioProcessorValueTreeState& apvts;
     juce::File userPresetsDir;

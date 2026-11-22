@@ -51,7 +51,12 @@ target_sources(BossBD2Sim
         Source/UI/BD2LookAndFeel.cpp
         Source/UI/BD2LookAndFeel.h
         Source/UI/FootswitchButton.h
+        Source/UI/LibraryDrawerComponent.h
+        Source/UI/ModularSlotComponents.h
         Source/UI/PX1Components.h
+        Source/DSP/ModularPedalboard.cpp
+        Source/DSP/ModularPedalboard.h
+        Source/DSP/PedalID.h
         Source/DSP/BossTU3w.cpp
         Source/DSP/BossTU3w.h
         Source/DSP/BossXS1.cpp
@@ -114,6 +119,9 @@ add_executable(BossBD2Tests
     Tests/DSPTests.cpp
     Source/Presets/PresetManager.cpp
     Source/Presets/PresetManager.h
+    Source/DSP/ModularPedalboard.cpp
+    Source/DSP/ModularPedalboard.h
+    Source/DSP/PedalID.h
     Source/DSP/BossTU3w.cpp
     Source/DSP/BossTU3w.h
     Source/DSP/BossXS1.cpp

@@ -1,0 +1,244 @@
+#include "ModularPedalboard.h"
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+
+namespace BossBD2Sim::DSP
+{
+
+ModularPedalboard::ModularPedalboard()
+{
+    auto create = [this]<typename T>(PedalID id) -> T*
+    {
+        auto instance = std::make_unique<T>();
+        auto* raw     = instance.get();
+        const int idx = static_cast<int>(id) - 1;
+        if (idx >= 0 && idx < kNumPedalModels)
+            pool[static_cast<std::size_t>(idx)] = std::move(instance);
+        return raw;
+    };
+
+    tu3wPedal = create.template operator()<BossTU3w>(PedalID::TU3W);
+    xs1Pedal  = create.template operator()<BossXS1>(PedalID::XS1);
+    cp1xPedal = create.template operator()<BossCP1X>(PedalID::CP1X);
+    mo2Pedal  = create.template operator()<BossMO2>(PedalID::MO2);
+    bp1wPedal = create.template operator()<BossBP1w>(PedalID::BP1W);
+    bd2Pedal  = create.template operator()<BossBD2>(PedalID::BD2W);
+    px1Pedal  = create.template operator()<BossPX1>(PedalID::PX1);
+    ce2wPedal = create.template operator()<BossCE2w>(PedalID::CE2W);
+    dc2wPedal = create.template operator()<BossDC2w>(PedalID::DC2W);
+    rt2Pedal  = create.template operator()<BossRT2>(PedalID::RT2);
+    dm2wPedal = create.template operator()<BossDM2w>(PedalID::DM2W);
+}
+
+void ModularPedalboard::prepare(double sampleRate, int maxBlockSize, int numChannels)
+{
+    const double safeRate = std::max(8000.0, sampleRate);
+    fadeSamples = std::max(1, juce::roundToInt(safeRate * 0.004)); // 4 ms out + 4 ms in = 8 ms
+    fadePos     = 0;
+    fadePhase   = FadePhase::Stable;
+
+    for (auto& pedal : pool)
+    {
+        if (pedal != nullptr)
+            pedal->prepare(safeRate, maxBlockSize, std::max(1, numChannels));
+    }
+}
+
+void ModularPedalboard::reset()
+{
+    fadePos   = 0;
+    fadePhase = FadePhase::Stable;
+
+    for (auto& pedal : pool)
+    {
+        if (pedal != nullptr)
+            pedal->reset();
+    }
+}
+
+void ModularPedalboard::setInitialSlots(const std::array<PedalID, kNumModularSlots>& slots) noexcept
+{
+    activeSlots  = sanitizeSlots(slots);
+    pendingSlots = activeSlots;
+    fadePhase    = FadePhase::Stable;
+    fadePos      = 0;
+}
+
+IPedalEffect* ModularPedalboard::getPedal(PedalID id) noexcept
+{
+    const int idx = static_cast<int>(id) - 1;
+    if (idx < 0 || idx >= kNumPedalModels)
+        return nullptr;
+    return pool[static_cast<std::size_t>(idx)].get();
+}
+
+const IPedalEffect* ModularPedalboard::getPedal(PedalID id) const noexcept
+{
+    const int idx = static_cast<int>(id) - 1;
+    if (idx < 0 || idx >= kNumPedalModels)
+        return nullptr;
+    return pool[static_cast<std::size_t>(idx)].get();
+}
+
+std::array<PedalID, kNumModularSlots> ModularPedalboard::sanitizeSlots(
+    const std::array<PedalID, kNumModularSlots>& input) noexcept
+{
+    std::array<PedalID, kNumModularSlots> clean {};
+    std::array<bool, static_cast<std::size_t>(PedalID::Count)> seen {};
+
+    for (std::size_t i = 0; i < clean.size(); ++i)
+    {
+        const int rawVal = static_cast<int>(input[i]);
+        if (rawVal <= 0 || rawVal >= static_cast<int>(PedalID::Count))
+        {
+            clean[i] = PedalID::Empty;
+            continue;
+        }
+
+        const auto id = static_cast<PedalID>(rawVal);
+        if (!seen[static_cast<std::size_t>(rawVal)])
+        {
+            seen[static_cast<std::size_t>(rawVal)] = true;
+            clean[i] = id;
+        }
+        else
+        {
+            clean[i] = PedalID::Empty;
+        }
+    }
+
+    return clean;
+}
+
+void ModularPedalboard::processSlotConfiguration(
+    juce::AudioBuffer<float>& buffer,
+    const std::array<PedalID, kNumModularSlots>& slots) noexcept
+{
+    for (const PedalID id : slots)
+    {
+        if (auto* pedal = getPedal(id))
+            pedal->process(buffer);
+    }
+}
+
+void ModularPedalboard::resetNewlyMountedPedals(
+    const std::array<PedalID, kNumModularSlots>& oldSlots,
+    const std::array<PedalID, kNumModularSlots>& newSlots) noexcept
+{
+    for (const PedalID id : newSlots)
+    {
+        if (id == PedalID::Empty)
+            continue;
+
+        const bool wasMounted = std::find(oldSlots.begin(), oldSlots.end(), id) != oldSlots.end();
+        if (!wasMounted)
+        {
+            if (auto* pedal = getPedal(id))
+                pedal->reset();
+        }
+    }
+}
+
+void ModularPedalboard::process(juce::AudioBuffer<float>& buffer,
+                                const std::array<PedalID, kNumModularSlots>& targetSlots)
+{
+    const auto cleanTarget = sanitizeSlots(targetSlots);
+
+    if (fadePhase == FadePhase::Stable)
+    {
+        if (cleanTarget == activeSlots)
+        {
+            processSlotConfiguration(buffer, activeSlots);
+            return;
+        }
+
+        pendingSlots = cleanTarget;
+        fadePhase    = FadePhase::FadingOut;
+        fadePos      = 0;
+    }
+    else if (fadePhase == FadePhase::FadingOut)
+    {
+        pendingSlots = cleanTarget;
+    }
+    else if (cleanTarget != activeSlots)
+    {
+        // Rapid change while fading in: reverse smoothly from current gain into fade-out
+        pendingSlots = cleanTarget;
+        fadePhase    = FadePhase::FadingOut;
+        fadePos      = std::max(0, fadeSamples - fadePos);
+    }
+
+    const int totalSamples = buffer.getNumSamples();
+    const int numChannels  = buffer.getNumChannels();
+    int offset             = 0;
+
+    while (offset < totalSamples)
+    {
+        if (fadePhase == FadePhase::Stable)
+        {
+            juce::AudioBuffer<float> sub(buffer.getArrayOfWritePointers(), numChannels, offset, totalSamples - offset);
+            processSlotConfiguration(sub, activeSlots);
+            break;
+        }
+
+        const int remainingInFade = std::max(1, fadeSamples - fadePos);
+        const int chunk           = std::min(remainingInFade, totalSamples - offset);
+        juce::AudioBuffer<float> sub(buffer.getArrayOfWritePointers(), numChannels, offset, chunk);
+
+        processSlotConfiguration(sub, activeSlots);
+
+        for (int i = 0; i < chunk; ++i)
+        {
+            const float t = static_cast<float>(fadePos + i) / static_cast<float>(fadeSamples);
+            const float gain = (fadePhase == FadePhase::FadingOut)
+                                   ? 0.5f * (1.0f + std::cos(std::numbers::pi_v<float> * t))
+                                   : 0.5f * (1.0f - std::cos(std::numbers::pi_v<float> * t));
+            for (int ch = 0; ch < numChannels; ++ch)
+                sub.getWritePointer(ch)[i] *= gain;
+        }
+
+        fadePos += chunk;
+        offset  += chunk;
+
+        if (fadePos >= fadeSamples)
+        {
+            fadePos = 0;
+            if (fadePhase == FadePhase::FadingOut)
+            {
+                resetNewlyMountedPedals(activeSlots, pendingSlots);
+                activeSlots = pendingSlots;
+                fadePhase   = FadePhase::FadingIn;
+            }
+            else
+            {
+                fadePhase = FadePhase::Stable;
+            }
+        }
+    }
+}
+
+int ModularPedalboard::getLatencySamples(
+    const std::array<PedalID, kNumModularSlots>& slots) const noexcept
+{
+    const auto clean = sanitizeSlots(slots);
+    int totalLatency = 0;
+
+    for (const PedalID id : clean)
+    {
+        if (const auto* pedal = getPedal(id))
+            totalLatency += pedal->getLatencySamples();
+    }
+
+    return totalLatency;
+}
+
+int ModularPedalboard::getSoloLatencySamples(PedalID id) const noexcept
+{
+    if (const auto* pedal = getPedal(id))
+        return pedal->getLatencySamples();
+    return 0;
+}
+
+} // namespace BossBD2Sim::DSP

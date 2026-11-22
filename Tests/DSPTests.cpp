@@ -9,6 +9,8 @@
 #include "DSP/BossRT2.h"
 #include "DSP/BossMO2.h"
 #include "DSP/BossDM2w.h"
+#include "DSP/ModularPedalboard.h"
+#include "DSP/PedalID.h"
 #include "DSP/PedalboardChain.h"
 #include "Presets/PresetManager.h"
 
@@ -1663,17 +1665,18 @@ bool testPresetManagerV2()
     auto& apvts = proc.apvts;
     PresetManager pm(apvts, tempDir);
 
-    // 1. Verify exact 54-parameter count + full round-trip XML serialization
+    // 1. Verify exact 62-parameter count + full round-trip XML serialization
     std::vector<juce::String> allIds = PresetManager::getAllMusicalParameterIds();
     allIds.emplace_back("pedalRouting");
-    if (allIds.size() != 54)
+    if (allIds.size() != 62)
     {
-        std::cerr << "[FAIL] PresetManagerV2: expected 54 parameters, got " << allIds.size() << "\n";
+        std::cerr << "[FAIL] PresetManagerV2: expected 62 parameters, got " << allIds.size() << "\n";
         return false;
     }
 
     std::vector<std::pair<juce::String, float>> customValues;
-    customValues.reserve(54);
+    customValues.reserve(62);
+    int distinctSlotChoice = 1;
     for (std::size_t i = 0; i < allIds.size(); ++i)
     {
         const auto& id = allIds[i];
@@ -1685,7 +1688,11 @@ bool testPresetManagerV2()
         }
 
         float targetPlain = 0.0f;
-        if (auto* choice = dynamic_cast<juce::AudioParameterChoice*>(ranged))
+        if (id.startsWith("slot_"))
+        {
+            targetPlain = static_cast<float>(distinctSlotChoice++);
+        }
+        else if (auto* choice = dynamic_cast<juce::AudioParameterChoice*>(ranged))
         {
             const int numChoices = choice->choices.size();
             targetPlain = static_cast<float>((static_cast<int>(i) + 1) % numChoices);
@@ -1708,7 +1715,7 @@ bool testPresetManagerV2()
         customValues.emplace_back(id, actualSet);
     }
 
-    if (!pm.saveUserPreset("RoundTrip54"))
+    if (!pm.saveUserPreset("RoundTrip62"))
     {
         std::cerr << "[FAIL] PresetManagerV2: saveUserPreset failed\n";
         return false;
@@ -1723,8 +1730,8 @@ bool testPresetManagerV2()
 
     if (auto xml = juce::XmlDocument::parse(savedFile))
     {
-        if (xml->getStringAttribute("schemaVersion") != "2"
-            || xml->getStringAttribute("presetName") != "RoundTrip54"
+        if (xml->getStringAttribute("schemaVersion") != "3"
+            || xml->getStringAttribute("presetName") != "RoundTrip62"
             || xml->getStringAttribute("category") != "User Presets"
             || xml->getStringAttribute("isFactory") != "false")
         {
@@ -1945,7 +1952,203 @@ bool testPresetManagerV2()
         return false;
     }
 
-    std::cout << "[PASS] PresetManagerV2 (54-param round-trip, 14 factory presets, isolation, dirty/revert/init, v1 compat)\n";
+    std::cout << "[PASS] PresetManagerV2 (62-param round-trip, 14 factory presets, isolation, dirty/revert/init, v1 compat)\n";
+    return true;
+}
+
+bool testModularBoardSprint21()
+{
+    using namespace BossBD2Sim;
+    using namespace BossBD2Sim::DSP;
+    using namespace BossBD2Sim::Presets;
+
+    const juce::File tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                   .getChildFile("BossWazaModularTest_" + juce::Uuid().toString());
+    struct TempCleanup
+    {
+        juce::File dir;
+        ~TempCleanup() { dir.deleteRecursively(); }
+    } cleanup { tempDir };
+
+    DummyAPVTSProcessor proc;
+    auto& apvts = proc.apvts;
+    PresetManager pm(apvts, tempDir);
+
+    // a) Single-instance rule & slot swap without duplication
+    const auto initialSlots = pm.getCurrentSlots();
+    if (initialSlots != kDefaultModularSlots)
+    {
+        std::cerr << "[FAIL] ModularBoard: unexpected initial default slots\n";
+        return false;
+    }
+
+    // Assign BD2W (currently at slot 3) to slot 0 (currently TU3W) -> must swap slot 0 and slot 3!
+    pm.assignPedalToSlot(0, PedalID::BD2W);
+    auto afterSwap = pm.getCurrentSlots();
+    if (afterSwap[0] != PedalID::BD2W || afterSwap[3] != PedalID::TU3W)
+    {
+        std::cerr << "[FAIL] ModularBoard: single-instance swap failed\n";
+        return false;
+    }
+
+    // Verify no duplicate non-Empty pedal IDs exist across all 8 slots
+    {
+        std::array<bool, static_cast<std::size_t>(PedalID::Count)> seen {};
+        for (const auto id : afterSwap)
+        {
+            if (id != PedalID::Empty)
+            {
+                if (seen[static_cast<std::size_t>(id)])
+                {
+                    std::cerr << "[FAIL] ModularBoard: duplicate pedal detected after swap\n";
+                    return false;
+                }
+                seen[static_cast<std::size_t>(id)] = true;
+            }
+        }
+    }
+
+    pm.removePedalFromSlot(0);
+    if (pm.getCurrentSlots()[0] != PedalID::Empty || pm.findPedalSlot(PedalID::BD2W) != -1)
+    {
+        std::cerr << "[FAIL] ModularBoard: removePedalFromSlot failed\n";
+        return false;
+    }
+
+    // Restore defaults for latency test
+    pm.loadFactoryPreset(3, true); // Classic Blues (no XS-1)
+
+    // b) Dynamic latency: < 16 samples without XS-1, >= 384 samples with XS-1 mounted, back to < 16 when removed
+    ModularPedalboard board;
+    board.prepare(kSampleRate, kBlockSize, 2);
+    board.getBD2()->setOversamplingMode(BossBD2::OversamplingMode::Over4x);
+
+    const int noXsLatency = board.getLatencySamples(pm.getCurrentSlots());
+    if (noXsLatency >= 16)
+    {
+        std::cerr << "[FAIL] ModularBoard: expected latency < 16 without XS-1, got " << noXsLatency << "\n";
+        return false;
+    }
+
+    pm.assignPedalToSlot(1, PedalID::XS1);
+    const int withXsLatency = board.getLatencySamples(pm.getCurrentSlots());
+    if (withXsLatency < 384)
+    {
+        std::cerr << "[FAIL] ModularBoard: expected latency >= 384 with XS-1 mounted, got " << withXsLatency << "\n";
+        return false;
+    }
+
+    pm.assignPedalToSlot(1, PedalID::CP1X);
+    const int restoredLatency = board.getLatencySamples(pm.getCurrentSlots());
+    if (restoredLatency >= 16)
+    {
+        std::cerr << "[FAIL] ModularBoard: latency failed to drop after removing XS-1 (" << restoredLatency << ")\n";
+        return false;
+    }
+
+    // c) Lock-free crossfade stability during continuous audio streaming across dynamic slot changes
+    pm.loadFactoryPreset(2, true); // Boutique Edge (BP-1W + BD-2w active)
+    auto slotsA = pm.getCurrentSlots();
+    board.setInitialSlots(slotsA);
+    board.getBP1w()->setBypassed(false);
+    board.getBP1w()->setLevel(0.55f);
+    board.getBP1w()->setGain(0.45f);
+    board.getBD2()->setBypassed(false);
+    board.getBD2()->setGain(0.45f);
+    board.getBD2()->setTone(0.52f);
+    board.getBD2()->setLevel(0.55f);
+    board.getMO2()->setBypassed(false);
+    board.getDC2w()->setBypassed(false);
+
+    auto slotsB = slotsA;
+    slotsB[0] = PedalID::Empty;
+    slotsB[1] = PedalID::MO2;
+    slotsB[6] = PedalID::DC2W;
+
+    juce::AudioBuffer<float> streamBuf(2, kBlockSize);
+    float prevL = 0.0f;
+    float maxJumpDuringSwap = 0.0f;
+
+    for (int block = 0; block < 12; ++block)
+    {
+        const auto& useSlots = (block >= 4) ? slotsB : slotsA;
+        for (int i = 0; i < kBlockSize; ++i)
+        {
+            const float x = 0.2f * std::sin(2.0f * std::numbers::pi_v<float> * 220.0f
+                                            * static_cast<float>(block * kBlockSize + i) / static_cast<float>(kSampleRate));
+            streamBuf.setSample(0, i, x);
+            streamBuf.setSample(1, i, x);
+        }
+
+        board.process(streamBuf, useSlots);
+
+        for (int i = 0; i < kBlockSize; ++i)
+        {
+            const float l = streamBuf.getSample(0, i);
+            const float r = streamBuf.getSample(1, i);
+            if (!std::isfinite(l) || !std::isfinite(r) || std::abs(l) > 8.0f || std::abs(r) > 8.0f)
+            {
+                std::cerr << "[FAIL] ModularBoard: non-finite/unstable sample during dynamic slot swap\n";
+                return false;
+            }
+            if (block >= 4 && block <= 6)
+                maxJumpDuringSwap = std::max(maxJumpDuringSwap, std::abs(l - prevL));
+            prevL = l;
+        }
+    }
+
+    if (maxJumpDuringSwap > 0.25f)
+    {
+        std::cerr << "[FAIL] ModularBoard: abrupt click during slot swap (maxJump=" << maxJumpDuringSwap << ")\n";
+        return false;
+    }
+
+    // d) Presets schemaVersion="3" slot round-trip + schemaVersion="2" legacy XML fallback
+    pm.loadInitPreset(true);
+    pm.assignPedalToSlot(0, PedalID::MO2);
+    pm.assignPedalToSlot(2, PedalID::XS1);
+    pm.assignPedalToSlot(5, PedalID::DC2W);
+    pm.removePedalFromSlot(7);
+    const auto customSlots = pm.getCurrentSlots();
+
+    if (!pm.saveUserPreset("ModularCustomV3"))
+    {
+        std::cerr << "[FAIL] ModularBoard: failed saving v3 preset\n";
+        return false;
+    }
+
+    const juce::File v3File = pm.getCurrentPresetFile();
+    pm.loadFactoryPreset(3, true); // overwrite with Classic Blues
+    if (!pm.loadPresetFromFile(v3File, true) || pm.getCurrentSlots() != customSlots)
+    {
+        std::cerr << "[FAIL] ModularBoard: schemaVersion=3 failed restoring modular 8-slot layout\n";
+        return false;
+    }
+
+    // Simulate schemaVersion="2" XML (no slot_0_id..slot_7_id children)
+    juce::XmlElement v2Xml("PARAMETERS");
+    v2Xml.setAttribute("schemaVersion", "2");
+    v2Xml.setAttribute("presetName", "LegacyV2");
+    v2Xml.setAttribute("category", "User Presets");
+    v2Xml.setAttribute("isFactory", "false");
+    auto* pGain = v2Xml.createNewChildElement("PARAM");
+    pGain->setAttribute("id", "gain");
+    pGain->setAttribute("value", 0.64);
+    auto* pByp = v2Xml.createNewChildElement("PARAM");
+    pByp->setAttribute("id", "bypass");
+    pByp->setAttribute("value", 0.0);
+
+    if (!pm.applyXmlState(v2Xml, true)
+        || pm.getCurrentSlots() != kDefaultModularSlots
+        || std::abs(apvts.getRawParameterValue("gain")->load() - 0.64f) > 1e-4f)
+    {
+        std::cerr << "[FAIL] ModularBoard: schemaVersion=2 fallback check failed\n";
+        return false;
+    }
+
+    std::cout << "[PASS] ModularBoardSprint21 (noXsLat=" << noXsLatency
+              << ", xs1Lat=" << withXsLatency
+              << ", maxSwapDelta=" << maxJumpDuringSwap << ", v3+v2 compat)\n";
     return true;
 }
 
@@ -1972,6 +2175,7 @@ int main()
     allPassed &= testRT2RotaryEnsembleAndModChain();
     allPassed &= testMO2MultiOvertoneAndModChain();
     allPassed &= testPresetManagerV2();
+    allPassed &= testModularBoardSprint21();
 
     return allPassed ? 0 : 1;
 }

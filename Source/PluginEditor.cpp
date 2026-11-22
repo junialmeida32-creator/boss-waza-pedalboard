@@ -2852,9 +2852,12 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     styleUtilityButton(pedalNextBtn);
     styleUtilityButton(topBypassBtn);
     styleUtilityButton(oversamplingBtn);
+    styleUtilityButton(libraryToggleBtn, juce::Colour(0xff1e3754), juce::Colour(0xffd2e8ff));
 
     auto setRouting = [this](int modeIdx)
     {
+        if (modeIdx != static_cast<int>(BossBD2Sim::PedalRoute::AllChain) && libraryOpen)
+            setLibraryDrawerOpen(false);
         if (auto* param = audioProcessor.getAPVTS().getParameter("pedalRouting"))
             param->setValueNotifyingHost(param->convertTo0to1(static_cast<float>(modeIdx)));
         updatePedalLayoutAndVisibility();
@@ -2885,6 +2888,20 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     };
 
     pedalSelectBtn.onClick = [this] { showPedalSelectorMenu(); };
+
+    libraryToggleBtn.onClick = [this]
+    {
+        if (lastRoutingMode != static_cast<int>(BossBD2Sim::PedalRoute::AllChain))
+        {
+            if (auto* param = audioProcessor.getAPVTS().getParameter("pedalRouting"))
+                param->setValueNotifyingHost(param->convertTo0to1(static_cast<float>(static_cast<int>(BossBD2Sim::PedalRoute::AllChain))));
+            setLibraryDrawerOpen(true, -1, false);
+        }
+        else
+        {
+            setLibraryDrawerOpen(!libraryOpen, -1, false);
+        }
+    };
 
     topBypassBtn.onClick = [this]
     {
@@ -2944,9 +2961,65 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     addAndMakeVisible(pedalNextBtn);
     addAndMakeVisible(topBypassBtn);
     addAndMakeVisible(oversamplingBtn);
+    addAndMakeVisible(libraryToggleBtn);
     addChildComponent(muteLoopbackBtn);
     muteLoopbackBtn.setVisible(BossBD2Sim::StandaloneMuteBridge::isAvailable());
     updateMuteLoopbackButton(true);
+
+    // Modular 2x4 board slot overlays & collapsible Library overlay
+    for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
+    {
+        auto emptyCard = std::make_unique<BossBD2Sim::UI::EmptySlotCard>(s);
+        emptyCard->onClicked = [this](int slotIdx)
+        {
+            setLibraryDrawerOpen(true, slotIdx, true);
+        };
+        addChildComponent(*emptyCard);
+        emptySlotCards[static_cast<std::size_t>(s)] = std::move(emptyCard);
+
+        auto hoverBar = std::make_unique<BossBD2Sim::UI::SlotHoverBar>(s);
+        hoverBar->onSolo = [this, setRouting](int slotIdx)
+        {
+            const auto slots = audioProcessor.getPresetManager().getCurrentSlots();
+            const int routeIdx = BossBD2Sim::pedalIdToRouteIndex(slots[static_cast<std::size_t>(slotIdx)]);
+            if (routeIdx >= 0)
+                setRouting(routeIdx);
+        };
+        hoverBar->onMoveClicked = [this](int slotIdx)
+        {
+            showSlotMoveMenu(slotIdx);
+        };
+        hoverBar->onRemove = [this](int slotIdx)
+        {
+            audioProcessor.getPresetManager().removePedalFromSlot(slotIdx);
+            hoveredSlot = -1;
+            updatePedalLayoutAndVisibility();
+            updateUtilityBarLabels();
+        };
+        addChildComponent(*hoverBar);
+        slotHoverBars[static_cast<std::size_t>(s)] = std::move(hoverBar);
+    }
+
+    libraryDrawer.onCloseRequested = [this] { setLibraryDrawerOpen(false); };
+    libraryDrawer.onPedalClicked   = [this](BossBD2Sim::PedalID id)
+    {
+        auto& pm = audioProcessor.getPresetManager();
+        int dst  = libraryTargetSlot;
+        if (dst < 0 || dst >= BossBD2Sim::kNumModularSlots)
+            dst = pm.findFirstEmptySlot();
+        if (dst < 0)
+            dst = BossBD2Sim::kNumModularSlots - 1;
+
+        pm.assignPedalToSlot(dst, id);
+        updatePedalLayoutAndVisibility();
+        updateUtilityBarLabels();
+
+        if (closeLibraryOnSelect)
+            setLibraryDrawerOpen(false);
+        else
+            libraryDrawer.refreshSlotStatus(pm.getCurrentSlots(), libraryTargetSlot);
+    };
+    addChildComponent(libraryDrawer);
 
     // --- Top Header: Row 2 (40 px — Proactive Presets + Trim) ---
     styleUtilityButton(presetPrevBtn);
@@ -3117,14 +3190,26 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
 
     // --- PX-1 Plugout FX Controls (Top bar PRE/POST + Central 4-screen OLED + 3 Blue Push-Encoders) ---
     styleUtilityButton(px1PositionBtn, juce::Colour(0xff232a34), juce::Colour(0xffcfe8ff));
-    px1PositionBtn.onClick = [this]
+    auto togglePx1PrePost = [this]
     {
         if (auto* param = audioProcessor.getAPVTS().getParameter("px1_position"))
         {
-            const bool next = param->getValue() < 0.5f;
-            param->setValueNotifyingHost(next ? 1.0f : 0.0f);
+            const bool wantPost = param->getValue() < 0.5f;
+            param->setValueNotifyingHost(wantPost ? 1.0f : 0.0f);
+
+            auto& pm          = audioProcessor.getPresetManager();
+            const int pxSlot  = pm.findPedalSlot(BossBD2Sim::PedalID::PX1);
+            const int bd2Slot = pm.findPedalSlot(BossBD2Sim::PedalID::BD2W);
+            if (pxSlot >= 0 && bd2Slot >= 0)
+            {
+                if ((wantPost && pxSlot < bd2Slot) || (!wantPost && pxSlot > bd2Slot))
+                    pm.swapSlots(pxSlot, bd2Slot);
+            }
+            updatePedalLayoutAndVisibility();
+            updateUtilityBarLabels();
         }
     };
+    px1PositionBtn.onClick = togglePx1PrePost;
     addAndMakeVisible(px1PositionBtn);
 
     px1Display.onSelectModel = [this](int modelIdx)
@@ -3144,14 +3229,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         applyP("px1_p2", p2);
         applyP("px1_p3", p3);
     };
-    px1Display.onTogglePosition = [this]
-    {
-        if (auto* param = audioProcessor.getAPVTS().getParameter("px1_position"))
-        {
-            const bool next = param->getValue() < 0.5f;
-            param->setValueNotifyingHost(next ? 1.0f : 0.0f);
-        }
-    };
+    px1Display.onTogglePosition = togglePx1PrePost;
     addAndMakeVisible(px1Display);
 
     configureKnob(px1P1Slider, 0.55);
@@ -3323,8 +3401,11 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     mo2BypassAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "mo2_bypass", mo2FootswitchButton);
 
     buildChassisCaches();
+    setWantsKeyboardFocus(true);
+    addMouseListener(this, true);
     setResizable(false, false);
     setSize(980, 720);
+    lastSlotIds = audioProcessor.getPresetManager().getCurrentSlots();
     updatePedalLayoutAndVisibility();
     updateUtilityBarLabels();
 
@@ -3334,6 +3415,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
 BossBD2AudioProcessorEditor::~BossBD2AudioProcessorEditor()
 {
     stopTimer();
+    removeMouseListener(this);
 
     if (activeSaveDialog != nullptr)
     {
@@ -3410,9 +3492,293 @@ void BossBD2AudioProcessorEditor::updateMuteLoopbackButton(bool force)
     }
 }
 
+juce::Rectangle<int> BossBD2AudioProcessorEditor::getModularSlotRect(int slotIndex) const noexcept
+{
+    const int s   = juce::jlimit(0, BossBD2Sim::kNumModularSlots - 1, slotIndex);
+    const int row = (s < 4) ? 0 : 1;
+    const int col = (s < 4) ? (3 - s) : (7 - s); // R -> L signal flow
+    const int x   = 90 + col * 214;               // 158 px card + 56 px gap
+    const int y   = (row == 0) ? 102 : 414;       // 280 px card + 32 px gap
+    return { x, y, 158, 280 };
+}
+
+int BossBD2AudioProcessorEditor::findSlotAtPoint(juce::Point<int> pt) const noexcept
+{
+    for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
+    {
+        if (getModularSlotRect(s).expanded(6, 6).contains(pt))
+            return s;
+    }
+    return -1;
+}
+
+const juce::Image& BossBD2AudioProcessorEditor::getChassisCacheForPedal(BossBD2Sim::PedalID id) const noexcept
+{
+    switch (id)
+    {
+        case BossBD2Sim::PedalID::TU3W: return tu3wChassisCache;
+        case BossBD2Sim::PedalID::XS1:  return xs1ChassisCache;
+        case BossBD2Sim::PedalID::CP1X: return cp1xChassisCache;
+        case BossBD2Sim::PedalID::MO2:  return mo2ChassisCache;
+        case BossBD2Sim::PedalID::BP1W: return bp1wChassisCache;
+        case BossBD2Sim::PedalID::BD2W: return bd2wChassisCache;
+        case BossBD2Sim::PedalID::PX1:  return px1ChassisCache;
+        case BossBD2Sim::PedalID::CE2W: return ce2wChassisCache;
+        case BossBD2Sim::PedalID::DC2W: return dc2wChassisCache;
+        case BossBD2Sim::PedalID::RT2:  return rt2ChassisCache;
+        case BossBD2Sim::PedalID::DM2W: return dm2wChassisCache;
+        case BossBD2Sim::PedalID::Empty:
+        case BossBD2Sim::PedalID::Count:
+        default:
+            return bd2wChassisCache;
+    }
+}
+
+void BossBD2AudioProcessorEditor::setLibraryDrawerOpen(bool open, int targetSlot, bool closeAfterSelect)
+{
+    libraryOpen          = open;
+    libraryTargetSlot    = targetSlot;
+    closeLibraryOnSelect = closeAfterSelect;
+
+    if (libraryOpen)
+    {
+        libraryDrawer.refreshSlotStatus(audioProcessor.getPresetManager().getCurrentSlots(), libraryTargetSlot);
+        libraryDrawer.setVisible(true);
+        libraryDrawer.toFront(false);
+    }
+    else
+    {
+        libraryDrawer.setVisible(false);
+        libraryTargetSlot    = -1;
+        closeLibraryOnSelect = false;
+    }
+
+    styleUtilityButton(libraryToggleBtn,
+                       libraryOpen ? juce::Colour(0xff2666a8) : juce::Colour(0xff1e3754),
+                       libraryOpen ? juce::Colours::white : juce::Colour(0xffd2e8ff));
+    resized();
+    repaint();
+}
+
+void BossBD2AudioProcessorEditor::showSlotMoveMenu(int srcSlotIdx)
+{
+    auto& pm         = audioProcessor.getPresetManager();
+    const auto slots = pm.getCurrentSlots();
+    const auto srcId = slots[static_cast<std::size_t>(juce::jlimit(0, 7, srcSlotIdx))];
+    const auto* srcMeta = BossBD2Sim::getPedalMetadata(srcId);
+    const juce::String srcLabel = srcMeta != nullptr ? srcMeta->shortName : "Pedal";
+
+    juce::PopupMenu menu;
+    menu.addSectionHeader("MOVE / SWAP " + srcLabel + " (SLOT " + juce::String(srcSlotIdx + 1) + ")");
+    for (int dst = 0; dst < BossBD2Sim::kNumModularSlots; ++dst)
+    {
+        if (dst == srcSlotIdx)
+            continue;
+        const auto dstId    = slots[static_cast<std::size_t>(dst)];
+        const auto* dstMeta = BossBD2Sim::getPedalMetadata(dstId);
+        const juce::String dstDesc = (dstMeta != nullptr) ? ("Swap with " + juce::String(dstMeta->shortName)) : "Move to Empty Slot";
+        menu.addItem(dst + 1, "Slot " + juce::String(dst + 1) + "  —  " + dstDesc);
+    }
+
+    juce::Component::SafePointer<BossBD2AudioProcessorEditor> safeThis(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(slotHoverBars[static_cast<std::size_t>(srcSlotIdx)].get()),
+                       [safeThis, srcSlotIdx](int result)
+                       {
+                           if (safeThis == nullptr || result <= 0)
+                               return;
+                           safeThis->audioProcessor.getPresetManager().swapSlots(srcSlotIdx, result - 1);
+                           safeThis->updatePedalLayoutAndVisibility();
+                           safeThis->updateUtilityBarLabels();
+                       });
+}
+
+void BossBD2AudioProcessorEditor::mouseMove(const juce::MouseEvent& e)
+{
+    const bool isChain = (lastRoutingMode == static_cast<int>(BossBD2Sim::PedalRoute::AllChain));
+    if (!isChain)
+    {
+        if (hoveredSlot != -1)
+        {
+            hoveredSlot = -1;
+            for (auto& bar : slotHoverBars)
+                bar->setVisible(false);
+        }
+        return;
+    }
+
+    const auto pt = e.getEventRelativeTo(this).getPosition();
+    if (libraryOpen && libraryDrawer.getBounds().contains(pt))
+        return;
+
+    const auto slots = audioProcessor.getPresetManager().getCurrentSlots();
+    const int candidate = findSlotAtPoint(pt);
+    const int nextHover = (candidate >= 0 && slots[static_cast<std::size_t>(candidate)] != BossBD2Sim::PedalID::Empty)
+                              ? candidate
+                              : -1;
+
+    if (nextHover != hoveredSlot)
+    {
+        hoveredSlot = nextHover;
+        for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
+        {
+            const bool show = (s == hoveredSlot);
+            slotHoverBars[static_cast<std::size_t>(s)]->setVisible(show);
+            if (show)
+                slotHoverBars[static_cast<std::size_t>(s)]->toFront(false);
+        }
+    }
+}
+
+void BossBD2AudioProcessorEditor::mouseExit(const juce::MouseEvent& e)
+{
+    if (e.eventComponent == this && !isMouseOver(true) && hoveredSlot != -1)
+    {
+        hoveredSlot = -1;
+        for (auto& bar : slotHoverBars)
+            bar->setVisible(false);
+    }
+}
+
+void BossBD2AudioProcessorEditor::mouseDown(const juce::MouseEvent& e)
+{
+    pendingDragSlot = -1;
+
+    if (libraryOpen && e.x < getWidth() - 260 && e.y >= 76)
+    {
+        // Clicking empty deck outside slots dismisses the library overlay
+        const int clickedSlot = findSlotAtPoint(e.getPosition());
+        if (clickedSlot < 0 || audioProcessor.getPresetManager().getCurrentSlots()[static_cast<std::size_t>(clickedSlot)] != BossBD2Sim::PedalID::Empty)
+        {
+            if (clickedSlot < 0)
+            {
+                setLibraryDrawerOpen(false);
+                return;
+            }
+        }
+    }
+
+    const bool isChain = (lastRoutingMode == static_cast<int>(BossBD2Sim::PedalRoute::AllChain));
+    if (isChain && e.originalComponent == this && e.y >= 76)
+    {
+        const int s = findSlotAtPoint(e.getPosition());
+        if (s >= 0 && audioProcessor.getPresetManager().getCurrentSlots()[static_cast<std::size_t>(s)] != BossBD2Sim::PedalID::Empty)
+        {
+            pendingDragSlot  = s;
+            pendingDragStart = e.getPosition();
+        }
+    }
+}
+
+void BossBD2AudioProcessorEditor::mouseDrag(const juce::MouseEvent& e)
+{
+    if (pendingDragSlot >= 0 && e.originalComponent == this
+        && e.getPosition().getDistanceFrom(pendingDragStart) > 6)
+    {
+        const auto slots = audioProcessor.getPresetManager().getCurrentSlots();
+        const auto id    = slots[static_cast<std::size_t>(pendingDragSlot)];
+        const auto& img  = getChassisCacheForPedal(id);
+
+        juce::ScaledImage thumb;
+        if (img.isValid())
+        {
+            juce::Image scaled(juce::Image::ARGB, 120, 208, true);
+            juce::Graphics sg(scaled);
+            sg.setOpacity(0.84f);
+            sg.drawImageWithin(img, 0, 0, 120, 208, juce::RectanglePlacement::centred);
+            thumb = juce::ScaledImage(scaled);
+        }
+
+        const int src = pendingDragSlot;
+        pendingDragSlot = -1;
+        startDragging("slot:" + juce::String(src), this, thumb, false);
+    }
+}
+
+bool BossBD2AudioProcessorEditor::keyPressed(const juce::KeyPress& key)
+{
+    if (key == juce::KeyPress::escapeKey && libraryOpen)
+    {
+        setLibraryDrawerOpen(false);
+        return true;
+    }
+    return false;
+}
+
+bool BossBD2AudioProcessorEditor::isInterestedInDragSource(const SourceDetails& details)
+{
+    const auto desc = details.description.toString();
+    return desc.startsWith("slot:") || desc.startsWith("lib:");
+}
+
+void BossBD2AudioProcessorEditor::itemDragMove(const SourceDetails& details)
+{
+    const int slot = (details.localPosition.y >= 76
+                      && (!libraryOpen || details.localPosition.x < getWidth() - 260))
+                         ? findSlotAtPoint(details.localPosition)
+                         : -1;
+
+    if (slot != dragHoverSlot)
+    {
+        dragHoverSlot = slot;
+        for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
+            emptySlotCards[static_cast<std::size_t>(s)]->setDragHighlighted(s == dragHoverSlot);
+        repaint();
+    }
+}
+
+void BossBD2AudioProcessorEditor::itemDragExit(const SourceDetails&)
+{
+    if (dragHoverSlot != -1)
+    {
+        dragHoverSlot = -1;
+        for (auto& card : emptySlotCards)
+            card->setDragHighlighted(false);
+        repaint();
+    }
+}
+
+void BossBD2AudioProcessorEditor::itemDropped(const SourceDetails& details)
+{
+    const int dstSlot = findSlotAtPoint(details.localPosition);
+    dragHoverSlot = -1;
+    for (auto& card : emptySlotCards)
+        card->setDragHighlighted(false);
+
+    if (dstSlot < 0)
+    {
+        repaint();
+        return;
+    }
+
+    auto& pm        = audioProcessor.getPresetManager();
+    const auto desc = details.description.toString();
+    if (desc.startsWith("slot:"))
+    {
+        const int srcSlot = desc.fromFirstOccurrenceOf("slot:", false, false).getIntValue();
+        pm.swapSlots(srcSlot, dstSlot);
+    }
+    else if (desc.startsWith("lib:"))
+    {
+        const int rawId = desc.fromFirstOccurrenceOf("lib:", false, false).getIntValue();
+        if (rawId > 0 && rawId < static_cast<int>(BossBD2Sim::PedalID::Count))
+            pm.assignPedalToSlot(dstSlot, static_cast<BossBD2Sim::PedalID>(rawId));
+    }
+
+    hoveredSlot = -1;
+    for (auto& bar : slotHoverBars)
+        bar->setVisible(false);
+
+    updatePedalLayoutAndVisibility();
+    updateUtilityBarLabels();
+    if (libraryOpen)
+        libraryDrawer.refreshSlotStatus(pm.getCurrentSlots(), libraryTargetSlot);
+}
+
 void BossBD2AudioProcessorEditor::updatePedalLayoutAndVisibility()
 {
-    using PR = BossBD2Sim::PedalRoute;
+    using PR  = BossBD2Sim::PedalRoute;
+    using PID = BossBD2Sim::PedalID;
+
     const auto* routeP = audioProcessor.getAPVTS().getRawParameterValue("pedalRouting");
     const int routing  = (routeP != nullptr)
                            ? juce::jlimit(0, static_cast<int>(PR::AllChain),
@@ -3420,23 +3786,40 @@ void BossBD2AudioProcessorEditor::updatePedalLayoutAndVisibility()
                            : static_cast<int>(PR::AllChain);
 
     const bool isChain = (routing == static_cast<int>(PR::AllChain));
-    const bool showTu3 = isChain || (routing == static_cast<int>(PR::TU3w));
-    const bool showXs1 = isChain || (routing == static_cast<int>(PR::XS1));
-    const bool showCp1 = isChain || (routing == static_cast<int>(PR::CP1X));
-    const bool showMo2 = isChain || (routing == static_cast<int>(PR::MO2));
-    const bool showBp1 = isChain || (routing == static_cast<int>(PR::BP1w));
-    const bool showBd2 = isChain || (routing == static_cast<int>(PR::BD2w));
-    const bool showPx1 = isChain || (routing == static_cast<int>(PR::PX1));
-    const bool showCe2 = isChain || (routing == static_cast<int>(PR::CE2w));
-    const bool showDc2 = isChain || (routing == static_cast<int>(PR::DC2w));
-    const bool showRt2 = isChain || (routing == static_cast<int>(PR::RT2));
-    const bool showDm2 = isChain || (routing == static_cast<int>(PR::DM2w));
+    const auto& pm     = audioProcessor.getPresetManager();
+    const auto slots   = pm.getCurrentSlots();
+    lastSlotIds        = slots;
+
+    auto isMounted = [&slots](PID id) noexcept -> bool
+    {
+        return std::find(slots.begin(), slots.end(), id) != slots.end();
+    };
+
+    const bool showTu3 = (isChain && isMounted(PID::TU3W)) || (routing == static_cast<int>(PR::TU3w));
+    const bool showXs1 = (isChain && isMounted(PID::XS1))  || (routing == static_cast<int>(PR::XS1));
+    const bool showCp1 = (isChain && isMounted(PID::CP1X)) || (routing == static_cast<int>(PR::CP1X));
+    const bool showMo2 = (isChain && isMounted(PID::MO2))  || (routing == static_cast<int>(PR::MO2));
+    const bool showBp1 = (isChain && isMounted(PID::BP1W)) || (routing == static_cast<int>(PR::BP1w));
+    const bool showBd2 = (isChain && isMounted(PID::BD2W)) || (routing == static_cast<int>(PR::BD2w));
+    const bool showPx1 = (isChain && isMounted(PID::PX1))  || (routing == static_cast<int>(PR::PX1));
+    const bool showCe2 = (isChain && isMounted(PID::CE2W)) || (routing == static_cast<int>(PR::CE2w));
+    const bool showDc2 = (isChain && isMounted(PID::DC2W)) || (routing == static_cast<int>(PR::DC2w));
+    const bool showRt2 = (isChain && isMounted(PID::RT2))  || (routing == static_cast<int>(PR::RT2));
+    const bool showDm2 = (isChain && isMounted(PID::DM2W)) || (routing == static_cast<int>(PR::DM2w));
 
     if (getWidth() != 980 || getHeight() != 720)
         setSize(980, 720);
 
     navPrevPedalBtn.setVisible(!isChain);
     navNextPedalBtn.setVisible(!isChain);
+
+    for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
+    {
+        const bool empty = (slots[static_cast<std::size_t>(s)] == PID::Empty);
+        emptySlotCards[static_cast<std::size_t>(s)]->setVisible(isChain && empty);
+        if (!isChain || empty || s != hoveredSlot)
+            slotHoverBars[static_cast<std::size_t>(s)]->setVisible(false);
+    }
 
     // DC-2W Dimension C
     dc2wModeSwitch.setVisible(showDc2);
@@ -3518,6 +3901,7 @@ void BossBD2AudioProcessorEditor::updatePedalLayoutAndVisibility()
     pedalSelectBtn.setVisible(true);
     pedalNextBtn.setVisible(true);
     oversamplingBtn.setVisible(true);
+    libraryToggleBtn.setVisible(true);
     presetPrevBtn.setVisible(true);
     presetNameBtn.setVisible(true);
     presetNextBtn.setVisible(true);
@@ -3530,6 +3914,8 @@ void BossBD2AudioProcessorEditor::updatePedalLayoutAndVisibility()
     topBypassBtn.setVisible(!isChain);
 
     resized();
+    if (libraryOpen)
+        libraryDrawer.toFront(false);
     repaint();
 }
 
@@ -3550,6 +3936,9 @@ void BossBD2AudioProcessorEditor::showPedalSelectorMenu()
     };
 
     const auto& apvts = audioProcessor.getAPVTS();
+    auto& pm          = audioProcessor.getPresetManager();
+    const int emptySlot = pm.findFirstEmptySlot();
+
     auto isActive = [&apvts](const char* bypassParamId) -> bool
     {
         if (const auto* p = apvts.getRawParameterValue(bypassParamId))
@@ -3557,36 +3946,64 @@ void BossBD2AudioProcessorEditor::showPedalSelectorMenu()
         return false;
     };
 
-    auto addPedalEntry = [&](juce::PopupMenu& m, PR route, const char* label, const char* bypassId)
+    auto addPedalEntry = [&](juce::PopupMenu& m, BossBD2Sim::PedalID pid)
     {
-        const int idx = static_cast<int>(route);
-        m.addItem(juce::PopupMenu::Item(label)
-                      .setID(idx + 1)
-                      .setTicked(lastRoutingMode == idx)
-                      .setImage(makeLedIcon(isActive(bypassId))));
+        const auto* meta   = BossBD2Sim::getPedalMetadata(pid);
+        if (meta == nullptr)
+            return;
+
+        const int routeIdx = BossBD2Sim::pedalIdToRouteIndex(pid);
+        const int slotIdx  = pm.findPedalSlot(pid);
+        const bool active  = isActive(meta->bypassParamId);
+
+        if (slotIdx >= 0)
+        {
+            const juce::String text = juce::String(meta->fullName) + "   [Slot " + juce::String(slotIdx + 1) + "]";
+            m.addItem(juce::PopupMenu::Item(text)
+                          .setID(100 + routeIdx)
+                          .setTicked(lastRoutingMode == routeIdx)
+                          .setImage(makeLedIcon(active)));
+        }
+        else
+        {
+            juce::PopupMenu sub;
+            sub.addItem(100 + routeIdx, "Open Solo Preview");
+            if (emptySlot >= 0)
+                sub.addItem(200 + routeIdx, "Mount in Empty Slot " + juce::String(emptySlot + 1));
+            else
+                sub.addItem(300 + routeIdx, "Mount in Slot 8 (Swap)");
+            sub.addItem(400 + routeIdx, "Open Library to Choose Slot...");
+
+            const juce::String text = juce::String(meta->fullName) + "   [Unmounted]";
+            juce::PopupMenu::Item subItem(text);
+            subItem.subMenu = std::make_unique<juce::PopupMenu>(std::move(sub));
+            subItem.setTicked(lastRoutingMode == routeIdx)
+                   .setImage(makeLedIcon(false));
+            m.addItem(std::move(subItem));
+        }
     };
 
     juce::PopupMenu menu;
-    menu.addItem(juce::PopupMenu::Item("BOARD (ALL 11)")
-                     .setID(static_cast<int>(PR::AllChain) + 1)
+    menu.addItem(juce::PopupMenu::Item("BOARD (8 SLOTS)")
+                     .setID(1)
                      .setTicked(lastRoutingMode == static_cast<int>(PR::AllChain)));
 
     menu.addSectionHeader("UTILITY & PITCH");
-    addPedalEntry(menu, PR::TU3w, "TU-3W Chromatic Tuner",  "tu3wBypass");
-    addPedalEntry(menu, PR::XS1,  "XS-1 Poly Shifter",      "xs1_bypass");
-    addPedalEntry(menu, PR::MO2,  "MO-2 Multi Overtone",    "mo2_bypass");
+    addPedalEntry(menu, BossBD2Sim::PedalID::TU3W);
+    addPedalEntry(menu, BossBD2Sim::PedalID::XS1);
+    addPedalEntry(menu, BossBD2Sim::PedalID::MO2);
 
     menu.addSectionHeader("DYNAMICS & DRIVE");
-    addPedalEntry(menu, PR::CP1X, "CP-1X Compressor",       "cp1xBypass");
-    addPedalEntry(menu, PR::BP1w, "BP-1W Booster/Preamp",   "bp1wBypass");
-    addPedalEntry(menu, PR::BD2w, "BD-2w Blues Driver",     "bypass");
-    addPedalEntry(menu, PR::PX1,  "PX-1 Plugout FX",        "px1_bypass");
+    addPedalEntry(menu, BossBD2Sim::PedalID::CP1X);
+    addPedalEntry(menu, BossBD2Sim::PedalID::BP1W);
+    addPedalEntry(menu, BossBD2Sim::PedalID::BD2W);
+    addPedalEntry(menu, BossBD2Sim::PedalID::PX1);
 
     menu.addSectionHeader("MODULATION & DELAY");
-    addPedalEntry(menu, PR::CE2w, "CE-2w Chorus",           "ce2wBypass");
-    addPedalEntry(menu, PR::DC2w, "DC-2W Dimension C",      "dc2w_bypass");
-    addPedalEntry(menu, PR::RT2,  "RT-2 Rotary Ensemble",   "rt2_bypass");
-    addPedalEntry(menu, PR::DM2w, "DM-2w Analog Delay",     "dm2wBypass");
+    addPedalEntry(menu, BossBD2Sim::PedalID::CE2W);
+    addPedalEntry(menu, BossBD2Sim::PedalID::DC2W);
+    addPedalEntry(menu, BossBD2Sim::PedalID::RT2);
+    addPedalEntry(menu, BossBD2Sim::PedalID::DM2W);
 
     juce::Component::SafePointer<BossBD2AudioProcessorEditor> safeThis(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(pedalSelectBtn),
@@ -3594,9 +4011,44 @@ void BossBD2AudioProcessorEditor::showPedalSelectorMenu()
                        {
                            if (safeThis == nullptr || result <= 0)
                                return;
-                           const int modeIdx = result - 1;
-                           if (auto* param = safeThis->audioProcessor.getAPVTS().getParameter("pedalRouting"))
-                               param->setValueNotifyingHost(param->convertTo0to1(static_cast<float>(modeIdx)));
+
+                           auto& mgr = safeThis->audioProcessor.getPresetManager();
+                           if (result == 1)
+                           {
+                               if (auto* param = safeThis->audioProcessor.getAPVTS().getParameter("pedalRouting"))
+                                   param->setValueNotifyingHost(param->convertTo0to1(static_cast<float>(static_cast<int>(PR::AllChain))));
+                           }
+                           else if (result >= 100 && result < 200)
+                           {
+                               const int modeIdx = result - 100;
+                               if (safeThis->libraryOpen)
+                                   safeThis->setLibraryDrawerOpen(false);
+                               if (auto* param = safeThis->audioProcessor.getAPVTS().getParameter("pedalRouting"))
+                                   param->setValueNotifyingHost(param->convertTo0to1(static_cast<float>(modeIdx)));
+                           }
+                           else if (result >= 200 && result < 300)
+                           {
+                               const auto pid = BossBD2Sim::routeIndexToPedalID(result - 200);
+                               const int slot = mgr.findFirstEmptySlot();
+                               if (slot >= 0)
+                                   mgr.assignPedalToSlot(slot, pid);
+                               if (auto* param = safeThis->audioProcessor.getAPVTS().getParameter("pedalRouting"))
+                                   param->setValueNotifyingHost(param->convertTo0to1(static_cast<float>(static_cast<int>(PR::AllChain))));
+                           }
+                           else if (result >= 300 && result < 400)
+                           {
+                               const auto pid = BossBD2Sim::routeIndexToPedalID(result - 300);
+                               mgr.assignPedalToSlot(BossBD2Sim::kNumModularSlots - 1, pid);
+                               if (auto* param = safeThis->audioProcessor.getAPVTS().getParameter("pedalRouting"))
+                                   param->setValueNotifyingHost(param->convertTo0to1(static_cast<float>(static_cast<int>(PR::AllChain))));
+                           }
+                           else if (result >= 400 && result < 500)
+                           {
+                               if (auto* param = safeThis->audioProcessor.getAPVTS().getParameter("pedalRouting"))
+                                   param->setValueNotifyingHost(param->convertTo0to1(static_cast<float>(static_cast<int>(PR::AllChain))));
+                               safeThis->setLibraryDrawerOpen(true, -1, false);
+                           }
+
                            safeThis->updatePedalLayoutAndVisibility();
                            safeThis->updateUtilityBarLabels();
                        });
@@ -3885,8 +4337,17 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
         }
     }
 
-    auto& pm          = audioProcessor.getPresetManager();
-    const bool dirty  = pm.isDirty();
+    auto& pm         = audioProcessor.getPresetManager();
+    const auto slots = pm.getCurrentSlots();
+    if (slots != lastSlotIds)
+    {
+        lastSlotIds = slots;
+        updatePedalLayoutAndVisibility();
+        if (libraryOpen)
+            libraryDrawer.refreshSlotStatus(slots, libraryTargetSlot);
+    }
+
+    const bool dirty     = pm.isDirty();
     const bool firstSync = lastPresetDisplayText.isEmpty();
 
     if (saveFeedbackTicks > 0)
@@ -4136,6 +4597,26 @@ void BossBD2AudioProcessorEditor::timerCallback()
 {
     updateUtilityBarLabels();
 
+    if (lastRoutingMode == static_cast<int>(BossBD2Sim::PedalRoute::AllChain))
+    {
+        const auto relMouse = getMouseXYRelative();
+        const bool inBounds = getLocalBounds().contains(relMouse) && isMouseOver(true);
+        const bool onDrawer = libraryOpen && libraryDrawer.getBounds().contains(relMouse);
+        const int cand      = (inBounds && !onDrawer && relMouse.y >= 76) ? findSlotAtPoint(relMouse) : -1;
+        const int nextHover = (cand >= 0 && lastSlotIds[static_cast<std::size_t>(cand)] != BossBD2Sim::PedalID::Empty) ? cand : -1;
+        if (nextHover != hoveredSlot)
+        {
+            hoveredSlot = nextHover;
+            for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
+            {
+                const bool show = (s == hoveredSlot);
+                slotHoverBars[static_cast<std::size_t>(s)]->setVisible(show);
+                if (show)
+                    slotHoverBars[static_cast<std::size_t>(s)]->toFront(false);
+            }
+        }
+    }
+
     px1Display.syncState(std::max(0, lastPx1Model),
                          static_cast<float>(px1P1Slider.getValue()),
                          static_cast<float>(px1P2Slider.getValue()),
@@ -4362,34 +4843,28 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
         g.fillAll();
     }
 
-    using PR = BossBD2Sim::PedalRoute;
+    using PR  = BossBD2Sim::PedalRoute;
+    using PID = BossBD2Sim::PedalID;
     const bool isChain    = (lastRoutingMode == static_cast<int>(PR::AllChain));
     constexpr float kTopH = 76.0f;
-    const float pedScale  = isChain ? 0.375f : 0.90f;
+    const float pedScale  = isChain ? 0.42f : 0.90f;
     const float singleX   = (static_cast<float>(getWidth()) - 440.0f * pedScale) * 0.5f;
     const float singleOriginY = kTopH + (644.0f - 650.0f * pedScale) * 0.5f - 68.0f * pedScale;
 
-    // 2-Row Asymmetric Grid for CHAIN (ALL 11): Row 0 = 5 centered pedals, Row 1 = 6 pedals (160.8 px pitch)
-    auto gridTopSlotX = [&](int col) -> float
+    auto slotPedalOrigin = [&](int slotIdx) -> juce::Point<float>
     {
-        const float colCenter = 168.4f + static_cast<float>(col) * 160.8f;
-        return colCenter - 220.0f * pedScale;
-    };
-    auto gridBotSlotX = [&](int col) -> float
-    {
-        const float colCenter = 88.0f + static_cast<float>(col) * 160.8f;
-        return colCenter - 220.0f * pedScale;
-    };
-    auto gridRowOriginY = [&](int row) -> float
-    {
-        const float rowTop = kTopH + 34.0f + static_cast<float>(row) * 300.0f;
-        return rowTop - 76.0f * pedScale;
+        const auto rect = getModularSlotRect(slotIdx);
+        return {
+            static_cast<float>(rect.getCentreX()) - 220.0f * pedScale,
+            static_cast<float>(rect.getY()) - 72.0f * pedScale
+        };
     };
 
-    // 2. Unified Pedalboard artwork + Patch cables when in CHAIN mode
+    const auto& slots = lastSlotIds;
+
+    // 2. Unified 2x4 Modular Pedalboard artwork + Patch cables when in CHAIN mode
     if (isChain)
     {
-        // Pedalboard aluminum deck with anodized rails and studio spotlight
         const juce::Rectangle<float> boardRect(14.0f, kTopH + 6.0f,
                                                static_cast<float>(getWidth()) - 28.0f,
                                                static_cast<float>(getHeight()) - kTopH - 14.0f);
@@ -4400,8 +4875,8 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
         g.setGradientFill(deckGrad);
         g.fillRoundedRectangle(boardRect, 14.0f);
 
-        // Anodized horizontal aluminum rails for Top Row (5) & Bottom Row (6)
-        constexpr float railYs[4] = { 142.0f, 258.0f, 442.0f, 558.0f };
+        // Anodized horizontal aluminum rails for Top Row (Slots 3..0) & Bottom Row (Slots 7..4)
+        constexpr float railYs[4] = { 160.0f, 304.0f, 472.0f, 616.0f };
         for (float ry : railYs)
         {
             juce::ColourGradient railGrad(
@@ -4426,13 +4901,20 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
             g.drawEllipse(pt.x - 4.0f, pt.y - 4.0f, 8.0f, 8.0f, 1.0f);
         }
 
-        auto drawPatchCable = [&](float x1, float x2, float jackY)
+        auto drawPatchCable = [&](float x1, float x2, float jackY, bool curved)
         {
             juce::Path cable;
             cable.startNewSubPath(x1, jackY);
-            cable.cubicTo(x1 - 8.0f, jackY + 18.0f,
-                          x2 + 8.0f, jackY + 18.0f,
-                          x2, jackY);
+            if (curved)
+            {
+                cable.cubicTo(x1 - 10.0f, jackY + 18.0f,
+                              x2 + 10.0f, jackY + 18.0f,
+                              x2, jackY);
+            }
+            else
+            {
+                cable.lineTo(x2, jackY);
+            }
 
             g.setColour(juce::Colour(0xaa000000));
             g.strokePath(cable, juce::PathStrokeType(6.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
@@ -4452,58 +4934,104 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
             g.fillEllipse(gx - 5.0f, gy - 5.0f, 10.0f, 10.0f);
         };
 
-        // Horizontal patch cables for Row 0 (5 pedals: 4 cables) and Row 1 (6 pedals: 5 cables)
-        const float r0JackY = gridRowOriginY(0) + 322.0f * pedScale;
-        for (int col = 0; col < 4; ++col)
-            drawPatchCable(gridTopSlotX(col) + 382.0f * pedScale, gridTopSlotX(col + 1) + 44.0f * pedScale, r0JackY);
+        const float r0JackY = slotPedalOrigin(0).y + 322.0f * pedScale;
+        const float r1JackY = slotPedalOrigin(4).y + 322.0f * pedScale;
 
-        const float r1JackY = gridRowOriginY(1) + 322.0f * pedScale;
-        for (int col = 0; col < 5; ++col)
-            drawPatchCable(gridBotSlotX(col) + 382.0f * pedScale, gridBotSlotX(col + 1) + 44.0f * pedScale, r1JackY);
-
-        // Row transition via rail grommets (Row 0 left BP-1W out -> grommet -> grommet -> Row 1 right drive in)
+        // Straight physical-bypass patch cable segment through any Empty slot
+        for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
         {
-            const float outX   = gridTopSlotX(0) + 44.0f * pedScale;
-            const float outY   = r0JackY;
-            const float grom1X = outX - 36.0f;
-            const float grom1Y = outY + 42.0f;
+            if (slots[static_cast<std::size_t>(s)] == PID::Empty)
+            {
+                const auto orig   = slotPedalOrigin(s);
+                const float jackY = (s < 4) ? r0JackY : r1JackY;
+                drawPatchCable(orig.x + 382.0f * pedScale, orig.x + 44.0f * pedScale, jackY, false);
+            }
+        }
+
+        // Row 0 horizontal patch cables (Slot 0 -> Slot 1 -> Slot 2 -> Slot 3, R -> L)
+        for (int s = 0; s < 3; ++s)
+        {
+            const auto rightOrig = slotPedalOrigin(s);     // upstream (more right)
+            const auto leftOrig  = slotPedalOrigin(s + 1); // downstream (more left)
+            drawPatchCable(leftOrig.x + 382.0f * pedScale, rightOrig.x + 44.0f * pedScale, r0JackY, true);
+        }
+
+        // Row 1 horizontal patch cables (Slot 4 -> Slot 5 -> Slot 6 -> Slot 7, R -> L)
+        for (int s = 4; s < 7; ++s)
+        {
+            const auto rightOrig = slotPedalOrigin(s);
+            const auto leftOrig  = slotPedalOrigin(s + 1);
+            drawPatchCable(leftOrig.x + 382.0f * pedScale, rightOrig.x + 44.0f * pedScale, r1JackY, true);
+        }
+
+        // Input grommet -> Slot 0 (top-right), Row 0 Slot 3 -> grommet -> Row 1 Slot 4, Slot 7 -> output grommet
+        {
+            const float s0InX  = slotPedalOrigin(0).x + 382.0f * pedScale;
+            const float grom0X = 934.0f;
+            const float grom0Y = r0JackY - 36.0f;
+            drawGrommet(grom0X, grom0Y);
+            juce::Path cEntry;
+            cEntry.startNewSubPath(grom0X, grom0Y);
+            cEntry.cubicTo(grom0X, r0JackY - 12.0f, s0InX + 18.0f, r0JackY - 6.0f, s0InX, r0JackY);
+            g.setColour(juce::Colour(0xaa000000));
+            g.strokePath(cEntry, juce::PathStrokeType(6.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.setColour(juce::Colour(0xff181a1e));
+            g.strokePath(cEntry, juce::PathStrokeType(3.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+            const float s3OutX = slotPedalOrigin(3).x + 44.0f * pedScale;
+            const float grom1X = 46.0f;
+            const float grom1Y = r0JackY + 46.0f;
             drawGrommet(grom1X, grom1Y);
 
             juce::Path cOut;
-            cOut.startNewSubPath(outX, outY);
-            cOut.cubicTo(outX - 18.0f, outY + 6.0f, grom1X, outY + 20.0f, grom1X, grom1Y);
+            cOut.startNewSubPath(s3OutX, r0JackY);
+            cOut.cubicTo(s3OutX - 20.0f, r0JackY + 8.0f, grom1X, r0JackY + 22.0f, grom1X, grom1Y);
             g.setColour(juce::Colour(0xaa000000));
             g.strokePath(cOut, juce::PathStrokeType(6.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
             g.setColour(juce::Colour(0xff181a1e));
             g.strokePath(cOut, juce::PathStrokeType(3.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
-            const float inX    = gridBotSlotX(5) + 382.0f * pedScale;
-            const float inY    = r1JackY;
-            const float grom2X = std::min(958.0f, inX + 18.0f);
-            const float grom2Y = inY - 46.0f;
+            const float s4InX  = slotPedalOrigin(4).x + 382.0f * pedScale;
+            const float grom2X = 934.0f;
+            const float grom2Y = r1JackY - 46.0f;
             drawGrommet(grom2X, grom2Y);
 
             juce::Path cIn;
             cIn.startNewSubPath(grom2X, grom2Y);
-            cIn.cubicTo(grom2X, inY - 18.0f, inX + 14.0f, inY - 6.0f, inX, inY);
+            cIn.cubicTo(grom2X, r1JackY - 18.0f, s4InX + 16.0f, r1JackY - 6.0f, s4InX, r1JackY);
             g.setColour(juce::Colour(0xaa000000));
             g.strokePath(cIn, juce::PathStrokeType(6.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
             g.setColour(juce::Colour(0xff181a1e));
             g.strokePath(cIn, juce::PathStrokeType(3.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+            const float s7OutX = slotPedalOrigin(7).x + 44.0f * pedScale;
+            const float grom3X = 46.0f;
+            const float grom3Y = r1JackY + 38.0f;
+            drawGrommet(grom3X, grom3Y);
+
+            juce::Path cExit;
+            cExit.startNewSubPath(s7OutX, r1JackY);
+            cExit.cubicTo(s7OutX - 20.0f, r1JackY + 6.0f, grom3X, r1JackY + 18.0f, grom3X, grom3Y);
+            g.setColour(juce::Colour(0xaa000000));
+            g.strokePath(cExit, juce::PathStrokeType(6.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.setColour(juce::Colour(0xff181a1e));
+            g.strokePath(cExit, juce::PathStrokeType(3.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         }
 
-        // 9V DC power daisy-chain hints at top of each pedal in Row 0 (5) and Row 1 (6)
-        auto drawDcHint = [&](float cx, float topBodyY)
+        // 9V DC power daisy-chain hints at top of occupied slots
+        for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
         {
-            g.setColour(juce::Colour(0xff101216));
-            g.fillRect(cx - 2.5f, topBodyY - 14.0f, 5.0f, 16.0f);
-            g.setColour(juce::Colour(0xff2b313a));
-            g.fillRoundedRectangle(cx - 5.0f, topBodyY - 10.0f, 10.0f, 7.0f, 2.0f);
-        };
-        for (int col = 0; col < 5; ++col)
-            drawDcHint(gridTopSlotX(col) + 220.0f * pedScale, kTopH + 34.0f);
-        for (int col = 0; col < 6; ++col)
-            drawDcHint(gridBotSlotX(col) + 220.0f * pedScale, kTopH + 334.0f);
+            if (slots[static_cast<std::size_t>(s)] != PID::Empty)
+            {
+                const auto rect    = getModularSlotRect(s);
+                const float cx     = static_cast<float>(rect.getCentreX());
+                const float topY   = static_cast<float>(rect.getY());
+                g.setColour(juce::Colour(0xff101216));
+                g.fillRect(cx - 2.5f, topY - 12.0f, 5.0f, 14.0f);
+                g.setColour(juce::Colour(0xff2b313a));
+                g.fillRoundedRectangle(cx - 5.0f, topY - 9.0f, 10.0f, 7.0f, 2.0f);
+            }
+        }
     }
 
     // 3. Draw active pedal(s)
@@ -4723,78 +5251,68 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
 
     const juce::Colour rt2LedCol = lastRt2SpeedFast ? juce::Colour(0xffff3a2f) : juce::Colour(0xff2dff6e);
 
+    auto drawPedalById = [&](PID id, float px, float py)
+    {
+        switch (id)
+        {
+            case PID::TU3W:
+                drawPedalSlot(tu3wChassisCache, px, py, lastTu3Bypassed, lastReadoutTu3, juce::Colour(0xffffffff), 101.0f, 202.0f);
+                drawTu3wDisplay(px, py);
+                break;
+            case PID::XS1:
+                drawPedalSlot(xs1ChassisCache, px, py, lastXs1Bypassed, lastReadoutXs1, juce::Colour(0xff4ca1de), 108.0f);
+                break;
+            case PID::CP1X:
+                drawPedalSlot(cp1xChassisCache, px, py, lastCp1Bypassed, lastReadoutCp1, juce::Colour(0xff67c2ff), 104.0f);
+                drawCp1xGainMeter(px, py);
+                break;
+            case PID::MO2:
+                drawPedalSlot(mo2ChassisCache, px, py, lastMo2Bypassed, lastReadoutMo2, juce::Colour(0xff6aa9cf), 108.0f);
+                break;
+            case PID::BP1W:
+                drawPedalSlot(bp1wChassisCache, px, py, lastBp1Bypassed, lastReadoutBp1, juce::Colour(0xff14161a), 110.0f);
+                break;
+            case PID::BD2W:
+                drawPedalSlot(bd2wChassisCache, px, py, lastBd2Bypassed, lastReadoutBd2, juce::Colour(0xfff5dc28), 110.0f);
+                break;
+            case PID::PX1:
+                drawPedalSlot(px1ChassisCache, px, py, lastPx1Bypassed, lastReadoutPx1, juce::Colour(0xff006bb6), 112.0f, 220.0f, true);
+                break;
+            case PID::CE2W:
+                drawPedalSlot(ce2wChassisCache, px, py, lastCe2Bypassed, lastReadoutCe2, juce::Colour(0xffffffff), 110.0f);
+                break;
+            case PID::DC2W:
+                drawPedalSlot(dc2wChassisCache, px, py, lastDc2wBypassed, lastReadoutDc2w, juce::Colour(0xffc4a6f2), 110.0f);
+                break;
+            case PID::RT2:
+                drawPedalSlot(rt2ChassisCache, px, py, lastRt2Bypassed, lastReadoutRt2, juce::Colour(0xffdbd2bc), 108.0f, 220.0f, false, rt2LedCol);
+                drawRt2RotorDisplay(px, py);
+                break;
+            case PID::DM2W:
+                drawPedalSlot(dm2wChassisCache, px, py, lastDm2Bypassed, lastReadoutDm2, juce::Colour(0xfff5dc28), 110.0f);
+                break;
+            case PID::Empty:
+            case PID::Count:
+            default:
+                break;
+        }
+    };
+
     if (isChain)
     {
-        const bool px1Pre  = (lastPx1Position == 0);
-        const int px1Col   = px1Pre ? 5 : 4;
-        const int bd2Col   = px1Pre ? 4 : 5;
-        const float r0Y    = gridRowOriginY(0);
-        const float r1Y    = gridRowOriginY(1);
-
-        // Top Row (R -> L): TU-3W (4) -> XS-1 (3) -> CP-1X (2) -> MO-2 (1) -> BP-1W (0)
-        drawPedalSlot(bp1wChassisCache, gridTopSlotX(0), r0Y, lastBp1Bypassed, lastReadoutBp1, juce::Colour(0xff14161a), 110.0f);
-        drawPedalSlot(mo2ChassisCache,  gridTopSlotX(1), r0Y, lastMo2Bypassed, lastReadoutMo2, juce::Colour(0xff6aa9cf), 108.0f);
-        drawPedalSlot(cp1xChassisCache, gridTopSlotX(2), r0Y, lastCp1Bypassed, lastReadoutCp1, juce::Colour(0xff67c2ff), 104.0f);
-        drawCp1xGainMeter(gridTopSlotX(2), r0Y);
-        drawPedalSlot(xs1ChassisCache,  gridTopSlotX(3), r0Y, lastXs1Bypassed, lastReadoutXs1, juce::Colour(0xff4ca1de), 108.0f);
-        drawPedalSlot(tu3wChassisCache, gridTopSlotX(4), r0Y, lastTu3Bypassed, lastReadoutTu3, juce::Colour(0xffffffff), 101.0f, 202.0f);
-        drawTu3wDisplay(gridTopSlotX(4), r0Y);
-
-        // Bottom Row (R -> L): (BD-2w / PX-1) (5..4) -> CE-2w (3) -> DC-2W (2) -> RT-2 (1) -> DM-2w (0)
-        drawPedalSlot(dm2wChassisCache, gridBotSlotX(0),      r1Y, lastDm2Bypassed,  lastReadoutDm2,  juce::Colour(0xfff5dc28), 110.0f);
-        drawPedalSlot(rt2ChassisCache,  gridBotSlotX(1),      r1Y, lastRt2Bypassed,  lastReadoutRt2,  juce::Colour(0xffdbd2bc), 108.0f, 220.0f, false, rt2LedCol);
-        drawRt2RotorDisplay(gridBotSlotX(1), r1Y);
-        drawPedalSlot(dc2wChassisCache, gridBotSlotX(2),      r1Y, lastDc2wBypassed, lastReadoutDc2w, juce::Colour(0xffc4a6f2), 110.0f);
-        drawPedalSlot(ce2wChassisCache, gridBotSlotX(3),      r1Y, lastCe2Bypassed,  lastReadoutCe2,  juce::Colour(0xffffffff), 110.0f);
-        drawPedalSlot(bd2wChassisCache, gridBotSlotX(bd2Col), r1Y, lastBd2Bypassed,  lastReadoutBd2,  juce::Colour(0xfff5dc28), 110.0f);
-        drawPedalSlot(px1ChassisCache,  gridBotSlotX(px1Col), r1Y, lastPx1Bypassed,  lastReadoutPx1,  juce::Colour(0xff006bb6), 112.0f, 220.0f, true);
-    }
-    else if (lastRoutingMode == static_cast<int>(PR::TU3w))
-    {
-        drawPedalSlot(tu3wChassisCache, singleX, singleOriginY, lastTu3Bypassed, lastReadoutTu3, juce::Colour(0xffffffff), 101.0f, 202.0f);
-        drawTu3wDisplay(singleX, singleOriginY);
-    }
-    else if (lastRoutingMode == static_cast<int>(PR::XS1))
-    {
-        drawPedalSlot(xs1ChassisCache, singleX, singleOriginY, lastXs1Bypassed, lastReadoutXs1, juce::Colour(0xff4ca1de), 108.0f);
-    }
-    else if (lastRoutingMode == static_cast<int>(PR::CP1X))
-    {
-        drawPedalSlot(cp1xChassisCache, singleX, singleOriginY, lastCp1Bypassed, lastReadoutCp1, juce::Colour(0xff67c2ff), 104.0f);
-        drawCp1xGainMeter(singleX, singleOriginY);
-    }
-    else if (lastRoutingMode == static_cast<int>(PR::MO2))
-    {
-        drawPedalSlot(mo2ChassisCache, singleX, singleOriginY, lastMo2Bypassed, lastReadoutMo2, juce::Colour(0xff6aa9cf), 108.0f);
-    }
-    else if (lastRoutingMode == static_cast<int>(PR::BP1w))
-    {
-        drawPedalSlot(bp1wChassisCache, singleX, singleOriginY, lastBp1Bypassed, lastReadoutBp1, juce::Colour(0xff14161a), 110.0f);
-    }
-    else if (lastRoutingMode == static_cast<int>(PR::PX1))
-    {
-        drawPedalSlot(px1ChassisCache, singleX, singleOriginY, lastPx1Bypassed, lastReadoutPx1, juce::Colour(0xff006bb6), 112.0f, 220.0f, true);
-    }
-    else if (lastRoutingMode == static_cast<int>(PR::CE2w))
-    {
-        drawPedalSlot(ce2wChassisCache, singleX, singleOriginY, lastCe2Bypassed, lastReadoutCe2, juce::Colour(0xffffffff), 110.0f);
-    }
-    else if (lastRoutingMode == static_cast<int>(PR::DC2w))
-    {
-        drawPedalSlot(dc2wChassisCache, singleX, singleOriginY, lastDc2wBypassed, lastReadoutDc2w, juce::Colour(0xffc4a6f2), 110.0f);
-    }
-    else if (lastRoutingMode == static_cast<int>(PR::RT2))
-    {
-        drawPedalSlot(rt2ChassisCache, singleX, singleOriginY, lastRt2Bypassed, lastReadoutRt2, juce::Colour(0xffdbd2bc), 108.0f, 220.0f, false, rt2LedCol);
-        drawRt2RotorDisplay(singleX, singleOriginY);
-    }
-    else if (lastRoutingMode == static_cast<int>(PR::DM2w))
-    {
-        drawPedalSlot(dm2wChassisCache, singleX, singleOriginY, lastDm2Bypassed, lastReadoutDm2, juce::Colour(0xfff5dc28), 110.0f);
+        for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
+        {
+            const auto id = slots[static_cast<std::size_t>(s)];
+            if (id != PID::Empty)
+            {
+                const auto orig = slotPedalOrigin(s);
+                drawPedalById(id, orig.x, orig.y);
+            }
+        }
     }
     else
     {
-        drawPedalSlot(bd2wChassisCache, singleX, singleOriginY, lastBd2Bypassed, lastReadoutBd2, juce::Colour(0xfff5dc28), 110.0f);
+        drawPedalById(BossBD2Sim::routeIndexToPedalID(lastRoutingMode), singleX, singleOriginY);
     }
 
     // 4. Redesigned Top Header (76 px: Row 1 = 36 px Navigation/Routing, Row 2 = 40 px Presets/Output)
@@ -4810,7 +5328,7 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
 
         g.setColour(juce::Colour(0xff95a0b0));
         g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
-        g.drawText("PEDAL:", 142, 6, 44, 24, juce::Justification::centredLeft, false);
+        g.drawText("PEDAL:", 146, 6, 44, 24, juce::Justification::centredLeft, false);
 
         g.drawText("PRESET:", 10, 43, 50, 26, juce::Justification::centredLeft, false);
         g.drawText("TRIM:", 704, 43, 38, 26, juce::Justification::centredRight, false);
@@ -4836,9 +5354,35 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
 
         g.setColour(activeCount > 0 ? juce::Colour(0xffd6f7e3) : juce::Colour(0xff9aa4b2));
         g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
-        g.drawText("ACTIVE: " + juce::String(activeCount) + "/11",
+        g.drawText("ACTIVE: " + juce::String(activeCount) + "/8",
                    juce::Rectangle<int>(static_cast<int>(activeBadge.getX()) + 20, 43, 82, 26),
                    juce::Justification::centredLeft, false);
+    }
+}
+
+void BossBD2AudioProcessorEditor::paintOverChildren(juce::Graphics& g)
+{
+    if (dragHoverSlot >= 0 && dragHoverSlot < BossBD2Sim::kNumModularSlots)
+    {
+        const auto r = getModularSlotRect(dragHoverSlot).toFloat();
+        g.setColour(juce::Colour(0x284ca1ff));
+        g.fillRoundedRectangle(r, 10.0f);
+        g.setColour(juce::Colour(0xff66b8ff));
+        g.drawRoundedRectangle(r, 10.0f, 2.4f);
+    }
+
+    if (libraryOpen)
+    {
+        const int drawerX = getWidth() - 260;
+        g.setColour(juce::Colour(0x46080b10));
+        g.fillRect(0, 76, drawerX, getHeight() - 76);
+
+        juce::ColourGradient drawerShadow(
+            juce::Colour(0x00000000), static_cast<float>(drawerX - 24), 0.0f,
+            juce::Colour(0x88000000), static_cast<float>(drawerX), 0.0f,
+            false);
+        g.setGradientFill(drawerShadow);
+        g.fillRect(drawerX - 24, 76, 24, getHeight() - 76);
     }
 }
 
@@ -4847,25 +5391,26 @@ void BossBD2AudioProcessorEditor::resized()
     const bool isChain    = (lastRoutingMode == static_cast<int>(BossBD2Sim::PedalRoute::AllChain));
     const bool hasMuteBtn = BossBD2Sim::StandaloneMuteBridge::isAvailable();
 
-    // Row 1 (0..36 px): BOARD (ALL 11) + PEDAL selector + Bypass + PX-1 / OS / Standalone Mute
-    routeChainBtn.setBounds(10, 6, 122, 24);
-    pedalPrevBtn.setBounds(188, 6, 24, 24);
-    pedalSelectBtn.setBounds(214, 6, 186, 24);
-    pedalNextBtn.setBounds(402, 6, 24, 24);
-    topBypassBtn.setBounds(436, 6, 86, 24);
+    // Row 1 (0..36 px): BOARD (8 SLOTS) + PEDAL selector + Bypass + PX-1 / OS / Standalone Mute / LIBRARY
+    routeChainBtn.setBounds(10, 6, 128, 24);
+    pedalPrevBtn.setBounds(192, 6, 24, 24);
+    pedalSelectBtn.setBounds(218, 6, 176, 24);
+    pedalNextBtn.setBounds(396, 6, 24, 24);
+    topBypassBtn.setBounds(428, 6, 82, 24);
 
     if (hasMuteBtn)
     {
-        px1PositionBtn.setBounds(704, 6, 94, 24);
-        oversamplingBtn.setBounds(804, 6, 68, 24);
-        muteLoopbackBtn.setBounds(878, 6, 92, 24);
+        px1PositionBtn.setBounds(594, 6, 90, 24);
+        oversamplingBtn.setBounds(690, 6, 62, 24);
+        muteLoopbackBtn.setBounds(758, 6, 86, 24);
         updateMuteLoopbackButton(false);
     }
     else
     {
-        px1PositionBtn.setBounds(802, 6, 94, 24);
-        oversamplingBtn.setBounds(902, 6, 68, 24);
+        px1PositionBtn.setBounds(686, 6, 90, 24);
+        oversamplingBtn.setBounds(782, 6, 62, 24);
     }
+    libraryToggleBtn.setBounds(852, 6, 118, 24);
 
     // Row 2 (36..76 px): PRESET selector + SAVE + (...) + TRIM
     presetPrevBtn.setBounds(62, 43, 24, 26);
@@ -4881,25 +5426,35 @@ void BossBD2AudioProcessorEditor::resized()
     navPrevPedalBtn.setBounds(36, 366, 44, 64);
     navNextPedalBtn.setBounds(900, 366, 44, 64);
 
+    // Modular 2x4 overlay slot cards, hover bars, and Library drawer
+    for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
+    {
+        const auto rect = getModularSlotRect(s);
+        emptySlotCards[static_cast<std::size_t>(s)]->setBounds(rect);
+        slotHoverBars[static_cast<std::size_t>(s)]->setBounds(rect.getCentreX() - 48, rect.getY() - 3, 96, 22);
+    }
+    libraryDrawer.setBounds(getWidth() - 260, 76, 260, getHeight() - 76);
+
     constexpr float kTopH = 76.0f;
-    const float s         = isChain ? 0.375f : 0.90f;
+    const float s         = isChain ? 0.42f : 0.90f;
     const float singleX   = (static_cast<float>(getWidth()) - 440.0f * s) * 0.5f;
     const float singleOriginY = kTopH + (644.0f - 650.0f * s) * 0.5f - 68.0f * s;
 
-    auto gridTopSlotX = [&](int col) -> float
+    const auto& pm = audioProcessor.getPresetManager();
+    auto originFor = [&](BossBD2Sim::PedalID id) -> juce::Point<float>
     {
-        const float colCenter = 168.4f + static_cast<float>(col) * 160.8f;
-        return colCenter - 220.0f * s;
-    };
-    auto gridBotSlotX = [&](int col) -> float
-    {
-        const float colCenter = 88.0f + static_cast<float>(col) * 160.8f;
-        return colCenter - 220.0f * s;
-    };
-    auto gridRowOriginY = [&](int row) -> float
-    {
-        const float rowTop = kTopH + 34.0f + static_cast<float>(row) * 300.0f;
-        return rowTop - 76.0f * s;
+        if (!isChain)
+            return { singleX, singleOriginY };
+
+        const int slotIdx = pm.findPedalSlot(id);
+        if (slotIdx < 0)
+            return { -2000.0f, -2000.0f };
+
+        const auto rect = getModularSlotRect(slotIdx);
+        return {
+            static_cast<float>(rect.getCentreX()) - 220.0f * s,
+            static_cast<float>(rect.getY()) - 72.0f * s
+        };
     };
 
     constexpr float yOff = 22.0f;
@@ -4911,35 +5466,29 @@ void BossBD2AudioProcessorEditor::resized()
                        juce::roundToInt(h * s));
     };
 
-    const bool px1Pre = (lastPx1Position == 0);
-    const float r0Y   = gridRowOriginY(0);
-    const float r1Y   = gridRowOriginY(1);
+    const auto tu3Orig = originFor(BossBD2Sim::PedalID::TU3W);
+    const auto xs1Orig = originFor(BossBD2Sim::PedalID::XS1);
+    const auto cp1Orig = originFor(BossBD2Sim::PedalID::CP1X);
+    const auto mo2Orig = originFor(BossBD2Sim::PedalID::MO2);
+    const auto bp1Orig = originFor(BossBD2Sim::PedalID::BP1W);
+    const auto bd2Orig = originFor(BossBD2Sim::PedalID::BD2W);
+    const auto px1Orig = originFor(BossBD2Sim::PedalID::PX1);
+    const auto ce2Orig = originFor(BossBD2Sim::PedalID::CE2W);
+    const auto dc2Orig = originFor(BossBD2Sim::PedalID::DC2W);
+    const auto rt2Orig = originFor(BossBD2Sim::PedalID::RT2);
+    const auto dm2Orig = originFor(BossBD2Sim::PedalID::DM2W);
 
-    // Top Row (R -> L): TU-3W (4) -> XS-1 (3) -> CP-1X (2) -> MO-2 (1) -> BP-1W (0)
-    const float tu3X = isChain ? gridTopSlotX(4) : singleX;
-    const float tu3Y = isChain ? r0Y : singleOriginY;
-    const float xs1X = isChain ? gridTopSlotX(3) : singleX;
-    const float xs1Y = isChain ? r0Y : singleOriginY;
-    const float cp1X = isChain ? gridTopSlotX(2) : singleX;
-    const float cp1Y = isChain ? r0Y : singleOriginY;
-    const float mo2X = isChain ? gridTopSlotX(1) : singleX;
-    const float mo2Y = isChain ? r0Y : singleOriginY;
-    const float bp1X = isChain ? gridTopSlotX(0) : singleX;
-    const float bp1Y = isChain ? r0Y : singleOriginY;
-
-    // Bottom Row (R -> L): (BD-2w / PX-1) (5..4) -> CE-2w (3) -> DC-2W (2) -> RT-2 (1) -> DM-2w (0)
-    const float bd2X = isChain ? gridBotSlotX(px1Pre ? 4 : 5) : singleX;
-    const float bd2Y = isChain ? r1Y : singleOriginY;
-    const float px1X = isChain ? gridBotSlotX(px1Pre ? 5 : 4) : singleX;
-    const float px1Y = isChain ? r1Y : singleOriginY;
-    const float ce2X = isChain ? gridBotSlotX(3) : singleX;
-    const float ce2Y = isChain ? r1Y : singleOriginY;
-    const float dc2X = isChain ? gridBotSlotX(2) : singleX;
-    const float dc2Y = isChain ? r1Y : singleOriginY;
-    const float rt2X = isChain ? gridBotSlotX(1) : singleX;
-    const float rt2Y = isChain ? r1Y : singleOriginY;
-    const float dm2X = isChain ? gridBotSlotX(0) : singleX;
-    const float dm2Y = isChain ? r1Y : singleOriginY;
+    const float tu3X = tu3Orig.x, tu3Y = tu3Orig.y;
+    const float xs1X = xs1Orig.x, xs1Y = xs1Orig.y;
+    const float cp1X = cp1Orig.x, cp1Y = cp1Orig.y;
+    const float mo2X = mo2Orig.x, mo2Y = mo2Orig.y;
+    const float bp1X = bp1Orig.x, bp1Y = bp1Orig.y;
+    const float bd2X = bd2Orig.x, bd2Y = bd2Orig.y;
+    const float px1X = px1Orig.x, px1Y = px1Orig.y;
+    const float ce2X = ce2Orig.x, ce2Y = ce2Orig.y;
+    const float dc2X = dc2Orig.x, dc2Y = dc2Orig.y;
+    const float rt2X = rt2Orig.x, rt2Y = rt2Orig.y;
+    const float dm2X = dm2Orig.x, dm2Y = dm2Orig.y;
 
     // XS-1 Poly Shifter Pedal Controls
     placeScaled(xs1BalanceSlider,     xs1X, xs1Y, 91.0f,  95.0f,  102.0f, 102.0f);

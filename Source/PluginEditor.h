@@ -3,6 +3,8 @@
 #include "PluginProcessor.h"
 #include "UI/BD2LookAndFeel.h"
 #include "UI/FootswitchButton.h"
+#include "UI/LibraryDrawerComponent.h"
+#include "UI/ModularSlotComponents.h"
 #include "UI/PX1Components.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -118,6 +120,8 @@ private:
 } // namespace BossBD2Sim::UI
 
 class BossBD2AudioProcessorEditor final : public juce::AudioProcessorEditor,
+                                         public juce::DragAndDropContainer,
+                                         public juce::DragAndDropTarget,
                                          private juce::Timer
 {
 public:
@@ -125,7 +129,19 @@ public:
     ~BossBD2AudioProcessorEditor() override;
 
     void paint(juce::Graphics& g) override;
+    void paintOverChildren(juce::Graphics& g) override;
     void resized() override;
+
+    void mouseMove(const juce::MouseEvent& e) override;
+    void mouseExit(const juce::MouseEvent& e) override;
+    void mouseDown(const juce::MouseEvent& e) override;
+    void mouseDrag(const juce::MouseEvent& e) override;
+    bool keyPressed(const juce::KeyPress& key) override;
+
+    bool isInterestedInDragSource(const SourceDetails& dragSourceDetails) override;
+    void itemDragMove(const SourceDetails& dragSourceDetails) override;
+    void itemDragExit(const SourceDetails& dragSourceDetails) override;
+    void itemDropped(const SourceDetails& dragSourceDetails) override;
 
 private:
     void timerCallback() override;
@@ -136,20 +152,26 @@ private:
     void showPedalSelectorMenu();
     void showPresetSelectorMenu();
     void showPresetActionsMenu();
+    void showSlotMoveMenu(int srcSlotIdx);
     void openSavePresetAsDialog();
+    void setLibraryDrawerOpen(bool open, int targetSlot = -1, bool closeAfterSelect = false);
+    [[nodiscard]] juce::Rectangle<int> getModularSlotRect(int slotIndex) const noexcept;
+    [[nodiscard]] int findSlotAtPoint(juce::Point<int> pt) const noexcept;
+    [[nodiscard]] const juce::Image& getChassisCacheForPedal(BossBD2Sim::PedalID id) const noexcept;
     [[nodiscard]] juce::String getActiveReadoutText(int pedalIdx) const;
 
     BossBD2SimAudioProcessor& audioProcessor;
     BossBD2Sim::UI::BD2LookAndFeel lookAndFeel;
 
-    // Top header - Row 1 (36 px): Board Overview + Categorized Pedal Selector + Routing/Engine
-    juce::TextButton routeChainBtn   { "BOARD (ALL 11)" };
-    juce::TextButton pedalPrevBtn    { "<" };
-    juce::TextButton pedalSelectBtn  { "Select Pedal..." };
-    juce::TextButton pedalNextBtn    { ">" };
-    juce::TextButton topBypassBtn    { "ACTIVE" };
-    juce::TextButton oversamplingBtn { "OS: 4x" };
-    juce::TextButton muteLoopbackBtn { "IN: MUTED" };
+    // Top header - Row 1 (36 px): Board Overview + Categorized Pedal Selector + Routing/Engine + Library
+    juce::TextButton routeChainBtn    { "BOARD (8 SLOTS)" };
+    juce::TextButton pedalPrevBtn     { "<" };
+    juce::TextButton pedalSelectBtn   { "Select Pedal..." };
+    juce::TextButton pedalNextBtn     { ">" };
+    juce::TextButton topBypassBtn     { "ACTIVE" };
+    juce::TextButton oversamplingBtn  { "OS: 4x" };
+    juce::TextButton muteLoopbackBtn  { "IN: MUTED" };
+    juce::TextButton libraryToggleBtn { "LIBRARY" };
 
     // Side navigation arrows in single-pedal mode
     juce::TextButton navPrevPedalBtn { "<" };
@@ -359,6 +381,20 @@ private:
     juce::String lastReadoutPx1;
     juce::String lastReadoutCe2;
     juce::String lastReadoutDm2;
+
+    // Modular 2x4 board slot overlays & collapsible Library drawer
+    std::array<std::unique_ptr<BossBD2Sim::UI::EmptySlotCard>, BossBD2Sim::kNumModularSlots> emptySlotCards;
+    std::array<std::unique_ptr<BossBD2Sim::UI::SlotHoverBar>, BossBD2Sim::kNumModularSlots>  slotHoverBars;
+    BossBD2Sim::UI::LibraryDrawerComponent libraryDrawer;
+
+    std::array<BossBD2Sim::PedalID, BossBD2Sim::kNumModularSlots> lastSlotIds {};
+    bool libraryOpen          = false;
+    bool closeLibraryOnSelect = false;
+    int libraryTargetSlot     = -1;
+    int hoveredSlot           = -1;
+    int dragHoverSlot         = -1;
+    int pendingDragSlot       = -1;
+    juce::Point<int> pendingDragStart;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(BossBD2AudioProcessorEditor)
 };
