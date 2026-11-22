@@ -5,6 +5,9 @@
 #include "DSP/BossPX1.h"
 #include "DSP/BossBD2.h"
 #include "DSP/BossCE2w.h"
+#include "DSP/BossDC2w.h"
+#include "DSP/BossRT2.h"
+#include "DSP/BossMO2.h"
 #include "DSP/BossDM2w.h"
 #include "DSP/PedalboardChain.h"
 
@@ -1131,6 +1134,485 @@ bool testXS1PolyShifterAndEightPedalChain()
     return true;
 }
 
+bool testDC2wDimensionCAndModChain()
+{
+    using namespace BossBD2Sim::DSP;
+
+    BossDC2w dc2w;
+    dc2w.prepare(kSampleRate, kBlockSize, 2);
+    if (dc2w.getLatencySamples() != 0)
+    {
+        std::cerr << "[FAIL] DC2W: expected 0 latency\n";
+        return false;
+    }
+
+    constexpr int nSamples = 8192;
+    juce::AudioBuffer<float> buf(2, nSamples);
+    auto fillSine = [&]()
+    {
+        for (int i = 0; i < nSamples; ++i)
+        {
+            const float s = 0.45f * std::sin(2.0f * std::numbers::pi_v<float> * 330.0f * static_cast<float>(i) / static_cast<float>(kSampleRate));
+            buf.setSample(0, i, s);
+            buf.setSample(1, i, s);
+        }
+    };
+
+    // Bypass check
+    dc2w.setBypassed(true);
+    fillSine();
+    dc2w.process(buf);
+    float maxBypassErr = 0.0f;
+    for (int i = 1024; i < nSamples; ++i)
+    {
+        const float orig = 0.45f * std::sin(2.0f * std::numbers::pi_v<float> * 330.0f * static_cast<float>(i) / static_cast<float>(kSampleRate));
+        maxBypassErr = std::max(maxBypassErr, std::abs(buf.getSample(0, i) - orig));
+    }
+    if (maxBypassErr > 1e-5f)
+    {
+        std::cerr << "[FAIL] DC2W: bypass error " << maxBypassErr << "\n";
+        return false;
+    }
+
+    // Active stereo spread & mono compatibility across modes 1..4 and S / SDD-320
+    float maxSpread = 0.0f;
+    double monoSumSq = 0.0;
+    for (int v = 0; v < 2; ++v)
+    {
+        for (int b = 0; b < 4; ++b)
+        {
+            dc2w.reset();
+            dc2w.setBypassed(false);
+            dc2w.setVoicing(static_cast<BossDC2w::Voicing>(v));
+            dc2w.setButtonIndex(b);
+            fillSine();
+            dc2w.process(buf);
+
+            for (int i = 1024; i < nSamples; ++i)
+            {
+                const float l = buf.getSample(0, i);
+                const float r = buf.getSample(1, i);
+                if (! std::isfinite(l) || ! std::isfinite(r) || std::abs(l) > 2.5f || std::abs(r) > 2.5f)
+                {
+                    std::cerr << "[FAIL] DC2W: unstable output\n";
+                    return false;
+                }
+                if (v == 1 && b == 3)
+                {
+                    maxSpread = std::max(maxSpread, std::abs(l - r));
+                    const double m = 0.5 * (static_cast<double>(l) + static_cast<double>(r));
+                    monoSumSq += m * m;
+                }
+            }
+        }
+    }
+
+    const double monoRms = std::sqrt(monoSumSq / static_cast<double>(nSamples - 1024));
+    if (maxSpread < 0.05f || monoRms < 0.15)
+    {
+        std::cerr << "[FAIL] DC2W: stereo/mono check failed (spread=" << maxSpread << ", monoRms=" << monoRms << ")\n";
+        return false;
+    }
+
+    std::cout << "[PASS] DC2wDimensionCAndModChain (stereo spread=" << maxSpread << ", monoRms=" << monoRms << ")\n";
+    return true;
+}
+
+bool testRT2RotaryEnsembleAndModChain()
+{
+    using namespace BossBD2Sim::DSP;
+
+    BossRT2 rt2;
+    rt2.prepare(kSampleRate, kBlockSize, 2);
+    if (rt2.getLatencySamples() != 0)
+    {
+        std::cerr << "[FAIL] RT2: expected 0 latency\n";
+        return false;
+    }
+
+    constexpr int nSamples = 8192;
+    juce::AudioBuffer<float> buf(2, nSamples);
+    auto fillChord = [&]()
+    {
+        for (int i = 0; i < nSamples; ++i)
+        {
+            const float t = static_cast<float>(i) / static_cast<float>(kSampleRate);
+            const float s = 0.25f * std::sin(2.0f * std::numbers::pi_v<float> * 220.0f * t)
+                          + 0.25f * std::sin(2.0f * std::numbers::pi_v<float> * 1320.0f * t);
+            buf.setSample(0, i, s);
+            buf.setSample(1, i, s);
+        }
+    };
+
+    // Transparent bypass
+    rt2.setBypassed(true);
+    fillChord();
+    rt2.process(buf);
+    float maxBypErr = 0.0f;
+    for (int i = 1024; i < nSamples; ++i)
+    {
+        const float t    = static_cast<float>(i) / static_cast<float>(kSampleRate);
+        const float orig = 0.25f * std::sin(2.0f * std::numbers::pi_v<float> * 220.0f * t)
+                         + 0.25f * std::sin(2.0f * std::numbers::pi_v<float> * 1320.0f * t);
+        maxBypErr = std::max(maxBypErr, std::abs(buf.getSample(0, i) - orig));
+    }
+    if (maxBypErr > 1e-5f)
+    {
+        std::cerr << "[FAIL] RT2: bypass error " << maxBypErr << "\n";
+        return false;
+    }
+
+    // Active stability, stereo spread & rotor phase movement across modes and speeds
+    float maxSpread = 0.0f;
+    const float p0  = rt2.getHornPhase();
+    for (int m = 0; m < 3; ++m)
+    {
+        for (int fast = 0; fast < 2; ++fast)
+        {
+            rt2.reset();
+            rt2.setBypassed(false);
+            rt2.setMode(static_cast<BossRT2::Mode>(m));
+            rt2.setFastActive(fast == 1);
+            rt2.setLevel(0.6f);
+            rt2.setDrive(0.4f);
+            fillChord();
+            rt2.process(buf);
+
+            for (int i = 512; i < nSamples; ++i)
+            {
+                const float l = buf.getSample(0, i);
+                const float r = buf.getSample(1, i);
+                if (! std::isfinite(l) || ! std::isfinite(r) || std::abs(l) > 4.0f || std::abs(r) > 4.0f)
+                {
+                    std::cerr << "[FAIL] RT2: unstable output\n";
+                    return false;
+                }
+                if (m == 2 && fast == 1)
+                    maxSpread = std::max(maxSpread, std::abs(l - r));
+            }
+        }
+    }
+
+    const float p1 = rt2.getHornPhase();
+    if (maxSpread < 0.05f || std::abs(p1 - p0) < 1e-3f)
+    {
+        std::cerr << "[FAIL] RT2: rotation/phase failed (spread=" << maxSpread << ", phaseDelta=" << std::abs(p1 - p0) << ")\n";
+        return false;
+    }
+
+    // Modulation chain DC-2W -> RT-2
+    PedalboardChain modChain;
+    auto* dc = modChain.addPedal<BossDC2w>();
+    auto* rt = modChain.addPedal<BossRT2>();
+    dc->setBypassed(false);
+    rt->setBypassed(false);
+    modChain.prepare(kSampleRate, kBlockSize, 2);
+    fillChord();
+    modChain.process(buf);
+    if (modChain.getLatencySamples() != 0)
+    {
+        std::cerr << "[FAIL] RT2: modChain latency expected 0\n";
+        return false;
+    }
+
+    std::cout << "[PASS] RT2RotaryEnsembleAndModChain (stereo spread=" << maxSpread
+              << ", hornPhase=" << p1 << ")\n";
+    return true;
+}
+
+bool testMO2MultiOvertoneAndModChain()
+{
+    using BossBD2Sim::DSP::BossDC2w;
+    using BossBD2Sim::DSP::BossMO2;
+    using BossBD2Sim::DSP::BossRT2;
+    using BossBD2Sim::DSP::PedalboardChain;
+
+    constexpr int kNumSamples = 24000;
+    constexpr double kFreqHz  = 440.0;
+
+    std::vector<float> sineInput(static_cast<std::size_t>(kNumSamples), 0.0f);
+    for (int n = 0; n < kNumSamples; ++n)
+        sineInput[static_cast<std::size_t>(n)] =
+            0.25f * std::sin(2.0 * std::numbers::pi_v<double> * kFreqHz * static_cast<double>(n) / kSampleRate);
+
+    // 1. Latency & true bypass transparency
+    BossMO2 mo2;
+    mo2.prepare(kSampleRate, kBlockSize, 1);
+    if (mo2.getLatencySamples() != 0)
+    {
+        std::cerr << "[FAIL] BossMO2 should report 0 latency.\n";
+        return false;
+    }
+
+    mo2.setBypassed(true);
+    mo2.reset();
+    const auto dryOut = runMonoSignal(mo2, sineInput);
+    for (int n = 0; n < kNumSamples; ++n)
+    {
+        if (std::abs(dryOut[static_cast<std::size_t>(n)] - sineInput[static_cast<std::size_t>(n)]) > 1e-6f)
+        {
+            std::cerr << "[FAIL] BossMO2 bypass did not pass signal cleanly at sample " << n << ".\n";
+            return false;
+        }
+    }
+
+    // 2. Numerical stability across all 3 modes (zero-safe + finite)
+    mo2.setBypassed(false);
+    mo2.setBalance(0.85f);
+    mo2.setTone(0.90f);
+    mo2.setDetune(0.25f);
+    const std::vector<float> zeros(2048, 0.0f);
+    for (const auto mode : { BossMO2::Mode::Mode1, BossMO2::Mode::Mode2, BossMO2::Mode::Mode3 })
+    {
+        mo2.setMode(mode);
+        mo2.reset();
+        const auto zeroOut = runMonoSignal(mo2, zeros);
+        for (float s : zeroOut)
+        {
+            if (!std::isfinite(s) || std::abs(s) > 1e-6f)
+            {
+                std::cerr << "[FAIL] BossMO2 non-zero output on silence.\n";
+                return false;
+            }
+        }
+
+        mo2.reset();
+        const auto activeOut = runMonoSignal(mo2, sineInput);
+        for (float s : activeOut)
+        {
+            if (!std::isfinite(s) || std::abs(s) > 5.0f)
+            {
+                std::cerr << "[FAIL] BossMO2 unstable output across modes.\n";
+                return false;
+            }
+        }
+    }
+
+    // 3. Harmonic overtone generation (2f = 880 Hz in Mode 2) & Sub-octave (f/2 = 220 Hz in Mode 3)
+    mo2.setMode(BossMO2::Mode::Mode2);
+    mo2.reset();
+    const auto mode2Out = runMonoSignal(mo2, sineInput);
+
+    mo2.setMode(BossMO2::Mode::Mode3);
+    mo2.reset();
+    const auto mode3Out = runMonoSignal(mo2, sineInput);
+
+    const double octPowerDry   = measureGoertzelPower(dryOut,   8192, 8192, 880.0, kSampleRate);
+    const double octPowerMode2 = measureGoertzelPower(mode2Out, 8192, 8192, 880.0, kSampleRate);
+    const double subPowerMode2 = measureGoertzelPower(mode2Out, 8192, 8192, 220.0, kSampleRate);
+    const double subPowerMode3 = measureGoertzelPower(mode3Out, 8192, 8192, 220.0, kSampleRate);
+
+    if (octPowerMode2 <= std::max(10.0, octPowerDry * 100.0))
+    {
+        std::cerr << "[FAIL] BossMO2 Mode 2 did not synthesize sufficient 880 Hz octave-up overtone ("
+                  << octPowerMode2 << " vs dry " << octPowerDry << ").\n";
+        return false;
+    }
+
+    if (subPowerMode3 <= subPowerMode2 * 5.0)
+    {
+        std::cerr << "[FAIL] BossMO2 Mode 3 did not add expected 220 Hz sub-octave ("
+                  << subPowerMode3 << " vs Mode2 " << subPowerMode2 << ").\n";
+        return false;
+    }
+
+    // 4. Stereo detune spread + Full 3-pedal Modulation Suite chain (MO-2 -> DC-2W -> RT-2)
+    BossMO2 stereoMo2;
+    stereoMo2.prepare(kSampleRate, kBlockSize, 2);
+    stereoMo2.setBypassed(false);
+    stereoMo2.setMode(BossMO2::Mode::Mode2);
+    stereoMo2.setBalance(0.85f);
+    stereoMo2.setTone(0.75f);
+    stereoMo2.setDetune(0.75f);
+    stereoMo2.reset();
+
+    float maxMo2LRDiff = 0.0f;
+    juce::AudioBuffer<float> stereoBuf(2, kBlockSize);
+    for (int offset = 0; offset < kNumSamples; offset += kBlockSize)
+    {
+        const int n = std::min(kBlockSize, kNumSamples - offset);
+        stereoBuf.setSize(2, n, false, false, true);
+        for (int i = 0; i < n; ++i)
+        {
+            const float x = sineInput[static_cast<std::size_t>(offset + i)];
+            stereoBuf.setSample(0, i, x);
+            stereoBuf.setSample(1, i, x);
+        }
+        stereoMo2.process(stereoBuf);
+
+        if (offset >= 4096)
+        {
+            for (int i = 0; i < n; ++i)
+                maxMo2LRDiff = std::max(maxMo2LRDiff, std::abs(stereoBuf.getSample(0, i) - stereoBuf.getSample(1, i)));
+        }
+    }
+
+    if (maxMo2LRDiff <= 1e-3f)
+    {
+        std::cerr << "[FAIL] BossMO2 stereo detune did not produce L/R spread (" << maxMo2LRDiff << ").\n";
+        return false;
+    }
+
+    PedalboardChain modChain;
+    auto* chainMo2  = modChain.addPedal<BossMO2>();
+    auto* chainDc2w = modChain.addPedal<BossDC2w>();
+    auto* chainRt2  = modChain.addPedal<BossRT2>();
+    modChain.prepare(kSampleRate, kBlockSize, 2);
+
+    if (modChain.getLatencySamples() != 0)
+    {
+        std::cerr << "[FAIL] 3-pedal Modulation Suite chain should report 0 latency.\n";
+        return false;
+    }
+
+    chainMo2->setBypassed(false);
+    chainMo2->setMode(BossMO2::Mode::Mode2);
+    chainMo2->setBalance(0.60f);
+    chainMo2->setTone(0.65f);
+    chainMo2->setDetune(0.45f);
+    chainDc2w->setBypassed(false);
+    chainDc2w->setVoicing(BossDC2w::Voicing::Standard);
+    chainDc2w->setButtonIndex(2);
+    chainRt2->setBypassed(false);
+    chainRt2->setMode(BossRT2::Mode::Classic122);
+    chainRt2->setFastActive(true);
+
+    double chainSumSq  = 0.0;
+    float chainMaxDiff = 0.0f;
+    for (int offset = 0; offset < kNumSamples; offset += kBlockSize)
+    {
+        const int n = std::min(kBlockSize, kNumSamples - offset);
+        stereoBuf.setSize(2, n, false, false, true);
+        for (int i = 0; i < n; ++i)
+        {
+            const float x = sineInput[static_cast<std::size_t>(offset + i)];
+            stereoBuf.setSample(0, i, x);
+            stereoBuf.setSample(1, i, x);
+        }
+        modChain.process(stereoBuf);
+
+        for (int i = 0; i < n; ++i)
+        {
+            const float l = stereoBuf.getSample(0, i);
+            const float r = stereoBuf.getSample(1, i);
+            if (!std::isfinite(l) || !std::isfinite(r) || std::abs(l) > 6.0f || std::abs(r) > 6.0f)
+            {
+                std::cerr << "[FAIL] 3-pedal Modulation Suite produced unstable sample.\n";
+                return false;
+            }
+            if (offset >= 4096)
+            {
+                chainSumSq += 0.5 * (static_cast<double>(l) * l + static_cast<double>(r) * r);
+                chainMaxDiff = std::max(chainMaxDiff, std::abs(l - r));
+            }
+        }
+    }
+
+    const double chainRms = std::sqrt(chainSumSq / static_cast<double>(kNumSamples - 4096));
+    if (chainRms <= 0.02 || chainMaxDiff <= 1e-3f)
+    {
+        std::cerr << "[FAIL] 3-pedal Modulation Suite chain output invalid (rms="
+                  << chainRms << ", diff=" << chainMaxDiff << ").\n";
+        return false;
+    }
+
+    std::cout << "[PASS] MO-2 Multi Overtone + 3-Pedal Mod Chain (880Hz=" << octPowerMode2
+              << ", 220HzSub=" << subPowerMode3 << ", StereoDiff=" << chainMaxDiff << ")\n";
+
+    // 5. Full unified 11-pedal PedalboardChain (TU-3W -> XS-1 -> CP-1X -> MO-2 -> BP-1W -> BD-2w -> PX-1 -> CE-2w -> DC-2W -> RT-2 -> DM-2w)
+    using namespace BossBD2Sim::DSP;
+    PedalboardChain fullChain;
+    auto* fullTu  = fullChain.addPedal<BossTU3w>();
+    auto* fullXs  = fullChain.addPedal<BossXS1>();
+    auto* fullCp  = fullChain.addPedal<BossCP1X>();
+    auto* fullMo2 = fullChain.addPedal<BossMO2>();
+    auto* fullBp  = fullChain.addPedal<BossBP1w>();
+    auto* fullBd2 = fullChain.addPedal<BossBD2>();
+    auto* fullPx  = fullChain.addPedal<BossPX1>();
+    auto* fullCe2 = fullChain.addPedal<BossCE2w>();
+    auto* fullDc2 = fullChain.addPedal<BossDC2w>();
+    auto* fullRt2 = fullChain.addPedal<BossRT2>();
+    auto* fullDm2 = fullChain.addPedal<BossDM2w>();
+    fullChain.prepare(kSampleRate, kBlockSize, 2);
+
+    if (fullChain.getLatencySamples() != 387)
+    {
+        std::cerr << "[FAIL] Unified 11-pedal chain latency mismatch (" << fullChain.getLatencySamples() << " vs 387).\n";
+        return false;
+    }
+
+    fullTu->setBypassed(true);   // Prevent tuner mute during signal pass
+    fullXs->setBypassed(true);
+    fullCp->setBypassed(false);
+    fullMo2->setBypassed(false);
+    fullMo2->setMode(BossMO2::Mode::Mode2);
+    fullMo2->setBalance(0.55f);
+    fullBp->setBypassed(false);
+    fullBp->setMode(BossBP1w::Mode::NAT);
+    fullBp->setLevel(0.55f);
+    fullBp->setGain(0.40f);
+    fullBd2->setBypassed(false);
+    fullBd2->setGain(0.45f);
+    fullBd2->setTone(0.50f);
+    fullBd2->setLevel(0.55f);
+    fullPx->setBypassed(true);
+    fullCe2->setBypassed(false);
+    fullCe2->setRate(0.38f);
+    fullCe2->setDepth(0.55f);
+    fullDc2->setBypassed(false);
+    fullDc2->setButtonIndex(1);
+    fullRt2->setBypassed(false);
+    fullRt2->setLevel(0.65f);
+    fullRt2->setFastActive(true);
+    fullDm2->setBypassed(false);
+    fullDm2->setRepeatRate(0.45f);
+    fullDm2->setEcho(0.45f);
+    fullDm2->setIntensity(0.35f);
+
+    double fullSumSq  = 0.0;
+    float fullMaxDiff = 0.0f;
+    for (int offset = 0; offset < kNumSamples; offset += kBlockSize)
+    {
+        const int n = std::min(kBlockSize, kNumSamples - offset);
+        stereoBuf.setSize(2, n, false, false, true);
+        for (int i = 0; i < n; ++i)
+        {
+            const float x = sineInput[static_cast<std::size_t>(offset + i)];
+            stereoBuf.setSample(0, i, x);
+            stereoBuf.setSample(1, i, x);
+        }
+        fullChain.process(stereoBuf);
+
+        for (int i = 0; i < n; ++i)
+        {
+            const float l = stereoBuf.getSample(0, i);
+            const float r = stereoBuf.getSample(1, i);
+            if (!std::isfinite(l) || !std::isfinite(r) || std::abs(l) > 8.0f || std::abs(r) > 8.0f)
+            {
+                std::cerr << "[FAIL] Unified 11-pedal chain produced unstable sample.\n";
+                return false;
+            }
+            if (offset >= 4096)
+            {
+                fullSumSq += 0.5 * (static_cast<double>(l) * l + static_cast<double>(r) * r);
+                fullMaxDiff = std::max(fullMaxDiff, std::abs(l - r));
+            }
+        }
+    }
+
+    const double fullRms = std::sqrt(fullSumSq / static_cast<double>(kNumSamples - 4096));
+    if (fullRms <= 0.02 || fullMaxDiff <= 1e-3f)
+    {
+        std::cerr << "[FAIL] Unified 11-pedal chain output invalid (rms="
+                  << fullRms << ", diff=" << fullMaxDiff << ").\n";
+        return false;
+    }
+
+    std::cout << "[PASS] Unified11PedalChain (latency=" << fullChain.getLatencySamples()
+              << ", rms=" << fullRms << ", StereoDiff=" << fullMaxDiff << ")\n";
+    return true;
+}
+
 } // namespace
 
 int main()
@@ -1149,6 +1631,9 @@ int main()
     allPassed &= testTU3wBP1wAndSixPedalChain();
     allPassed &= testPX1PlugoutAndSevenPedalChain();
     allPassed &= testXS1PolyShifterAndEightPedalChain();
+    allPassed &= testDC2wDimensionCAndModChain();
+    allPassed &= testRT2RotaryEnsembleAndModChain();
+    allPassed &= testMO2MultiOvertoneAndModChain();
 
     return allPassed ? 0 : 1;
 }

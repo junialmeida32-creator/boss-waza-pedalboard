@@ -54,14 +54,34 @@ BossBD2SimAudioProcessor::BossBD2SimAudioProcessor()
     dm2wModeParam       = apvts.getRawParameterValue("dm2wMode");
     dm2wBypassParam     = apvts.getRawParameterValue("dm2wBypass");
 
-    tu3wPedal = pedalChain.addPedal<BossBD2Sim::DSP::BossTU3w>();
-    xs1Pedal  = pedalChain.addPedal<BossBD2Sim::DSP::BossXS1>();  // Index 1 (right after TU-3W)
-    cp1xPedal = pedalChain.addPedal<BossBD2Sim::DSP::BossCP1X>();
-    bp1wPedal = pedalChain.addPedal<BossBD2Sim::DSP::BossBP1w>();
-    bd2Pedal  = pedalChain.addPedal<BossBD2Sim::DSP::BossBD2>();
-    px1Pedal  = pedalChain.addPedal<BossBD2Sim::DSP::BossPX1>(); // Index 5 (Post-Drive default)
-    ce2wPedal = pedalChain.addPedal<BossBD2Sim::DSP::BossCE2w>();
-    dm2wPedal = pedalChain.addPedal<BossBD2Sim::DSP::BossDM2w>();
+    mo2BalanceParam = apvts.getRawParameterValue("mo2_balance");
+    mo2ToneParam    = apvts.getRawParameterValue("mo2_tone");
+    mo2DetuneParam  = apvts.getRawParameterValue("mo2_detune");
+    mo2ModeParam    = apvts.getRawParameterValue("mo2_mode");
+    mo2BypassParam  = apvts.getRawParameterValue("mo2_bypass");
+    dc2wModeParam   = apvts.getRawParameterValue("dc2w_mode");
+    dc2wButtonParam = apvts.getRawParameterValue("dc2w_button");
+    dc2wBypassParam = apvts.getRawParameterValue("dc2w_bypass");
+
+    rt2LevelParam  = apvts.getRawParameterValue("rt2_level");
+    rt2DriveParam  = apvts.getRawParameterValue("rt2_drive");
+    rt2SlowParam   = apvts.getRawParameterValue("rt2_slow");
+    rt2FastParam   = apvts.getRawParameterValue("rt2_fast");
+    rt2ModeParam   = apvts.getRawParameterValue("rt2_mode");
+    rt2SpeedParam  = apvts.getRawParameterValue("rt2_speed");
+    rt2BypassParam = apvts.getRawParameterValue("rt2_bypass");
+
+    tu3wPedal = pedalChain.addPedal<BossBD2Sim::DSP::BossTU3w>(); // Index 0
+    xs1Pedal  = pedalChain.addPedal<BossBD2Sim::DSP::BossXS1>();  // Index 1
+    cp1xPedal = pedalChain.addPedal<BossBD2Sim::DSP::BossCP1X>(); // Index 2
+    mo2Pedal  = pedalChain.addPedal<BossBD2Sim::DSP::BossMO2>();  // Index 3
+    bp1wPedal = pedalChain.addPedal<BossBD2Sim::DSP::BossBP1w>(); // Index 4
+    bd2Pedal  = pedalChain.addPedal<BossBD2Sim::DSP::BossBD2>();  // Index 5
+    px1Pedal  = pedalChain.addPedal<BossBD2Sim::DSP::BossPX1>();  // Index 6 (Post-Drive default)
+    ce2wPedal = pedalChain.addPedal<BossBD2Sim::DSP::BossCE2w>(); // Index 7
+    dc2wPedal = pedalChain.addPedal<BossBD2Sim::DSP::BossDC2w>(); // Index 8
+    rt2Pedal  = pedalChain.addPedal<BossBD2Sim::DSP::BossRT2>();  // Index 9
+    dm2wPedal = pedalChain.addPedal<BossBD2Sim::DSP::BossDM2w>(); // Index 10
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout BossBD2SimAudioProcessor::createParameterLayout()
@@ -113,8 +133,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout BossBD2SimAudioProcessor::cr
     params.push_back(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{ "pedalRouting", 1 },
         "Pedal Routing",
-        juce::StringArray{ "TU-3W Only", "XS-1 Only", "CP-1X Only", "BP-1W Only", "BD-2w Only", "PX-1 Only", "CE-2w Only", "DM-2w Only", "All (Chain)" },
-        8));
+        juce::StringArray{
+            "TU-3W Only", "XS-1 Only", "CP-1X Only", "MO-2 Only", "BP-1W Only",
+            "BD-2w Only", "PX-1 Only", "CE-2w Only", "DC-2W Only", "RT-2 Only",
+            "DM-2w Only", "All (Chain)"
+        },
+        static_cast<int>(BossBD2Sim::PedalRoute::AllChain)));
 
     // XS-1 Poly Shifter parameters
     params.push_back(std::make_unique<juce::AudioParameterFloat>(
@@ -298,6 +322,95 @@ juce::AudioProcessorValueTreeState::ParameterLayout BossBD2SimAudioProcessor::cr
         juce::ParameterID{ "dm2wBypass", 1 },
         "DM-2w Bypass",
         false));
+
+    // BOSS DC-2W Dimension C parameters
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "dc2w_mode", 1 },
+        "DC-2W Voicing",
+        juce::StringArray{ "Standard (S)", "SDD-320" },
+        0));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "dc2w_button", 1 },
+        "DC-2W Mode Button",
+        juce::StringArray{ "1", "2", "3", "4" },
+        1));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "dc2w_bypass", 1 },
+        "DC-2W Bypass",
+        true));
+
+    // BOSS RT-2 Rotary Ensemble parameters
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "rt2_level", 1 },
+        "RT-2 Level",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.55f));
+
+    // BOSS MO-2 Multi Overtone parameters
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "mo2_balance", 1 },
+        "MO-2 Balance",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.50f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "mo2_tone", 1 },
+        "MO-2 Tone",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.55f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "mo2_detune", 1 },
+        "MO-2 Detune",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.45f));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "mo2_mode", 1 },
+        "MO-2 Mode",
+        juce::StringArray{ "Mode 1", "Mode 2", "Mode 3" },
+        1));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "mo2_bypass", 1 },
+        "MO-2 Bypass",
+        true));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "rt2_drive", 1 },
+        "RT-2 Drive",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.30f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "rt2_slow", 1 },
+        "RT-2 Slow Speed",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.35f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "rt2_fast", 1 },
+        "RT-2 Fast Speed",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.65f));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "rt2_mode", 1 },
+        "RT-2 Mode",
+        juce::StringArray{ "Mode I", "Mode II", "Mode III" },
+        0));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "rt2_speed", 1 },
+        "RT-2 Speed (Slow/Fast)",
+        false));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "rt2_bypass", 1 },
+        "RT-2 Bypass",
+        true));
 
     return { params.begin(), params.end() };
 }
@@ -509,57 +622,73 @@ void BossBD2SimAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         if (wantPostDrive != currentPx1PostDrive)
         {
             currentPx1PostDrive = wantPostDrive;
-            pedalChain.swapPedals(4, 5); // Zero-allocation swap between BD-2w and PX-1
+            pedalChain.swapPedals(static_cast<std::size_t>(BossBD2Sim::PedalRoute::BD2w),
+                                  static_cast<std::size_t>(BossBD2Sim::PedalRoute::PX1)); // Zero-allocation swap between BD-2w and PX-1
         }
     }
 
-    const int routing = juce::jlimit(0, 8, juce::roundToInt(pedalRoutingParam->load(std::memory_order_relaxed)));
+    if (mo2Pedal != nullptr)
+    {
+        mo2Pedal->setBalance(mo2BalanceParam->load(std::memory_order_relaxed));
+        mo2Pedal->setTone(mo2ToneParam->load(std::memory_order_relaxed));
+        mo2Pedal->setDetune(mo2DetuneParam->load(std::memory_order_relaxed));
+        const int moMode = juce::jlimit(0, 2, juce::roundToInt(mo2ModeParam->load(std::memory_order_relaxed)));
+        mo2Pedal->setMode(static_cast<BossBD2Sim::DSP::BossMO2::Mode>(moMode));
+        mo2Pedal->setBypassed(mo2BypassParam->load(std::memory_order_relaxed) >= 0.5f);
+    }
+
+    if (dc2wPedal != nullptr)
+    {
+        const int dcMode = juce::jlimit(0, 1, juce::roundToInt(dc2wModeParam->load(std::memory_order_relaxed)));
+        dc2wPedal->setVoicing(static_cast<BossBD2Sim::DSP::BossDC2w::Voicing>(dcMode));
+        dc2wPedal->setButtonIndex(juce::roundToInt(dc2wButtonParam->load(std::memory_order_relaxed)));
+        dc2wPedal->setBypassed(dc2wBypassParam->load(std::memory_order_relaxed) >= 0.5f);
+    }
+
+    if (rt2Pedal != nullptr)
+    {
+        rt2Pedal->setLevel(rt2LevelParam->load(std::memory_order_relaxed));
+        rt2Pedal->setDrive(rt2DriveParam->load(std::memory_order_relaxed));
+        rt2Pedal->setSlowSpeed(rt2SlowParam->load(std::memory_order_relaxed));
+        rt2Pedal->setFastSpeed(rt2FastParam->load(std::memory_order_relaxed));
+        const int rtMode = juce::jlimit(0, 2, juce::roundToInt(rt2ModeParam->load(std::memory_order_relaxed)));
+        rt2Pedal->setMode(static_cast<BossBD2Sim::DSP::BossRT2::Mode>(rtMode));
+        rt2Pedal->setFastActive(rt2SpeedParam->load(std::memory_order_relaxed) >= 0.5f);
+        rt2Pedal->setBypassed(rt2BypassParam->load(std::memory_order_relaxed) >= 0.5f);
+    }
+
+    const int routing = juce::jlimit(0,
+                                     static_cast<int>(BossBD2Sim::PedalRoute::AllChain),
+                                     juce::roundToInt(pedalRoutingParam->load(std::memory_order_relaxed)));
     int activeLatency = 0;
 
-    if (routing == 0 && tu3wPedal != nullptr)
+    auto processSolo = [&](BossBD2Sim::DSP::IPedalEffect* pedal)
     {
-        tu3wPedal->process(buffer);
-        activeLatency = tu3wPedal->getLatencySamples();
-    }
-    else if (routing == 1 && xs1Pedal != nullptr)
+        if (pedal != nullptr)
+        {
+            pedal->process(buffer);
+            activeLatency = pedal->getLatencySamples();
+        }
+    };
+
+    switch (static_cast<BossBD2Sim::PedalRoute>(routing))
     {
-        xs1Pedal->process(buffer);
-        activeLatency = xs1Pedal->getLatencySamples();
-    }
-    else if (routing == 2 && cp1xPedal != nullptr)
-    {
-        cp1xPedal->process(buffer);
-        activeLatency = cp1xPedal->getLatencySamples();
-    }
-    else if (routing == 3 && bp1wPedal != nullptr)
-    {
-        bp1wPedal->process(buffer);
-        activeLatency = bp1wPedal->getLatencySamples();
-    }
-    else if (routing == 4 && bd2Pedal != nullptr)
-    {
-        bd2Pedal->process(buffer);
-        activeLatency = bd2Pedal->getLatencySamples();
-    }
-    else if (routing == 5 && px1Pedal != nullptr)
-    {
-        px1Pedal->process(buffer);
-        activeLatency = px1Pedal->getLatencySamples();
-    }
-    else if (routing == 6 && ce2wPedal != nullptr)
-    {
-        ce2wPedal->process(buffer);
-        activeLatency = ce2wPedal->getLatencySamples();
-    }
-    else if (routing == 7 && dm2wPedal != nullptr)
-    {
-        dm2wPedal->process(buffer);
-        activeLatency = dm2wPedal->getLatencySamples();
-    }
-    else
-    {
-        pedalChain.process(buffer);
-        activeLatency = pedalChain.getLatencySamples();
+        case BossBD2Sim::PedalRoute::TU3w: processSolo(tu3wPedal); break;
+        case BossBD2Sim::PedalRoute::XS1:  processSolo(xs1Pedal);  break;
+        case BossBD2Sim::PedalRoute::CP1X: processSolo(cp1xPedal); break;
+        case BossBD2Sim::PedalRoute::MO2:  processSolo(mo2Pedal);  break;
+        case BossBD2Sim::PedalRoute::BP1w: processSolo(bp1wPedal); break;
+        case BossBD2Sim::PedalRoute::BD2w: processSolo(bd2Pedal);  break;
+        case BossBD2Sim::PedalRoute::PX1:  processSolo(px1Pedal);  break;
+        case BossBD2Sim::PedalRoute::CE2w: processSolo(ce2wPedal); break;
+        case BossBD2Sim::PedalRoute::DC2w: processSolo(dc2wPedal); break;
+        case BossBD2Sim::PedalRoute::RT2:  processSolo(rt2Pedal);  break;
+        case BossBD2Sim::PedalRoute::DM2w:     processSolo(dm2wPedal); break;
+        case BossBD2Sim::PedalRoute::AllChain:
+        default:
+            pedalChain.process(buffer);
+            activeLatency = pedalChain.getLatencySamples();
+            break;
     }
 
     if (activeLatency != lastReportedLatency)

@@ -142,12 +142,15 @@ private:
     juce::TextButton routeTu3Btn   { "TU-3W" };
     juce::TextButton routeXs1Btn   { "XS-1" };
     juce::TextButton routeCp1Btn   { "CP-1X" };
+    juce::TextButton routeMo2Btn   { "MO-2" };
     juce::TextButton routeBp1Btn   { "BP-1W" };
     juce::TextButton routeBd2Btn   { "BD-2w" };
     juce::TextButton routePx1Btn   { "PX-1" };
     juce::TextButton routeCe2Btn   { "CE-2w" };
+    juce::TextButton routeDc2Btn   { "DC-2W" };
+    juce::TextButton routeRt2Btn   { "RT-2" };
     juce::TextButton routeDm2Btn   { "DM-2w" };
-    juce::TextButton routeChainBtn { "CHAIN (ALL 8)" };
+    juce::TextButton routeChainBtn { "ALL (11)" };
     juce::TextButton topBypassBtn  { "ACTIVE" };
     juce::TextButton muteLoopbackBtn { "IN: MUTED" };
 
@@ -230,6 +233,29 @@ private:
     BossBD2Sim::UI::WazaToggleSwitch dm2wModeSwitch;
     BossBD2Sim::UI::FootswitchButton dm2wFootswitchButton;
 
+    // DC-2W Dimension C (Modulation Suite) controls
+    BossBD2Sim::UI::WazaToggleSwitch dc2wModeSwitch;
+    std::array<juce::TextButton, 4> dc2wModeBtns { {
+        juce::TextButton("1"), juce::TextButton("2"), juce::TextButton("3"), juce::TextButton("4")
+    } };
+    BossBD2Sim::UI::FootswitchButton dc2wFootswitchButton;
+
+    // RT-2 Rotary Ensemble (Modulation Suite) controls
+    juce::Slider rt2LevelSlider;
+    juce::Slider rt2DriveSlider;
+    juce::Slider rt2SlowSlider;
+    juce::Slider rt2FastSlider;
+    BossBD2Sim::UI::CE2wThreeWaySwitch rt2ModeSwitch;
+    juce::TextButton rt2SpeedBtn { "SLOW" };
+    BossBD2Sim::UI::FootswitchButton rt2FootswitchButton;
+
+    // MO-2 Multi Overtone (Modulation Suite) controls
+    juce::Slider mo2BalanceSlider;
+    juce::Slider mo2ToneSlider;
+    juce::Slider mo2DetuneSlider;
+    juce::Slider mo2ModeSlider;
+    BossBD2Sim::UI::FootswitchButton mo2FootswitchButton;
+
     // APVTS Attachments
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> tu3wBypassAttachment;
 
@@ -270,6 +296,21 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> dm2wModeAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> dm2wBypassAttachment;
 
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> dc2wModeAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> dc2wBypassAttachment;
+
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> rt2LevelAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> rt2DriveAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> rt2SlowAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> rt2FastAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> rt2BypassAttachment;
+
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> mo2BalanceAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> mo2ToneAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> mo2DetuneAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> mo2ModeAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> mo2BypassAttachment;
+
     // Cached 2x Retina studio backgrounds + stepped pedal chassis
     juce::Image tu3wChassisCache;
     juce::Image xs1ChassisCache;
@@ -279,6 +320,9 @@ private:
     juce::Image px1ChassisCache;
     juce::Image ce2wChassisCache;
     juce::Image dm2wChassisCache;
+    juce::Image dc2wChassisCache;
+    juce::Image rt2ChassisCache;
+    juce::Image mo2ChassisCache;
 
     int lastRoutingMode      = -1;
     bool lastTu3Bypassed     = true;
@@ -301,6 +345,19 @@ private:
     int lastPx1Position      = -1;
     int lastCe2Mode          = -1;
     int lastDm2Mode          = -1;
+    int lastDc2wMode         = -1;
+    int lastDc2wButton       = -1;
+    bool lastDc2wBypassed    = true;
+    juce::String lastReadoutDc2w;
+    int lastRt2Mode          = -1;
+    bool lastRt2SpeedFast    = false;
+    bool lastRt2Bypassed     = true;
+    float lastRt2HornPhase   = 0.0f;
+    float lastRt2DrumPhase   = 0.25f;
+    juce::String lastReadoutRt2;
+    int lastMo2Mode          = -1;
+    bool lastMo2Bypassed     = true;
+    juce::String lastReadoutMo2;
     int lastPresetIndex      = -1;
     int lastOversamplingMode = -1;
     float lastTrimDb         = 0.0f;

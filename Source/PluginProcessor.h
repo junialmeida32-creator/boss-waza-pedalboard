@@ -7,12 +7,35 @@
 #include "DSP/BossPX1.h"
 #include "DSP/BossBD2.h"
 #include "DSP/BossCE2w.h"
+#include "DSP/BossDC2w.h"
+#include "DSP/BossMO2.h"
+#include "DSP/BossRT2.h"
 #include "DSP/BossDM2w.h"
 #include "DSP/PedalboardChain.h"
 
 #include <array>
 #include <atomic>
 #include <juce_audio_processors/juce_audio_processors.h>
+
+namespace BossBD2Sim
+{
+enum class PedalRoute : int
+{
+    TU3w      = 0,
+    XS1       = 1,
+    CP1X      = 2,
+    MO2       = 3,
+    BP1w      = 4,
+    BD2w      = 5,
+    PX1       = 6,
+    CE2w      = 7,
+    DC2w      = 8,
+    RT2       = 9,
+    DM2w      = 10,
+    AllChain  = 11,
+    NumPedals = 11
+};
+} // namespace BossBD2Sim
 
 class BossBD2SimAudioProcessor final : public juce::AudioProcessor
 {
@@ -64,6 +87,14 @@ public:
     {
         return tu3wPedal != nullptr && tu3wPedal->hasSignal();
     }
+    [[nodiscard]] float getRt2HornPhase() const noexcept
+    {
+        return rt2Pedal != nullptr ? rt2Pedal->getHornPhase() : 0.0f;
+    }
+    [[nodiscard]] float getRt2DrumPhase() const noexcept
+    {
+        return rt2Pedal != nullptr ? rt2Pedal->getDrumPhase() : 0.25f;
+    }
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
 private:
@@ -105,10 +136,13 @@ private:
     BossBD2Sim::DSP::BossTU3w* tu3wPedal = nullptr;
     BossBD2Sim::DSP::BossXS1*  xs1Pedal  = nullptr;
     BossBD2Sim::DSP::BossCP1X* cp1xPedal = nullptr;
+    BossBD2Sim::DSP::BossMO2*  mo2Pedal  = nullptr;
     BossBD2Sim::DSP::BossBP1w* bp1wPedal = nullptr;
     BossBD2Sim::DSP::BossBD2* bd2Pedal   = nullptr;
     BossBD2Sim::DSP::BossPX1* px1Pedal   = nullptr;
     BossBD2Sim::DSP::BossCE2w* ce2wPedal = nullptr;
+    BossBD2Sim::DSP::BossDC2w* dc2wPedal = nullptr;
+    BossBD2Sim::DSP::BossRT2*  rt2Pedal  = nullptr;
     BossBD2Sim::DSP::BossDM2w* dm2wPedal = nullptr;
     bool currentPx1PostDrive = true;
     int currentProgramIndex = 0;
@@ -159,6 +193,23 @@ private:
     std::atomic<float>* dm2wIntensityParam  = nullptr;
     std::atomic<float>* dm2wModeParam       = nullptr;
     std::atomic<float>* dm2wBypassParam     = nullptr;
+
+    std::atomic<float>* mo2BalanceParam = nullptr;
+    std::atomic<float>* mo2ToneParam    = nullptr;
+    std::atomic<float>* mo2DetuneParam  = nullptr;
+    std::atomic<float>* mo2ModeParam    = nullptr;
+    std::atomic<float>* mo2BypassParam  = nullptr;
+    std::atomic<float>* dc2wModeParam   = nullptr;
+    std::atomic<float>* dc2wButtonParam = nullptr;
+    std::atomic<float>* dc2wBypassParam = nullptr;
+
+    std::atomic<float>* rt2LevelParam  = nullptr;
+    std::atomic<float>* rt2DriveParam  = nullptr;
+    std::atomic<float>* rt2SlowParam   = nullptr;
+    std::atomic<float>* rt2FastParam   = nullptr;
+    std::atomic<float>* rt2ModeParam   = nullptr;
+    std::atomic<float>* rt2SpeedParam  = nullptr;
+    std::atomic<float>* rt2BypassParam = nullptr;
 
     int lastReportedLatency = -1;
 

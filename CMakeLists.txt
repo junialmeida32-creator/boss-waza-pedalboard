@@ -36,6 +36,8 @@ juce_add_plugin(BossBD2Sim
     AU_MAIN_TYPE kAudioUnitType_Effect
     MICROPHONE_PERMISSION_ENABLED TRUE
     MICROPHONE_PERMISSION_TEXT "O Boss Waza Pedalboard precisa acessar a entrada de audio para processar sua guitarra."
+    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Resources/AppIcon.png"
+    ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/Resources/AppIcon.png"
 )
 
 target_sources(BossBD2Sim
@@ -62,6 +64,12 @@ target_sources(BossBD2Sim
         Source/DSP/BossBD2.h
         Source/DSP/BossCE2w.cpp
         Source/DSP/BossCE2w.h
+        Source/DSP/BossDC2w.cpp
+        Source/DSP/BossDC2w.h
+        Source/DSP/BossMO2.cpp
+        Source/DSP/BossMO2.h
+        Source/DSP/BossRT2.cpp
+        Source/DSP/BossRT2.h
         Source/DSP/BossDM2w.cpp
         Source/DSP/BossDM2w.h
         Source/DSP/PedalboardChain.cpp
@@ -116,6 +124,12 @@ add_executable(BossBD2Tests
     Source/DSP/BossBD2.h
     Source/DSP/BossCE2w.cpp
     Source/DSP/BossCE2w.h
+    Source/DSP/BossDC2w.cpp
+    Source/DSP/BossDC2w.h
+    Source/DSP/BossMO2.cpp
+    Source/DSP/BossMO2.h
+    Source/DSP/BossRT2.cpp
+    Source/DSP/BossRT2.h
     Source/DSP/BossDM2w.cpp
     Source/DSP/BossDM2w.h
     Source/DSP/PedalboardChain.cpp
