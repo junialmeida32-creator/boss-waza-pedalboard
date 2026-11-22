@@ -46,6 +46,8 @@ target_sources(BossBD2Sim
         Source/PluginProcessor.h
         Source/PluginEditor.cpp
         Source/PluginEditor.h
+        Source/Presets/PresetManager.cpp
+        Source/Presets/PresetManager.h
         Source/UI/BD2LookAndFeel.cpp
         Source/UI/BD2LookAndFeel.h
         Source/UI/FootswitchButton.h
@@ -110,6 +112,8 @@ enable_testing()
 
 add_executable(BossBD2Tests
     Tests/DSPTests.cpp
+    Source/Presets/PresetManager.cpp
+    Source/Presets/PresetManager.h
     Source/DSP/BossTU3w.cpp
     Source/DSP/BossTU3w.h
     Source/DSP/BossXS1.cpp
@@ -152,6 +156,7 @@ target_compile_definitions(BossBD2Tests
 
 target_link_libraries(BossBD2Tests
     PRIVATE
+        juce::juce_audio_processors
         juce::juce_dsp
         juce::juce_audio_basics
         juce::juce_core

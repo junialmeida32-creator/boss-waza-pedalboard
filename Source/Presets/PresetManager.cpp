@@ -1,0 +1,988 @@
+#include "PresetManager.h"
+
+#include <algorithm>
+#include <cmath>
+#include <unordered_map>
+
+namespace BossBD2Sim::Presets
+{
+
+namespace
+{
+
+constexpr int kNumPedals    = 11;
+constexpr int kAllChainIdx  = 11;
+
+struct DefaultParamEntry
+{
+    const char* id;
+    float neutralValue;
+};
+
+constexpr std::array<DefaultParamEntry, 54> kAllParamDefaults {{
+    // BD-2w + Global (8)
+    { "gain",             0.5f },
+    { "tone",             0.5f },
+    { "level",            0.5f },
+    { "inputTrim",        0.0f },
+    { "bypass",           1.0f }, // bypassed in clean neutral init
+    { "wazaMode",         0.0f },
+    { "oversamplingMode", 2.0f }, // 4x
+    { "pedalRouting",     static_cast<float>(kAllChainIdx) },
+
+    // XS-1 (5)
+    { "xs1_balance",      0.5f },
+    { "xs1_shift",        7.0f },
+    { "xs1_direction",    0.0f },
+    { "xs1_switch_mode",  0.0f },
+    { "xs1_bypass",       1.0f },
+
+    // PX-1 (6)
+    { "px1_model",        0.0f },
+    { "px1_p1",           0.5f },
+    { "px1_p2",           0.5f },
+    { "px1_p3",           0.5f },
+    { "px1_position",     1.0f }, // Post-Drive
+    { "px1_bypass",       1.0f },
+
+    // TU-3W (2)
+    { "tu3wBypass",       1.0f },
+    { "tu3wDisplayMode",  0.0f },
+
+    // BP-1W (4)
+    { "bp1wLevel",        0.5f },
+    { "bp1wGain",         0.5f },
+    { "bp1wMode",         1.0f }, // NAT
+    { "bp1wBypass",       1.0f },
+
+    // CP-1X (5)
+    { "cp1xLevel",        0.5f },
+    { "cp1xAttack",       0.5f },
+    { "cp1xRatio",        0.5f },
+    { "cp1xComp",         0.5f },
+    { "cp1xBypass",       1.0f },
+
+    // CE-2w (4)
+    { "ce2wRate",         0.5f },
+    { "ce2wDepth",        0.5f },
+    { "ce2wMode",         0.0f },
+    { "ce2wBypass",       1.0f },
+
+    // DM-2w (5)
+    { "dm2wRepeatRate",   0.5f },
+    { "dm2wEcho",         0.5f },
+    { "dm2wIntensity",    0.35f },
+    { "dm2wMode",         0.0f },
+    { "dm2wBypass",       1.0f },
+
+    // DC-2W (3)
+    { "dc2w_mode",        0.0f },
+    { "dc2w_button",      0.0f },
+    { "dc2w_bypass",      1.0f },
+
+    // MO-2 (5)
+    { "mo2_balance",      0.5f },
+    { "mo2_tone",         0.5f },
+    { "mo2_detune",       0.45f },
+    { "mo2_mode",         1.0f },
+    { "mo2_bypass",       1.0f },
+
+    // RT-2 (7)
+    { "rt2_level",        0.5f },
+    { "rt2_drive",        0.25f },
+    { "rt2_slow",         0.35f },
+    { "rt2_fast",         0.65f },
+    { "rt2_mode",         0.0f },
+    { "rt2_speed",        0.0f },
+    { "rt2_bypass",       1.0f }
+}};
+
+constexpr std::array<const char*, kNumPedals> kBypassIds {{
+    "tu3wBypass",
+    "xs1_bypass",
+    "cp1xBypass",
+    "mo2_bypass",
+    "bp1wBypass",
+    "bypass",
+    "px1_bypass",
+    "ce2wBypass",
+    "dc2w_bypass",
+    "rt2_bypass",
+    "dm2wBypass"
+}};
+
+const std::vector<std::pair<const char*, float>>& getFactoryPresetOverrides(int factoryIndex)
+{
+    using Pair = std::pair<const char*, float>;
+
+    static const std::array<std::vector<Pair>, 14> kPresets {{
+        // 0: Init (Clean Board) - all bypassed & neutral
+        {},
+
+        // 1: Studio Clean Comp (CP-1X + BP-1W NAT + DC-2W Mode 1)
+        {
+            { "cp1xBypass", 0.0f }, { "cp1xLevel", 0.55f }, { "cp1xAttack", 0.45f }, { "cp1xRatio", 0.35f }, { "cp1xComp", 0.45f },
+            { "bp1wBypass", 0.0f }, { "bp1wMode", 1.0f }, { "bp1wLevel", 0.58f }, { "bp1wGain", 0.32f },
+            { "dc2w_bypass", 0.0f }, { "dc2w_mode", 0.0f }, { "dc2w_button", 0.0f }
+        },
+
+        // 2: Boutique Edge (BP-1W RE + soft BD-2w)
+        {
+            { "bp1wBypass", 0.0f }, { "bp1wMode", 0.0f }, { "bp1wLevel", 0.56f }, { "bp1wGain", 0.48f },
+            { "bypass", 0.0f }, { "wazaMode", 0.0f }, { "gain", 0.28f }, { "tone", 0.54f }, { "level", 0.56f }
+        },
+
+        // 3: Classic Blues (CP-1X + BD-2w + DM-2w)
+        {
+            { "cp1xBypass", 0.0f }, { "cp1xLevel", 0.52f }, { "cp1xAttack", 0.50f }, { "cp1xRatio", 0.35f }, { "cp1xComp", 0.38f },
+            { "bypass", 0.0f }, { "wazaMode", 0.0f }, { "gain", 0.48f }, { "tone", 0.52f }, { "level", 0.54f },
+            { "dm2wBypass", 0.0f }, { "dm2wMode", 0.0f }, { "dm2wRepeatRate", 0.42f }, { "dm2wEcho", 0.35f }, { "dm2wIntensity", 0.32f }
+        },
+
+        // 4: Waza Lead Stack (BP-1W CE + BD-2w + PX-1 OD-1 PRE + DM-2w)
+        {
+            { "bp1wBypass", 0.0f }, { "bp1wMode", 2.0f }, { "bp1wLevel", 0.58f }, { "bp1wGain", 0.52f },
+            { "bypass", 0.0f }, { "wazaMode", 1.0f }, { "gain", 0.68f }, { "tone", 0.54f }, { "level", 0.52f },
+            { "px1_bypass", 0.0f }, { "px1_model", 0.0f }, { "px1_position", 0.0f }, { "px1_p1", 0.60f }, { "px1_p2", 0.55f }, { "px1_p3", 0.50f },
+            { "dm2wBypass", 0.0f }, { "dm2wMode", 1.0f }, { "dm2wRepeatRate", 0.55f }, { "dm2wEcho", 0.42f }, { "dm2wIntensity", 0.40f }
+        },
+
+        // 5: Vintage Tape Crunch (BP-1W RE + BD-2w Custom + DM-2w Custom)
+        {
+            { "bp1wBypass", 0.0f }, { "bp1wMode", 0.0f }, { "bp1wLevel", 0.60f }, { "bp1wGain", 0.62f },
+            { "bypass", 0.0f }, { "wazaMode", 1.0f }, { "gain", 0.62f }, { "tone", 0.48f }, { "level", 0.52f },
+            { "dm2wBypass", 0.0f }, { "dm2wMode", 1.0f }, { "dm2wRepeatRate", 0.48f }, { "dm2wEcho", 0.40f }, { "dm2wIntensity", 0.38f }
+        },
+
+        // 6: 80s Dimension Clean (CP-1X + DC-2W SDD-320 + DM-2w)
+        {
+            { "cp1xBypass", 0.0f }, { "cp1xLevel", 0.54f }, { "cp1xAttack", 0.45f }, { "cp1xRatio", 0.40f }, { "cp1xComp", 0.48f },
+            { "dc2w_bypass", 0.0f }, { "dc2w_mode", 1.0f }, { "dc2w_button", 2.0f },
+            { "dm2wBypass", 0.0f }, { "dm2wMode", 1.0f }, { "dm2wRepeatRate", 0.52f }, { "dm2wEcho", 0.38f }, { "dm2wIntensity", 0.35f }
+        },
+
+        // 7: Classic CE-1 Chorus (CE-2w CE-1 + DM-2w)
+        {
+            { "ce2wBypass", 0.0f }, { "ce2wMode", 1.0f }, { "ce2wRate", 0.36f }, { "ce2wDepth", 0.64f },
+            { "dm2wBypass", 0.0f }, { "dm2wMode", 0.0f }, { "dm2wRepeatRate", 0.44f }, { "dm2wEcho", 0.34f }, { "dm2wIntensity", 0.30f }
+        },
+
+        // 8: Leslie Slow Swirl (BP-1W + RT-2 Mode I Slow)
+        {
+            { "bp1wBypass", 0.0f }, { "bp1wMode", 1.0f }, { "bp1wLevel", 0.56f }, { "bp1wGain", 0.38f },
+            { "rt2_bypass", 0.0f }, { "rt2_mode", 0.0f }, { "rt2_speed", 0.0f }, { "rt2_level", 0.58f }, { "rt2_drive", 0.28f }, { "rt2_slow", 0.38f }, { "rt2_fast", 0.65f }
+        },
+
+        // 9: Rotary Drive Solo (BD-2w + RT-2 Mode II Fast + DM-2w)
+        {
+            { "bypass", 0.0f }, { "wazaMode", 1.0f }, { "gain", 0.58f }, { "tone", 0.52f }, { "level", 0.54f },
+            { "rt2_bypass", 0.0f }, { "rt2_mode", 1.0f }, { "rt2_speed", 1.0f }, { "rt2_level", 0.56f }, { "rt2_drive", 0.55f }, { "rt2_slow", 0.35f }, { "rt2_fast", 0.68f },
+            { "dm2wBypass", 0.0f }, { "dm2wMode", 1.0f }, { "dm2wRepeatRate", 0.48f }, { "dm2wEcho", 0.36f }, { "dm2wIntensity", 0.34f }
+        },
+
+        // 10: Eb Half-Step Drop (XS-1 Down 1 ST + BD-2w)
+        {
+            { "xs1_bypass", 0.0f }, { "xs1_balance", 1.0f }, { "xs1_shift", 0.0f }, { "xs1_direction", 0.0f }, { "xs1_switch_mode", 0.0f },
+            { "bypass", 0.0f }, { "wazaMode", 0.0f }, { "gain", 0.62f }, { "tone", 0.52f }, { "level", 0.54f }
+        },
+
+        // 11: 12-String Shimmer (XS-1 Up 1 OCT + CP-1X + CE-2w)
+        {
+            { "xs1_bypass", 0.0f }, { "xs1_balance", 0.42f }, { "xs1_shift", 7.0f }, { "xs1_direction", 2.0f }, { "xs1_switch_mode", 0.0f },
+            { "cp1xBypass", 0.0f }, { "cp1xLevel", 0.54f }, { "cp1xAttack", 0.42f }, { "cp1xRatio", 0.38f }, { "cp1xComp", 0.45f },
+            { "ce2wBypass", 0.0f }, { "ce2wMode", 0.0f }, { "ce2wRate", 0.34f }, { "ce2wDepth", 0.56f }
+        },
+
+        // 12: Sub-Octave Blues (XS-1 Down 1 OCT + BD-2w + DM-2w)
+        {
+            { "xs1_bypass", 0.0f }, { "xs1_balance", 0.48f }, { "xs1_shift", 7.0f }, { "xs1_direction", 0.0f }, { "xs1_switch_mode", 0.0f },
+            { "bypass", 0.0f }, { "wazaMode", 0.0f }, { "gain", 0.54f }, { "tone", 0.50f }, { "level", 0.54f },
+            { "dm2wBypass", 0.0f }, { "dm2wMode", 0.0f }, { "dm2wRepeatRate", 0.40f }, { "dm2wEcho", 0.32f }, { "dm2wIntensity", 0.30f }
+        },
+
+        // 13: Organ Overtone Pad (MO-2 Mode 3 + DC-2W + RT-2 + DM-2w)
+        {
+            { "mo2_bypass", 0.0f }, { "mo2_mode", 2.0f }, { "mo2_balance", 0.62f }, { "mo2_tone", 0.56f }, { "mo2_detune", 0.58f },
+            { "dc2w_bypass", 0.0f }, { "dc2w_mode", 1.0f }, { "dc2w_button", 3.0f },
+            { "rt2_bypass", 0.0f }, { "rt2_mode", 0.0f }, { "rt2_speed", 0.0f }, { "rt2_level", 0.56f }, { "rt2_drive", 0.22f }, { "rt2_slow", 0.42f }, { "rt2_fast", 0.68f },
+            { "dm2wBypass", 0.0f }, { "dm2wMode", 1.0f }, { "dm2wRepeatRate", 0.58f }, { "dm2wEcho", 0.48f }, { "dm2wIntensity", 0.46f }
+        }
+    }};
+
+    const std::size_t idx = static_cast<std::size_t>(juce::jlimit(0, static_cast<int>(kPresets.size()) - 1, factoryIndex));
+    return kPresets[idx];
+}
+
+} // namespace
+
+juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
+{
+    std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "gain", 1 },
+        "Gain",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.5f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "tone", 1 },
+        "Tone",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.5f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "level", 1 },
+        "Level",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.5f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "inputTrim", 1 },
+        "Input Trim",
+        juce::NormalisableRange<float>(-12.0f, 12.0f, 0.1f),
+        0.0f,
+        juce::AudioParameterFloatAttributes().withLabel("dB")));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "bypass", 1 },
+        "Bypass",
+        false));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "wazaMode", 1 },
+        "Waza Mode",
+        juce::StringArray{ "Standard (S)", "Custom (C)" },
+        0));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "oversamplingMode", 1 },
+        "Oversampling",
+        juce::StringArray{ "1x (Off)", "2x", "4x" },
+        2));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "pedalRouting", 1 },
+        "Pedal Routing",
+        juce::StringArray{
+            "TU-3W Only", "XS-1 Only", "CP-1X Only", "MO-2 Only", "BP-1W Only",
+            "BD-2w Only", "PX-1 Only", "CE-2w Only", "DC-2W Only", "RT-2 Only",
+            "DM-2w Only", "All (Chain)"
+        },
+        kAllChainIdx));
+
+    // XS-1 Poly Shifter parameters
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "xs1_balance", 1 },
+        "XS-1 Balance",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.5f));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "xs1_shift", 1 },
+        "XS-1 Shift",
+        juce::StringArray{ "1 ST", "2 ST", "3 ST", "4 ST", "5 ST", "6 ST", "7 ST", "1 OCT", "2 OCT", "3 OCT" },
+        7));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "xs1_direction", 1 },
+        "XS-1 Direction",
+        juce::StringArray{ "Down", "Detune", "Up" },
+        0));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "xs1_switch_mode", 1 },
+        "XS-1 Switch Mode",
+        juce::StringArray{ "Toggle", "Moment" },
+        0));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "xs1_bypass", 1 },
+        "XS-1 Bypass",
+        true));
+
+    // PX-1 Plugout FX parameters
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "px1_model", 1 },
+        "PX-1 Model",
+        juce::StringArray{
+            "OD-1 OverDrive", "PH-1 Phaser", "BF-2 Flanger", "VB-2 Vibrato",
+            "PN-2 Tremolo/Pan", "SG-1 Slow Gear", "TW-1 T-Wah", "OC-2 Octave", "DS-1 Distortion"
+        },
+        0));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "px1_p1", 1 },
+        "PX-1 Param 1",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.45f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "px1_p2", 1 },
+        "PX-1 Param 2",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.55f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "px1_p3", 1 },
+        "PX-1 Param 3",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.40f));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "px1_position", 1 },
+        "PX-1 Position",
+        juce::StringArray{ "Pre-Drive", "Post-Drive" },
+        1));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "px1_bypass", 1 },
+        "PX-1 Bypass",
+        true));
+
+    // TU-3W parameters
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "tu3wBypass", 1 },
+        "TU-3W Bypass",
+        true));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "tu3wDisplayMode", 1 },
+        "TU-3W Display",
+        juce::StringArray{ "Cent", "Stream" },
+        0));
+
+    // BP-1W parameters
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "bp1wLevel", 1 },
+        "BP-1W Level",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.50f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "bp1wGain", 1 },
+        "BP-1W Gain",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.45f));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "bp1wMode", 1 },
+        "BP-1W Mode",
+        juce::StringArray{ "RE (RE-201)", "NAT (Natural)", "CE (CE-1)" },
+        1));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "bp1wBypass", 1 },
+        "BP-1W Bypass",
+        false));
+
+    // CP-1X parameters
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "cp1xLevel", 1 },
+        "CP-1X Level",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.50f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "cp1xAttack", 1 },
+        "CP-1X Attack",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.45f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "cp1xRatio", 1 },
+        "CP-1X Ratio",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.40f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "cp1xComp", 1 },
+        "CP-1X Comp",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.50f));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "cp1xBypass", 1 },
+        "CP-1X Bypass",
+        false));
+
+    // CE-2w parameters
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "ce2wRate", 1 },
+        "CE-2w Rate",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.38f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "ce2wDepth", 1 },
+        "CE-2w Depth",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.55f));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "ce2wMode", 1 },
+        "CE-2w Mode",
+        juce::StringArray{ "Standard (S)", "CE-1 Chorus", "CE-1 Vibrato" },
+        0));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "ce2wBypass", 1 },
+        "CE-2w Bypass",
+        false));
+
+    // DM-2w parameters
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "dm2wRepeatRate", 1 },
+        "DM-2w Repeat Rate",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.45f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "dm2wEcho", 1 },
+        "DM-2w Echo",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.50f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "dm2wIntensity", 1 },
+        "DM-2w Intensity",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.38f));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "dm2wMode", 1 },
+        "DM-2w Mode",
+        juce::StringArray{ "Standard (S)", "Custom (C)" },
+        0));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "dm2wBypass", 1 },
+        "DM-2w Bypass",
+        false));
+
+    // DC-2W parameters
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "dc2w_mode", 1 },
+        "DC-2W Voicing",
+        juce::StringArray{ "Standard (S)", "SDD-320" },
+        0));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "dc2w_button", 1 },
+        "DC-2W Mode Button",
+        juce::StringArray{ "1", "2", "3", "4" },
+        1));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "dc2w_bypass", 1 },
+        "DC-2W Bypass",
+        true));
+
+    // RT-2 Level (kept in original parameter index order for DAW session compatibility)
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "rt2_level", 1 },
+        "RT-2 Level",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.55f));
+
+    // MO-2 Multi Overtone parameters
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "mo2_balance", 1 },
+        "MO-2 Balance",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.50f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "mo2_tone", 1 },
+        "MO-2 Tone",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.55f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "mo2_detune", 1 },
+        "MO-2 Detune",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.45f));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "mo2_mode", 1 },
+        "MO-2 Mode",
+        juce::StringArray{ "Mode 1", "Mode 2", "Mode 3" },
+        1));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "mo2_bypass", 1 },
+        "MO-2 Bypass",
+        true));
+
+    // Remaining RT-2 parameters
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "rt2_drive", 1 },
+        "RT-2 Drive",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.30f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "rt2_slow", 1 },
+        "RT-2 Slow Speed",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.35f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "rt2_fast", 1 },
+        "RT-2 Fast Speed",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.65f));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "rt2_mode", 1 },
+        "RT-2 Mode",
+        juce::StringArray{ "Mode I", "Mode II", "Mode III" },
+        0));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "rt2_speed", 1 },
+        "RT-2 Speed (Slow/Fast)",
+        false));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "rt2_bypass", 1 },
+        "RT-2 Bypass",
+        true));
+
+    return { params.begin(), params.end() };
+}
+
+juce::File PresetManager::getDefaultUserPresetsDirectory()
+{
+    return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+        .getChildFile("Application Support")
+        .getChildFile("JuniorAlmeidaAudio")
+        .getChildFile("BossWazaPedalboard")
+        .getChildFile("Presets");
+}
+
+const std::vector<juce::String>& PresetManager::getAllMusicalParameterIds()
+{
+    static const std::vector<juce::String> ids = []
+    {
+        std::vector<juce::String> v;
+        v.reserve(kAllParamDefaults.size() - 1);
+        for (const auto& e : kAllParamDefaults)
+        {
+            if (juce::String(e.id) != "pedalRouting")
+                v.emplace_back(e.id);
+        }
+        return v;
+    }();
+    return ids;
+}
+
+PresetManager::PresetManager(juce::AudioProcessorValueTreeState& apvtsRef,
+                             juce::File customUserDirectory)
+    : apvts(apvtsRef),
+      userPresetsDir(customUserDirectory != juce::File{} ? std::move(customUserDirectory)
+                                                         : getDefaultUserPresetsDirectory())
+{
+    userPresetsDir.createDirectory();
+    buildFactoryPresets();
+    refreshUserPresets();
+    captureCleanSnapshot();
+}
+
+void PresetManager::buildFactoryPresets()
+{
+    factoryPresets = {
+        // Clean & Dynamics
+        { "Init (Clean Board)",   "Clean & Dynamics",    true,  0, {} },
+        { "Studio Clean Comp",    "Clean & Dynamics",    true,  1, {} },
+        { "Boutique Edge",        "Clean & Dynamics",    true,  2, {} },
+        // Blues & Drive
+        { "Classic Blues",        "Blues & Drive",       true,  3, {} },
+        { "Waza Lead Stack",      "Blues & Drive",       true,  4, {} },
+        { "Vintage Tape Crunch",  "Blues & Drive",       true,  5, {} },
+        // Modulation & Rotary
+        { "80s Dimension Clean",  "Modulation & Rotary", true,  6, {} },
+        { "Classic CE-1 Chorus",  "Modulation & Rotary", true,  7, {} },
+        { "Leslie Slow Swirl",    "Modulation & Rotary", true,  8, {} },
+        { "Rotary Drive Solo",    "Modulation & Rotary", true,  9, {} },
+        // Pitch & Overtone
+        { "Eb Half-Step Drop",    "Pitch & Overtone",    true, 10, {} },
+        { "12-String Shimmer",    "Pitch & Overtone",    true, 11, {} },
+        { "Sub-Octave Blues",     "Pitch & Overtone",    true, 12, {} },
+        { "Organ Overtone Pad",   "Pitch & Overtone",    true, 13, {} }
+    };
+}
+
+void PresetManager::refreshUserPresets()
+{
+    userPresets.clear();
+    if (!userPresetsDir.isDirectory())
+        userPresetsDir.createDirectory();
+
+    auto files = userPresetsDir.findChildFiles(juce::File::findFiles, false, "*.xml");
+    files.sort();
+
+    for (const auto& f : files)
+    {
+        juce::String pName = f.getFileNameWithoutExtension();
+        if (auto xml = juce::XmlDocument::parse(f))
+        {
+            if (xml->hasAttribute("presetName"))
+            {
+                const auto parsedName = xml->getStringAttribute("presetName").trim();
+                if (parsedName.isNotEmpty())
+                    pName = parsedName;
+            }
+        }
+        userPresets.push_back({ pName, "User Presets", false, -1, f });
+    }
+
+    std::sort(userPresets.begin(), userPresets.end(),
+              [](const PresetInfo& a, const PresetInfo& b)
+              {
+                  return a.name.compareIgnoreCase(b.name) < 0;
+              });
+}
+
+int PresetManager::getNumFactoryPresets() const noexcept
+{
+    return static_cast<int>(factoryPresets.size());
+}
+
+std::vector<PresetInfo> PresetManager::getAllPresets() const
+{
+    std::vector<PresetInfo> combined;
+    combined.reserve(userPresets.size() + factoryPresets.size());
+    combined.insert(combined.end(), userPresets.begin(), userPresets.end());
+    combined.insert(combined.end(), factoryPresets.begin(), factoryPresets.end());
+    return combined;
+}
+
+void PresetManager::applyPlainValue(const char* paramId, float plainValue)
+{
+    if (auto* param = apvts.getParameter(paramId))
+        param->setValueNotifyingHost(param->convertTo0to1(plainValue));
+}
+
+void PresetManager::applyParameterSetWithDefaults(const std::vector<ParamPair>& overrides,
+                                                  bool preserveRouting)
+{
+    std::unordered_map<std::string, float> targetValues;
+    targetValues.reserve(kAllParamDefaults.size());
+    for (const auto& d : kAllParamDefaults)
+        targetValues[d.id] = d.neutralValue;
+
+    for (const auto& o : overrides)
+        targetValues[o.id] = o.plainValue;
+
+    for (const auto& d : kAllParamDefaults)
+    {
+        if (preserveRouting && std::string(d.id) == "pedalRouting")
+            continue;
+
+        applyPlainValue(d.id, targetValues[d.id]);
+    }
+}
+
+void PresetManager::applySnapshotValues(const std::vector<std::pair<juce::String, float>>& snapshot,
+                                          bool preserveRouting)
+{
+    for (const auto& kv : snapshot)
+    {
+        if (preserveRouting && kv.first == "pedalRouting")
+            continue;
+        applyPlainValue(kv.first.toRawUTF8(), kv.second);
+    }
+}
+
+bool PresetManager::loadFactoryPreset(int factoryIndex, bool preserveRouting)
+{
+    if (factoryIndex < 0 || factoryIndex >= static_cast<int>(factoryPresets.size()))
+        return false;
+
+    const auto& pairs = getFactoryPresetOverrides(factoryIndex);
+    std::vector<ParamPair> overrides;
+    overrides.reserve(pairs.size());
+    for (const auto& kv : pairs)
+        overrides.push_back({ kv.first, kv.second });
+
+    applyParameterSetWithDefaults(overrides, preserveRouting);
+
+    const auto& info      = factoryPresets[static_cast<std::size_t>(factoryIndex)];
+    currentFactoryIndex   = factoryIndex;
+    currentIsFactory      = true;
+    currentPresetName     = info.name;
+    currentPresetCategory = info.category;
+    currentPresetFile     = juce::File{};
+
+    captureCleanSnapshot();
+    return true;
+}
+
+bool PresetManager::loadInitPreset(bool preserveRouting)
+{
+    return loadFactoryPreset(0, preserveRouting);
+}
+
+bool PresetManager::loadPresetFromFile(const juce::File& file, bool preserveRouting)
+{
+    if (!file.existsAsFile())
+        return false;
+
+    auto xml = juce::XmlDocument::parse(file);
+    if (xml == nullptr)
+        return false;
+
+    if (!applyXmlState(*xml, preserveRouting))
+        return false;
+
+    currentIsFactory  = false;
+    currentPresetFile = file;
+    if (xml->hasAttribute("presetName") && xml->getStringAttribute("presetName").trim().isNotEmpty())
+        currentPresetName = xml->getStringAttribute("presetName").trim();
+    else
+        currentPresetName = file.getFileNameWithoutExtension();
+
+    currentPresetCategory = xml->hasAttribute("category")
+                                ? xml->getStringAttribute("category")
+                                : "User Presets";
+
+    captureCleanSnapshot();
+    return true;
+}
+
+bool PresetManager::loadPreset(const PresetInfo& info, bool preserveRouting)
+{
+    if (info.isFactory)
+        return loadFactoryPreset(info.factoryIndex, preserveRouting);
+
+    return loadPresetFromFile(info.file, preserveRouting);
+}
+
+bool PresetManager::loadPresetByCombinedIndex(int combinedIndex, bool preserveRouting)
+{
+    const auto all = getAllPresets();
+    if (combinedIndex < 0 || combinedIndex >= static_cast<int>(all.size()))
+        return false;
+
+    return loadPreset(all[static_cast<std::size_t>(combinedIndex)], preserveRouting);
+}
+
+bool PresetManager::savePresetToFile(const juce::File& file,
+                                     const juce::String& presetName,
+                                     const juce::String& category)
+{
+    file.getParentDirectory().createDirectory();
+
+    const juce::String cleanName = presetName.trim().isNotEmpty()
+                                       ? presetName.trim()
+                                       : file.getFileNameWithoutExtension();
+
+    const auto state = apvts.copyState();
+    auto xml         = state.createXml();
+    if (xml == nullptr)
+        return false;
+
+    xml->setAttribute("schemaVersion", "2");
+    xml->setAttribute("presetName", cleanName);
+    xml->setAttribute("category", category);
+    xml->setAttribute("isFactory", "false");
+
+    if (!xml->writeTo(file))
+        return false;
+
+    currentIsFactory      = false;
+    currentPresetName     = cleanName;
+    currentPresetCategory = category;
+    currentPresetFile     = file;
+
+    captureCleanSnapshot();
+    return true;
+}
+
+bool PresetManager::saveUserPreset(const juce::String& presetName)
+{
+    const juce::String trimmed = presetName.trim();
+    if (trimmed.isEmpty())
+        return false;
+
+    userPresetsDir.createDirectory();
+    const juce::String legalName = juce::File::createLegalFileName(trimmed);
+    const juce::File targetFile  = userPresetsDir.getChildFile(legalName + ".xml");
+
+    if (!savePresetToFile(targetFile, trimmed, "User Presets"))
+        return false;
+
+    refreshUserPresets();
+    return true;
+}
+
+bool PresetManager::saveCurrentUserPreset()
+{
+    if (currentIsFactory || currentPresetFile == juce::File{})
+        return false;
+
+    const bool ok = savePresetToFile(currentPresetFile, currentPresetName, "User Presets");
+    if (ok)
+        refreshUserPresets();
+    return ok;
+}
+
+bool PresetManager::deleteCurrentUserPreset()
+{
+    if (currentIsFactory || !currentPresetFile.existsAsFile())
+        return false;
+
+    if (!currentPresetFile.deleteFile())
+        return false;
+
+    refreshUserPresets();
+    return loadInitPreset(true);
+}
+
+bool PresetManager::revertToSaved(bool preserveRouting)
+{
+    if (!currentIsFactory && currentPresetFile.existsAsFile())
+        return loadPresetFromFile(currentPresetFile, preserveRouting);
+
+    if (currentIsFactory && currentFactoryIndex >= 0)
+        return loadFactoryPreset(currentFactoryIndex, preserveRouting);
+
+    applySnapshotValues(cleanSnapshot, preserveRouting);
+    captureCleanSnapshot();
+    return true;
+}
+
+bool PresetManager::applyXmlState(const juce::XmlElement& xml, bool preserveRouting)
+{
+    if (!xml.hasTagName(apvts.state.getType()))
+        return false;
+
+    // Extract present parameter values so missing v1 parameters assume safe neutral/bypassed defaults
+    std::unordered_map<std::string, float> parsedValues;
+    for (const auto* child : xml.getChildIterator())
+    {
+        if (child != nullptr && child->hasTagName("PARAM"))
+        {
+            const auto idStr = child->getStringAttribute("id");
+            if (idStr.isNotEmpty() && child->hasAttribute("value"))
+                parsedValues[idStr.toStdString()] = static_cast<float>(child->getDoubleAttribute("value"));
+        }
+    }
+
+    std::vector<ParamPair> overrides;
+    overrides.reserve(parsedValues.size());
+    for (const auto& kv : parsedValues)
+        overrides.push_back({ kv.first.c_str(), kv.second });
+
+    applyParameterSetWithDefaults(overrides, preserveRouting);
+
+    if (xml.hasAttribute("presetName") && xml.getStringAttribute("presetName").trim().isNotEmpty())
+        currentPresetName = xml.getStringAttribute("presetName").trim();
+
+    if (xml.hasAttribute("category") && xml.getStringAttribute("category").trim().isNotEmpty())
+        currentPresetCategory = xml.getStringAttribute("category").trim();
+
+    if (xml.hasAttribute("isFactory"))
+    {
+        const bool isFact = xml.getBoolAttribute("isFactory", true);
+        currentIsFactory  = isFact;
+        if (isFact)
+        {
+            for (const auto& fp : factoryPresets)
+            {
+                if (fp.name == currentPresetName)
+                {
+                    currentFactoryIndex = fp.factoryIndex;
+                    break;
+                }
+            }
+        }
+        else if (xml.hasAttribute("presetFile"))
+        {
+            const juce::File f(xml.getStringAttribute("presetFile"));
+            if (f.existsAsFile())
+                currentPresetFile = f;
+        }
+    }
+
+    captureCleanSnapshot();
+    return true;
+}
+
+std::unique_ptr<juce::XmlElement> PresetManager::createStateXml() const
+{
+    const auto state = apvts.copyState();
+    auto xml         = state.createXml();
+    if (xml != nullptr)
+    {
+        xml->setAttribute("schemaVersion", "2");
+        xml->setAttribute("presetName", currentPresetName);
+        xml->setAttribute("category", currentPresetCategory);
+        xml->setAttribute("isFactory", currentIsFactory ? "true" : "false");
+        if (!currentIsFactory && currentPresetFile != juce::File{})
+            xml->setAttribute("presetFile", currentPresetFile.getFullPathName());
+    }
+    return xml;
+}
+
+void PresetManager::captureCleanSnapshot()
+{
+    const auto& ids = getAllMusicalParameterIds();
+    cleanSnapshot.clear();
+    cleanSnapshot.reserve(ids.size());
+
+    for (const auto& id : ids)
+    {
+        if (const auto* raw = apvts.getRawParameterValue(id))
+            cleanSnapshot.emplace_back(id, raw->load(std::memory_order_relaxed));
+    }
+}
+
+bool PresetManager::isDirty() const
+{
+    if (cleanSnapshot.empty())
+        return false;
+
+    for (const auto& kv : cleanSnapshot)
+    {
+        if (const auto* raw = apvts.getRawParameterValue(kv.first))
+        {
+            const float cur = raw->load(std::memory_order_relaxed);
+            if (std::abs(cur - kv.second) > 1e-4f)
+                return true;
+        }
+    }
+    return false;
+}
+
+int PresetManager::getCurrentCombinedIndex() const
+{
+    const auto all = getAllPresets();
+    for (std::size_t i = 0; i < all.size(); ++i)
+    {
+        const auto& p = all[i];
+        if (!currentIsFactory && !p.isFactory && p.file == currentPresetFile)
+            return static_cast<int>(i);
+        if (currentIsFactory && p.isFactory && p.factoryIndex == currentFactoryIndex)
+            return static_cast<int>(i);
+    }
+    return static_cast<int>(userPresets.size()) + currentFactoryIndex;
+}
+
+int PresetManager::countActivePedals() const
+{
+    int count = 0;
+    for (const char* bypassId : kBypassIds)
+    {
+        if (const auto* raw = apvts.getRawParameterValue(bypassId))
+        {
+            if (raw->load(std::memory_order_relaxed) < 0.5f)
+                ++count;
+        }
+    }
+    return count;
+}
+
+} // namespace BossBD2Sim::Presets

@@ -1,0 +1,97 @@
+#pragma once
+
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <array>
+#include <utility>
+#include <vector>
+
+namespace BossBD2Sim::Presets
+{
+
+struct PresetInfo
+{
+    juce::String name;
+    juce::String category;
+    bool isFactory   = true;
+    int factoryIndex = -1;
+    juce::File file;
+};
+
+juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+
+class PresetManager final
+{
+public:
+    explicit PresetManager(juce::AudioProcessorValueTreeState& apvtsRef,
+                           juce::File customUserDirectory = {});
+
+    static juce::File getDefaultUserPresetsDirectory();
+    const juce::File& getUserPresetsDirectory() const noexcept { return userPresetsDir; }
+
+    void refreshUserPresets();
+
+    int getNumFactoryPresets() const noexcept;
+    const std::vector<PresetInfo>& getFactoryPresets() const noexcept { return factoryPresets; }
+    const std::vector<PresetInfo>& getUserPresets() const noexcept { return userPresets; }
+    std::vector<PresetInfo> getAllPresets() const;
+
+    bool loadFactoryPreset(int factoryIndex, bool preserveRouting = true);
+    bool loadInitPreset(bool preserveRouting = true);
+    bool loadPresetFromFile(const juce::File& file, bool preserveRouting = true);
+    bool loadPreset(const PresetInfo& info, bool preserveRouting = true);
+    bool loadPresetByCombinedIndex(int combinedIndex, bool preserveRouting = true);
+
+    bool savePresetToFile(const juce::File& file,
+                          const juce::String& presetName,
+                          const juce::String& category = "User Presets");
+    bool saveUserPreset(const juce::String& presetName);
+    bool saveCurrentUserPreset();
+    bool deleteCurrentUserPreset();
+    bool revertToSaved(bool preserveRouting = true);
+
+    bool applyXmlState(const juce::XmlElement& xml, bool preserveRouting = false);
+    std::unique_ptr<juce::XmlElement> createStateXml() const;
+
+    void captureCleanSnapshot();
+    bool isDirty() const;
+
+    int getCurrentFactoryProgramIndex() const noexcept { return currentFactoryIndex; }
+    int getCurrentCombinedIndex() const;
+    const juce::String& getCurrentPresetName() const noexcept { return currentPresetName; }
+    const juce::String& getCurrentPresetCategory() const noexcept { return currentPresetCategory; }
+    bool isCurrentPresetFactory() const noexcept { return currentIsFactory; }
+    const juce::File& getCurrentPresetFile() const noexcept { return currentPresetFile; }
+
+    int countActivePedals() const;
+    static const std::vector<juce::String>& getAllMusicalParameterIds();
+
+private:
+    struct ParamPair
+    {
+        const char* id;
+        float plainValue;
+    };
+
+    void buildFactoryPresets();
+    void applyPlainValue(const char* paramId, float plainValue);
+    void applyParameterSetWithDefaults(const std::vector<ParamPair>& overrides,
+                                       bool preserveRouting);
+    void applySnapshotValues(const std::vector<std::pair<juce::String, float>>& snapshot,
+                             bool preserveRouting);
+
+    juce::AudioProcessorValueTreeState& apvts;
+    juce::File userPresetsDir;
+
+    std::vector<PresetInfo> factoryPresets;
+    std::vector<PresetInfo> userPresets;
+
+    int currentFactoryIndex = 0;
+    bool currentIsFactory   = true;
+    juce::String currentPresetName { "Init (Clean Board)" };
+    juce::String currentPresetCategory { "Clean & Dynamics" };
+    juce::File currentPresetFile;
+
+    std::vector<std::pair<juce::String, float>> cleanSnapshot;
+};
+
+} // namespace BossBD2Sim::Presets

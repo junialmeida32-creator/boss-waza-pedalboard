@@ -10,6 +10,7 @@
 #include "DSP/BossMO2.h"
 #include "DSP/BossDM2w.h"
 #include "DSP/PedalboardChain.h"
+#include "Presets/PresetManager.h"
 
 #include <cmath>
 #include <cstdint>
@@ -1613,10 +1614,346 @@ bool testMO2MultiOvertoneAndModChain()
     return true;
 }
 
+class DummyAPVTSProcessor final : public juce::AudioProcessor
+{
+public:
+    DummyAPVTSProcessor()
+        : AudioProcessor(BusesProperties()
+                             .withInput("Input", juce::AudioChannelSet::stereo(), true)
+                             .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
+          apvts(*this, nullptr, "PARAMETERS", BossBD2Sim::Presets::createParameterLayout())
+    {
+    }
+
+    const juce::String getName() const override { return "BossBD2TestHost"; }
+    void prepareToPlay(double, int) override {}
+    void releaseResources() override {}
+    void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override {}
+    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
+    bool hasEditor() const override { return false; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    bool isMidiEffect() const override { return false; }
+    double getTailLengthSeconds() const override { return 0.0; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram(int) override {}
+    const juce::String getProgramName(int) override { return {}; }
+    void changeProgramName(int, const juce::String&) override {}
+    void getStateInformation(juce::MemoryBlock&) override {}
+    void setStateInformation(const void*, int) override {}
+
+    juce::AudioProcessorValueTreeState apvts;
+};
+
+bool testPresetManagerV2()
+{
+    using namespace BossBD2Sim::DSP;
+    using namespace BossBD2Sim::Presets;
+
+    const juce::File tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                   .getChildFile("BossWazaPresetTest_" + juce::Uuid().toString());
+    struct TempCleanup
+    {
+        juce::File dir;
+        ~TempCleanup() { dir.deleteRecursively(); }
+    } cleanup { tempDir };
+
+    DummyAPVTSProcessor proc;
+    auto& apvts = proc.apvts;
+    PresetManager pm(apvts, tempDir);
+
+    // 1. Verify exact 54-parameter count + full round-trip XML serialization
+    std::vector<juce::String> allIds = PresetManager::getAllMusicalParameterIds();
+    allIds.emplace_back("pedalRouting");
+    if (allIds.size() != 54)
+    {
+        std::cerr << "[FAIL] PresetManagerV2: expected 54 parameters, got " << allIds.size() << "\n";
+        return false;
+    }
+
+    std::vector<std::pair<juce::String, float>> customValues;
+    customValues.reserve(54);
+    for (std::size_t i = 0; i < allIds.size(); ++i)
+    {
+        const auto& id = allIds[i];
+        auto* ranged   = apvts.getParameter(id);
+        if (ranged == nullptr)
+        {
+            std::cerr << "[FAIL] PresetManagerV2: missing parameter " << id << "\n";
+            return false;
+        }
+
+        float targetPlain = 0.0f;
+        if (auto* choice = dynamic_cast<juce::AudioParameterChoice*>(ranged))
+        {
+            const int numChoices = choice->choices.size();
+            targetPlain = static_cast<float>((static_cast<int>(i) + 1) % numChoices);
+        }
+        else if (dynamic_cast<juce::AudioParameterBool*>(ranged) != nullptr)
+        {
+            targetPlain = (i % 2 == 0) ? 1.0f : 0.0f;
+        }
+        else if (id == "inputTrim")
+        {
+            targetPlain = -4.5f;
+        }
+        else
+        {
+            targetPlain = 0.13f + 0.015f * static_cast<float>(i % 45);
+        }
+
+        ranged->setValueNotifyingHost(ranged->convertTo0to1(targetPlain));
+        const float actualSet = apvts.getRawParameterValue(id)->load(std::memory_order_relaxed);
+        customValues.emplace_back(id, actualSet);
+    }
+
+    if (!pm.saveUserPreset("RoundTrip54"))
+    {
+        std::cerr << "[FAIL] PresetManagerV2: saveUserPreset failed\n";
+        return false;
+    }
+
+    const juce::File savedFile = pm.getCurrentPresetFile();
+    if (!savedFile.existsAsFile())
+    {
+        std::cerr << "[FAIL] PresetManagerV2: saved XML file missing\n";
+        return false;
+    }
+
+    if (auto xml = juce::XmlDocument::parse(savedFile))
+    {
+        if (xml->getStringAttribute("schemaVersion") != "2"
+            || xml->getStringAttribute("presetName") != "RoundTrip54"
+            || xml->getStringAttribute("category") != "User Presets"
+            || xml->getStringAttribute("isFactory") != "false")
+        {
+            std::cerr << "[FAIL] PresetManagerV2: invalid XML root metadata\n";
+            return false;
+        }
+    }
+    else
+    {
+        std::cerr << "[FAIL] PresetManagerV2: failed to parse saved XML\n";
+        return false;
+    }
+
+    // Reset all parameters to clean init, then reload RoundTrip54 (preserveRouting=false)
+    pm.loadInitPreset(false);
+    if (!pm.loadPresetFromFile(savedFile, false))
+    {
+        std::cerr << "[FAIL] PresetManagerV2: loadPresetFromFile failed\n";
+        return false;
+    }
+
+    for (const auto& kv : customValues)
+    {
+        const float restored = apvts.getRawParameterValue(kv.first)->load(std::memory_order_relaxed);
+        if (std::abs(restored - kv.second) > 1e-4f)
+        {
+            std::cerr << "[FAIL] PresetManagerV2: round-trip mismatch for " << kv.first
+                      << " (expected " << kv.second << ", got " << restored << ")\n";
+            return false;
+        }
+    }
+
+    // 2. Factory preset isolation check (switching Organ Overtone Pad -> Boutique Edge leaves no leaked pedals)
+    if (!pm.loadFactoryPreset(13, true)) // Organ Overtone Pad
+    {
+        std::cerr << "[FAIL] PresetManagerV2: failed to load Organ Overtone Pad\n";
+        return false;
+    }
+    if (!pm.loadFactoryPreset(2, true)) // Boutique Edge
+    {
+        std::cerr << "[FAIL] PresetManagerV2: failed to load Boutique Edge\n";
+        return false;
+    }
+    if (pm.countActivePedals() != 2
+        || apvts.getRawParameterValue("mo2_bypass")->load() < 0.5f
+        || apvts.getRawParameterValue("dc2w_bypass")->load() < 0.5f
+        || apvts.getRawParameterValue("rt2_bypass")->load() < 0.5f
+        || apvts.getRawParameterValue("dm2wBypass")->load() < 0.5f)
+    {
+        std::cerr << "[FAIL] PresetManagerV2: pedal state leaked from previous preset\n";
+        return false;
+    }
+
+    // 3. Process audio through all 14 factory presets cleanly (zero NaN / Inf)
+    PedalboardChain chain;
+    auto* tu3 = chain.addPedal<BossTU3w>();
+    auto* xs1 = chain.addPedal<BossXS1>();
+    auto* cp1 = chain.addPedal<BossCP1X>();
+    auto* mo2 = chain.addPedal<BossMO2>();
+    auto* bp1 = chain.addPedal<BossBP1w>();
+    auto* bd2 = chain.addPedal<BossBD2>();
+    auto* px1 = chain.addPedal<BossPX1>();
+    auto* ce2 = chain.addPedal<BossCE2w>();
+    auto* dc2 = chain.addPedal<BossDC2w>();
+    auto* rt2 = chain.addPedal<BossRT2>();
+    auto* dm2 = chain.addPedal<BossDM2w>();
+    chain.prepare(kSampleRate, kBlockSize, 2);
+
+    const int numFactory = pm.getNumFactoryPresets();
+    if (numFactory != 14)
+    {
+        std::cerr << "[FAIL] PresetManagerV2: expected 14 factory presets, got " << numFactory << "\n";
+        return false;
+    }
+
+    juce::AudioBuffer<float> testBuf(2, kBlockSize);
+    for (int fIdx = 0; fIdx < numFactory; ++fIdx)
+    {
+        if (!pm.loadFactoryPreset(fIdx, true))
+        {
+            std::cerr << "[FAIL] PresetManagerV2: failed loading factory preset " << fIdx << "\n";
+            return false;
+        }
+        if (fIdx == 0 && pm.countActivePedals() != 0)
+        {
+            std::cerr << "[FAIL] PresetManagerV2: Init preset should have 0 active pedals\n";
+            return false;
+        }
+
+        tu3->setBypassed(apvts.getRawParameterValue("tu3wBypass")->load() >= 0.5f);
+        xs1->setBalance(apvts.getRawParameterValue("xs1_balance")->load());
+        xs1->setShiftIndex(juce::roundToInt(apvts.getRawParameterValue("xs1_shift")->load()));
+        xs1->setDirection(juce::roundToInt(apvts.getRawParameterValue("xs1_direction")->load()));
+        xs1->setBypassed(apvts.getRawParameterValue("xs1_bypass")->load() >= 0.5f);
+        cp1->setLevel(apvts.getRawParameterValue("cp1xLevel")->load());
+        cp1->setAttack(apvts.getRawParameterValue("cp1xAttack")->load());
+        cp1->setRatio(apvts.getRawParameterValue("cp1xRatio")->load());
+        cp1->setComp(apvts.getRawParameterValue("cp1xComp")->load());
+        cp1->setBypassed(apvts.getRawParameterValue("cp1xBypass")->load() >= 0.5f);
+        mo2->setBalance(apvts.getRawParameterValue("mo2_balance")->load());
+        mo2->setTone(apvts.getRawParameterValue("mo2_tone")->load());
+        mo2->setDetune(apvts.getRawParameterValue("mo2_detune")->load());
+        mo2->setMode(static_cast<BossMO2::Mode>(juce::roundToInt(apvts.getRawParameterValue("mo2_mode")->load())));
+        mo2->setBypassed(apvts.getRawParameterValue("mo2_bypass")->load() >= 0.5f);
+        bp1->setMode(static_cast<BossBP1w::Mode>(juce::roundToInt(apvts.getRawParameterValue("bp1wMode")->load())));
+        bp1->setLevel(apvts.getRawParameterValue("bp1wLevel")->load());
+        bp1->setGain(apvts.getRawParameterValue("bp1wGain")->load());
+        bp1->setBypassed(apvts.getRawParameterValue("bp1wBypass")->load() >= 0.5f);
+        bd2->setGain(apvts.getRawParameterValue("gain")->load());
+        bd2->setTone(apvts.getRawParameterValue("tone")->load());
+        bd2->setLevel(apvts.getRawParameterValue("level")->load());
+        bd2->setInputTrimDb(apvts.getRawParameterValue("inputTrim")->load());
+        bd2->setWazaMode(static_cast<BossBD2::WazaMode>(juce::roundToInt(apvts.getRawParameterValue("wazaMode")->load())));
+        bd2->setBypassed(apvts.getRawParameterValue("bypass")->load() >= 0.5f);
+        px1->setModel(static_cast<BossPX1::Model>(juce::roundToInt(apvts.getRawParameterValue("px1_model")->load())));
+        px1->setParam1(apvts.getRawParameterValue("px1_p1")->load());
+        px1->setParam2(apvts.getRawParameterValue("px1_p2")->load());
+        px1->setParam3(apvts.getRawParameterValue("px1_p3")->load());
+        px1->setBypassed(apvts.getRawParameterValue("px1_bypass")->load() >= 0.5f);
+        ce2->setMode(static_cast<BossCE2w::Mode>(juce::roundToInt(apvts.getRawParameterValue("ce2wMode")->load())));
+        ce2->setRate(apvts.getRawParameterValue("ce2wRate")->load());
+        ce2->setDepth(apvts.getRawParameterValue("ce2wDepth")->load());
+        ce2->setBypassed(apvts.getRawParameterValue("ce2wBypass")->load() >= 0.5f);
+        dc2->setVoicing(static_cast<BossDC2w::Voicing>(juce::roundToInt(apvts.getRawParameterValue("dc2w_mode")->load())));
+        dc2->setButtonIndex(juce::roundToInt(apvts.getRawParameterValue("dc2w_button")->load()));
+        dc2->setBypassed(apvts.getRawParameterValue("dc2w_bypass")->load() >= 0.5f);
+        rt2->setMode(static_cast<BossRT2::Mode>(juce::roundToInt(apvts.getRawParameterValue("rt2_mode")->load())));
+        rt2->setFastActive(apvts.getRawParameterValue("rt2_speed")->load() >= 0.5f);
+        rt2->setLevel(apvts.getRawParameterValue("rt2_level")->load());
+        rt2->setDrive(apvts.getRawParameterValue("rt2_drive")->load());
+        rt2->setSlowSpeed(apvts.getRawParameterValue("rt2_slow")->load());
+        rt2->setFastSpeed(apvts.getRawParameterValue("rt2_fast")->load());
+        rt2->setBypassed(apvts.getRawParameterValue("rt2_bypass")->load() >= 0.5f);
+        dm2->setMode(static_cast<BossDM2w::Mode>(juce::roundToInt(apvts.getRawParameterValue("dm2wMode")->load())));
+        dm2->setRepeatRate(apvts.getRawParameterValue("dm2wRepeatRate")->load());
+        dm2->setEcho(apvts.getRawParameterValue("dm2wEcho")->load());
+        dm2->setIntensity(apvts.getRawParameterValue("dm2wIntensity")->load());
+        dm2->setBypassed(apvts.getRawParameterValue("dm2wBypass")->load() >= 0.5f);
+
+        for (int b = 0; b < 4; ++b)
+        {
+            for (int i = 0; i < kBlockSize; ++i)
+            {
+                const float x = (b == 0 && i == 0)
+                    ? 0.5f
+                    : 0.25f * std::sin(2.0f * std::numbers::pi_v<float> * 220.0f
+                                       * static_cast<float>(b * kBlockSize + i) / static_cast<float>(kSampleRate));
+                testBuf.setSample(0, i, x);
+                testBuf.setSample(1, i, x);
+            }
+            chain.process(testBuf);
+            for (int i = 0; i < kBlockSize; ++i)
+            {
+                const float l = testBuf.getSample(0, i);
+                const float r = testBuf.getSample(1, i);
+                if (!std::isfinite(l) || !std::isfinite(r) || std::abs(l) > 16.0f || std::abs(r) > 16.0f)
+                {
+                    std::cerr << "[FAIL] PresetManagerV2: non-finite/unstable sample in preset " << fIdx << "\n";
+                    return false;
+                }
+            }
+        }
+    }
+
+    // 4. Dirty state, Revert, Init & v1 backwards compatibility
+    pm.loadFactoryPreset(3, true); // Classic Blues
+    if (pm.isDirty())
+    {
+        std::cerr << "[FAIL] PresetManagerV2: freshly loaded preset marked dirty\n";
+        return false;
+    }
+
+    if (auto* routeP = apvts.getParameter("pedalRouting"))
+        routeP->setValueNotifyingHost(routeP->convertTo0to1(5.0f));
+    if (pm.isDirty())
+    {
+        std::cerr << "[FAIL] PresetManagerV2: changing pedalRouting spuriously dirtied preset\n";
+        return false;
+    }
+
+    const float originalGain = apvts.getRawParameterValue("gain")->load();
+    if (auto* gainP = apvts.getParameter("gain"))
+        gainP->setValueNotifyingHost(gainP->convertTo0to1(0.91f));
+    if (!pm.isDirty())
+    {
+        std::cerr << "[FAIL] PresetManagerV2: modifying gain did not mark preset dirty\n";
+        return false;
+    }
+
+    pm.revertToSaved(true);
+    if (pm.isDirty() || std::abs(apvts.getRawParameterValue("gain")->load() - originalGain) > 1e-4f)
+    {
+        std::cerr << "[FAIL] PresetManagerV2: revertToSaved failed\n";
+        return false;
+    }
+
+    // Legacy v1 partial XML backwards-compatibility check
+    juce::XmlElement v1Xml("PARAMETERS");
+    auto* gElem = v1Xml.createNewChildElement("PARAM");
+    gElem->setAttribute("id", "gain");
+    gElem->setAttribute("value", 0.77);
+    auto* bElem = v1Xml.createNewChildElement("PARAM");
+    bElem->setAttribute("id", "bypass");
+    bElem->setAttribute("value", 0.0);
+
+    if (!pm.applyXmlState(v1Xml, true)
+        || std::abs(apvts.getRawParameterValue("gain")->load() - 0.77f) > 1e-4f
+        || apvts.getRawParameterValue("mo2_bypass")->load() < 0.5f)
+    {
+        std::cerr << "[FAIL] PresetManagerV2: v1 XML backwards-compatibility check failed\n";
+        return false;
+    }
+
+    pm.loadInitPreset(true);
+    if (pm.isDirty() || pm.countActivePedals() != 0)
+    {
+        std::cerr << "[FAIL] PresetManagerV2: loadInitPreset check failed\n";
+        return false;
+    }
+
+    std::cout << "[PASS] PresetManagerV2 (54-param round-trip, 14 factory presets, isolation, dirty/revert/init, v1 compat)\n";
+    return true;
+}
+
 } // namespace
 
 int main()
 {
+    const juce::ScopedJuceInitialiser_GUI juceInit;
     bool allPassed = true;
     allPassed &= testNumericalStability();
     allPassed &= testBypassAndLatencyAlignment();
@@ -1634,6 +1971,7 @@ int main()
     allPassed &= testDC2wDimensionCAndModChain();
     allPassed &= testRT2RotaryEnsembleAndModChain();
     allPassed &= testMO2MultiOvertoneAndModChain();
+    allPassed &= testPresetManagerV2();
 
     return allPassed ? 0 : 1;
 }

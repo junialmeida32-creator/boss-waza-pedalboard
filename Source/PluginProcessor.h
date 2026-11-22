@@ -12,6 +12,7 @@
 #include "DSP/BossRT2.h"
 #include "DSP/BossDM2w.h"
 #include "DSP/PedalboardChain.h"
+#include "Presets/PresetManager.h"
 
 #include <array>
 #include <atomic>
@@ -71,6 +72,8 @@ public:
     void setStateInformation(const void* data, int sizeInBytes) override;
 
     [[nodiscard]] juce::AudioProcessorValueTreeState& getAPVTS() noexcept { return apvts; }
+    [[nodiscard]] BossBD2Sim::Presets::PresetManager& getPresetManager() noexcept { return presetManager; }
+    [[nodiscard]] const BossBD2Sim::Presets::PresetManager& getPresetManager() const noexcept { return presetManager; }
     [[nodiscard]] float getCp1xGainReductionDb() const noexcept
     {
         return cp1xPedal != nullptr ? cp1xPedal->getGainReductionDb() : 0.0f;
@@ -98,40 +101,8 @@ public:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
 private:
-    struct FactoryPreset
-    {
-        const char* name;
-        float gain;
-        float tone;
-        float level;
-        int px1Model;
-        float px1P1;
-        float px1P2;
-        float px1P3;
-        int px1Position;
-        bool px1Bypass;
-        float xs1Balance;
-        int xs1Shift;
-        int xs1Direction;
-        bool xs1Bypass;
-    };
-
-    static constexpr std::array<FactoryPreset, 12> kFactoryPresets {{
-        { "Classic Blues",        0.45f, 0.50f, 0.50f, 0, 0.55f, 0.45f, 0.50f, 1, true,  0.50f, 7, 0, true  },
-        { "Clean Boost",          0.12f, 0.55f, 0.72f, 0, 0.55f, 0.45f, 0.50f, 1, true,  0.50f, 7, 0, true  },
-        { "Edge of Breakup",      0.28f, 0.52f, 0.58f, 0, 0.55f, 0.45f, 0.50f, 1, true,  0.50f, 7, 0, true  },
-        { "Full Vintage Drive",   0.85f, 0.46f, 0.48f, 0, 0.55f, 0.45f, 0.50f, 1, true,  0.50f, 7, 0, true  },
-        { "Funk T-Wah",           0.22f, 0.58f, 0.55f, 6, 0.68f, 0.65f, 0.15f, 0, false, 0.50f, 7, 0, true  },
-        { "80s Flanger Lead",     0.72f, 0.52f, 0.50f, 2, 0.42f, 0.72f, 0.32f, 1, false, 0.50f, 7, 0, true  },
-        { "Ambient Swell SG-1",   0.35f, 0.54f, 0.52f, 5, 0.65f, 0.68f, 0.62f, 1, false, 0.50f, 7, 0, true  },
-        { "Vintage Phaser Blues", 0.48f, 0.48f, 0.52f, 1, 0.32f, 0.70f, 0.52f, 0, false, 0.50f, 7, 0, true  },
-        { "Eb Half-Step Drop",    0.62f, 0.52f, 0.54f, 0, 0.55f, 0.45f, 0.50f, 1, true,  1.00f, 0, 0, false },
-        { "12-String Shimmer",    0.16f, 0.56f, 0.55f, 0, 0.55f, 0.45f, 0.50f, 1, true,  0.42f, 7, 2, false },
-        { "Sub-Octave Blues",     0.52f, 0.50f, 0.52f, 0, 0.55f, 0.45f, 0.50f, 1, true,  0.48f, 7, 0, false },
-        { "80s Studio Detune",    0.25f, 0.54f, 0.55f, 0, 0.55f, 0.45f, 0.50f, 1, true,  0.55f, 3, 1, false }
-    }};
-
     juce::AudioProcessorValueTreeState apvts;
+    BossBD2Sim::Presets::PresetManager presetManager;
     BossBD2Sim::DSP::PedalboardChain pedalChain;
     BossBD2Sim::DSP::BossTU3w* tu3wPedal = nullptr;
     BossBD2Sim::DSP::BossXS1*  xs1Pedal  = nullptr;
@@ -145,7 +116,6 @@ private:
     BossBD2Sim::DSP::BossRT2*  rt2Pedal  = nullptr;
     BossBD2Sim::DSP::BossDM2w* dm2wPedal = nullptr;
     bool currentPx1PostDrive = true;
-    int currentProgramIndex = 0;
 
     std::atomic<float>* px1ModelParam    = nullptr;
     std::atomic<float>* px1P1Param       = nullptr;

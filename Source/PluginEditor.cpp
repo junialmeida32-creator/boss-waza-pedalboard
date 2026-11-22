@@ -2844,20 +2844,14 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
 {
     setLookAndFeel(&lookAndFeel);
 
-    // --- Top Utility Bar: Row 1 ---
-    styleUtilityButton(routeTu3Btn);
-    styleUtilityButton(routeXs1Btn);
-    styleUtilityButton(routeCp1Btn);
-    styleUtilityButton(routeMo2Btn);
-    styleUtilityButton(routeBp1Btn);
-    styleUtilityButton(routeBd2Btn);
-    styleUtilityButton(routePx1Btn);
-    styleUtilityButton(routeCe2Btn);
-    styleUtilityButton(routeDc2Btn);
-    styleUtilityButton(routeRt2Btn);
-    styleUtilityButton(routeDm2Btn);
-    styleUtilityButton(routeChainBtn);
+    // --- Top Header: Row 1 (36 px) ---
+    styleUtilityButton(routeChainBtn, juce::Colour(0xff2c6f4a), juce::Colours::white);
+    styleUtilityButton(pedalPrevBtn);
+    styleUtilityButton(pedalSelectBtn, juce::Colour(0xff22262e), juce::Colour(0xffe4e9f0));
+    pedalSelectBtn.getProperties().set("dropdownArrow", true);
+    styleUtilityButton(pedalNextBtn);
     styleUtilityButton(topBypassBtn);
+    styleUtilityButton(oversamplingBtn);
 
     auto setRouting = [this](int modeIdx)
     {
@@ -2867,18 +2861,30 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         updateUtilityBarLabels();
     };
 
-    routeTu3Btn.onClick   = [setRouting] { setRouting(static_cast<int>(BossBD2Sim::PedalRoute::TU3w)); };
-    routeXs1Btn.onClick   = [setRouting] { setRouting(static_cast<int>(BossBD2Sim::PedalRoute::XS1)); };
-    routeCp1Btn.onClick   = [setRouting] { setRouting(static_cast<int>(BossBD2Sim::PedalRoute::CP1X)); };
-    routeMo2Btn.onClick   = [setRouting] { setRouting(static_cast<int>(BossBD2Sim::PedalRoute::MO2)); };
-    routeBp1Btn.onClick   = [setRouting] { setRouting(static_cast<int>(BossBD2Sim::PedalRoute::BP1w)); };
-    routeBd2Btn.onClick   = [setRouting] { setRouting(static_cast<int>(BossBD2Sim::PedalRoute::BD2w)); };
-    routePx1Btn.onClick   = [setRouting] { setRouting(static_cast<int>(BossBD2Sim::PedalRoute::PX1)); };
-    routeCe2Btn.onClick   = [setRouting] { setRouting(static_cast<int>(BossBD2Sim::PedalRoute::CE2w)); };
-    routeDc2Btn.onClick   = [setRouting] { setRouting(static_cast<int>(BossBD2Sim::PedalRoute::DC2w)); };
-    routeRt2Btn.onClick   = [setRouting] { setRouting(static_cast<int>(BossBD2Sim::PedalRoute::RT2)); };
-    routeDm2Btn.onClick   = [setRouting] { setRouting(static_cast<int>(BossBD2Sim::PedalRoute::DM2w)); };
-    routeChainBtn.onClick = [setRouting] { setRouting(static_cast<int>(BossBD2Sim::PedalRoute::AllChain)); };
+    routeChainBtn.onClick = [setRouting]
+    {
+        setRouting(static_cast<int>(BossBD2Sim::PedalRoute::AllChain));
+    };
+
+    pedalPrevBtn.onClick = [this, setRouting]
+    {
+        constexpr int n = static_cast<int>(BossBD2Sim::PedalRoute::NumPedals);
+        if (lastRoutingMode >= n)
+            setRouting(n - 1);
+        else
+            setRouting((juce::jlimit(0, n - 1, lastRoutingMode) + n - 1) % n);
+    };
+
+    pedalNextBtn.onClick = [this, setRouting]
+    {
+        constexpr int n = static_cast<int>(BossBD2Sim::PedalRoute::NumPedals);
+        if (lastRoutingMode >= n)
+            setRouting(0);
+        else
+            setRouting((juce::jlimit(0, n - 1, lastRoutingMode) + 1) % n);
+    };
+
+    pedalSelectBtn.onClick = [this] { showPedalSelectorMenu(); };
 
     topBypassBtn.onClick = [this]
     {
@@ -2891,6 +2897,16 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         {
             const bool next = param->getValue() < 0.5f;
             param->setValueNotifyingHost(next ? 1.0f : 0.0f);
+        }
+    };
+
+    oversamplingBtn.onClick = [this]
+    {
+        if (auto* param = audioProcessor.getAPVTS().getParameter("oversamplingMode"))
+        {
+            const int cur  = juce::roundToInt(param->convertFrom0to1(param->getValue()));
+            const int next = (cur + 2) % 3;
+            param->setValueNotifyingHost(param->convertTo0to1(static_cast<float>(next)));
         }
     };
 
@@ -2922,64 +2938,74 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         }
     };
 
-    addAndMakeVisible(routeTu3Btn);
-    addAndMakeVisible(routeXs1Btn);
-    addAndMakeVisible(routeCp1Btn);
-    addAndMakeVisible(routeMo2Btn);
-    addAndMakeVisible(routeBp1Btn);
-    addAndMakeVisible(routeBd2Btn);
-    addAndMakeVisible(routePx1Btn);
-    addAndMakeVisible(routeCe2Btn);
-    addAndMakeVisible(routeDc2Btn);
-    addAndMakeVisible(routeRt2Btn);
-    addAndMakeVisible(routeDm2Btn);
     addAndMakeVisible(routeChainBtn);
+    addAndMakeVisible(pedalPrevBtn);
+    addAndMakeVisible(pedalSelectBtn);
+    addAndMakeVisible(pedalNextBtn);
     addAndMakeVisible(topBypassBtn);
+    addAndMakeVisible(oversamplingBtn);
     addChildComponent(muteLoopbackBtn);
     muteLoopbackBtn.setVisible(BossBD2Sim::StandaloneMuteBridge::isAvailable());
     updateMuteLoopbackButton(true);
 
-    // --- Top Utility Bar: Row 2 (BD-2w) ---
+    // --- Top Header: Row 2 (40 px — Proactive Presets + Trim) ---
     styleUtilityButton(presetPrevBtn);
-    styleUtilityButton(presetNameBtn, juce::Colour(0xff22262e));
+    styleUtilityButton(presetNameBtn, juce::Colour(0xff22262e), juce::Colour(0xffeef2f8));
+    presetNameBtn.getProperties().set("dropdownArrow", true);
     styleUtilityButton(presetNextBtn);
+    styleUtilityButton(presetSaveBtn);
+    styleUtilityButton(presetMenuBtn);
     styleUtilityButton(trimDownBtn);
     styleUtilityButton(trimUpBtn);
-    styleUtilityButton(oversamplingBtn);
 
     presetPrevBtn.onClick = [this]
     {
-        const int n    = audioProcessor.getNumPrograms();
-        const int prev = (audioProcessor.getCurrentProgram() - 1 + n) % n;
-        audioProcessor.setCurrentProgram(prev);
+        auto& pm = audioProcessor.getPresetManager();
+        pm.refreshUserPresets();
+        const auto all = pm.getAllPresets();
+        if (all.empty())
+            return;
+        const int n    = static_cast<int>(all.size());
+        const int cur  = pm.getCurrentCombinedIndex();
+        const int prev = (cur - 1 + n) % n;
+        pm.loadPresetByCombinedIndex(prev, true);
         updateUtilityBarLabels();
     };
 
     presetNextBtn.onClick = [this]
     {
-        const int n    = audioProcessor.getNumPrograms();
-        const int next = (audioProcessor.getCurrentProgram() + 1) % n;
-        audioProcessor.setCurrentProgram(next);
+        auto& pm = audioProcessor.getPresetManager();
+        pm.refreshUserPresets();
+        const auto all = pm.getAllPresets();
+        if (all.empty())
+            return;
+        const int n    = static_cast<int>(all.size());
+        const int cur  = pm.getCurrentCombinedIndex();
+        const int next = (cur + 1) % n;
+        pm.loadPresetByCombinedIndex(next, true);
         updateUtilityBarLabels();
     };
 
-    presetNameBtn.onClick = [this]
-    {
-        juce::PopupMenu menu;
-        const int current = audioProcessor.getCurrentProgram();
-        for (int i = 0; i < audioProcessor.getNumPrograms(); ++i)
-            menu.addItem(i + 1, audioProcessor.getProgramName(i), true, i == current);
+    presetNameBtn.onClick = [this] { showPresetSelectorMenu(); };
 
-        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(presetNameBtn),
-                           [this](int result)
-                           {
-                               if (result > 0)
-                               {
-                                   audioProcessor.setCurrentProgram(result - 1);
-                                   updateUtilityBarLabels();
-                               }
-                           });
+    presetSaveBtn.onClick = [this]
+    {
+        auto& pm = audioProcessor.getPresetManager();
+        if (!pm.isCurrentPresetFactory() && pm.getCurrentPresetFile().existsAsFile())
+        {
+            if (pm.saveCurrentUserPreset())
+            {
+                saveFeedbackTicks = 36;
+                updateUtilityBarLabels();
+            }
+        }
+        else
+        {
+            openSavePresetAsDialog();
+        }
     };
+
+    presetMenuBtn.onClick = [this] { showPresetActionsMenu(); };
 
     inputTrimSlider.setSliderStyle(juce::Slider::LinearVertical);
     inputTrimSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
@@ -2998,80 +3024,28 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         inputTrimSlider.setValue(std::min(12.0, inputTrimSlider.getValue() + 0.5), juce::sendNotificationSync);
     };
 
-    oversamplingBtn.onClick = [this]
-    {
-        if (auto* param = audioProcessor.getAPVTS().getParameter("oversamplingMode"))
-        {
-            const int cur  = juce::roundToInt(param->convertFrom0to1(param->getValue()));
-            const int next = (cur + 2) % 3;
-            param->setValueNotifyingHost(param->convertTo0to1(static_cast<float>(next)));
-        }
-    };
-
     addAndMakeVisible(presetPrevBtn);
     addAndMakeVisible(presetNameBtn);
     addAndMakeVisible(presetNextBtn);
+    addAndMakeVisible(presetSaveBtn);
+    addAndMakeVisible(presetMenuBtn);
     addAndMakeVisible(trimDownBtn);
     addAndMakeVisible(inputTrimSlider);
     addAndMakeVisible(trimUpBtn);
-    addAndMakeVisible(oversamplingBtn);
 
-    // --- Top Utility Bar: Row 2 (BP-1W) ---
-    styleUtilityButton(bpModeReBtn);
-    styleUtilityButton(bpModeNatBtn);
-    styleUtilityButton(bpModeCeBtn);
-
-    auto setBp1Mode = [this](int modeIdx)
+    // --- Chassis physical mode switches (BP-1W & CE-2w) ---
+    bp1wModeSwitch.onModeSelected = [this](int modeIdx)
     {
         if (auto* param = audioProcessor.getAPVTS().getParameter("bp1wMode"))
             param->setValueNotifyingHost(param->convertTo0to1(static_cast<float>(modeIdx)));
         bp1wModeSwitch.setModeIndex(modeIdx);
     };
-
-    bpModeReBtn.onClick           = [setBp1Mode] { setBp1Mode(0); };
-    bpModeNatBtn.onClick          = [setBp1Mode] { setBp1Mode(1); };
-    bpModeCeBtn.onClick           = [setBp1Mode] { setBp1Mode(2); };
-    bp1wModeSwitch.onModeSelected = [setBp1Mode](int idx) { setBp1Mode(idx); };
-
-    addAndMakeVisible(bpModeReBtn);
-    addAndMakeVisible(bpModeNatBtn);
-    addAndMakeVisible(bpModeCeBtn);
-
-    // --- Top Utility Bar: Row 2 (CE-2w) ---
-    styleUtilityButton(ceModeStdBtn);
-    styleUtilityButton(ceModeCe1Btn);
-    styleUtilityButton(ceModeVibBtn);
-
-    auto setCe2Mode = [this](int modeIdx)
+    ce2wModeSwitch.onModeSelected = [this](int modeIdx)
     {
         if (auto* param = audioProcessor.getAPVTS().getParameter("ce2wMode"))
             param->setValueNotifyingHost(param->convertTo0to1(static_cast<float>(modeIdx)));
         ce2wModeSwitch.setModeIndex(modeIdx);
     };
-
-    ceModeStdBtn.onClick          = [setCe2Mode] { setCe2Mode(0); };
-    ceModeCe1Btn.onClick          = [setCe2Mode] { setCe2Mode(1); };
-    ceModeVibBtn.onClick          = [setCe2Mode] { setCe2Mode(2); };
-    ce2wModeSwitch.onModeSelected = [setCe2Mode](int idx) { setCe2Mode(idx); };
-
-    addAndMakeVisible(ceModeStdBtn);
-    addAndMakeVisible(ceModeCe1Btn);
-    addAndMakeVisible(ceModeVibBtn);
-
-    // --- Top Utility Bar: Row 2 (DM-2w) ---
-    styleUtilityButton(dmModeStdBtn);
-    styleUtilityButton(dmModeCustBtn);
-
-    auto setDm2Mode = [this](int modeIdx)
-    {
-        if (auto* param = audioProcessor.getAPVTS().getParameter("dm2wMode"))
-            param->setValueNotifyingHost(param->convertTo0to1(static_cast<float>(modeIdx)));
-    };
-    dmModeStdBtn.onClick  = [setDm2Mode] { setDm2Mode(0); };
-    dmModeCustBtn.onClick = [setDm2Mode] { setDm2Mode(1); };
-
-    addAndMakeVisible(dmModeStdBtn);
-    addAndMakeVisible(dmModeCustBtn);
 
     // --- TU-3W Controls ---
     styleUtilityButton(tu3wStreamBtn, juce::Colour(0xff23272e));
@@ -3361,6 +3335,12 @@ BossBD2AudioProcessorEditor::~BossBD2AudioProcessorEditor()
 {
     stopTimer();
 
+    if (activeSaveDialog != nullptr)
+    {
+        activeSaveDialog->exitModalState(0);
+        activeSaveDialog = nullptr;
+    }
+
     levelSlider.setLookAndFeel(nullptr);
     gainSlider.setLookAndFeel(nullptr);
     toneSlider.setLookAndFeel(nullptr);
@@ -3452,20 +3432,6 @@ void BossBD2AudioProcessorEditor::updatePedalLayoutAndVisibility()
     const bool showRt2 = isChain || (routing == static_cast<int>(PR::RT2));
     const bool showDm2 = isChain || (routing == static_cast<int>(PR::DM2w));
 
-    routeTu3Btn.setVisible(true);
-    routeXs1Btn.setVisible(true);
-    routeCp1Btn.setVisible(true);
-    routeMo2Btn.setVisible(true);
-    routeBp1Btn.setVisible(true);
-    routeBd2Btn.setVisible(true);
-    routePx1Btn.setVisible(true);
-    routeCe2Btn.setVisible(true);
-    routeDc2Btn.setVisible(true);
-    routeRt2Btn.setVisible(true);
-    routeDm2Btn.setVisible(true);
-    routeChainBtn.setVisible(true);
-
-    routeChainBtn.setButtonText("ALL (11)");
     if (getWidth() != 980 || getHeight() != 720)
         setSize(980, 720);
 
@@ -3546,30 +3512,264 @@ void BossBD2AudioProcessorEditor::updatePedalLayoutAndVisibility()
     dm2wModeSwitch.setVisible(showDm2);
     dm2wFootswitchButton.setVisible(showDm2);
 
-    // Row 2 utility controls
-    presetPrevBtn.setVisible(showBd2);
-    presetNameBtn.setVisible(showBd2);
-    presetNextBtn.setVisible(showBd2);
-    trimDownBtn.setVisible(showBd2);
-    inputTrimSlider.setVisible(showBd2);
-    trimUpBtn.setVisible(showBd2);
-    oversamplingBtn.setVisible(showBd2);
-
-    bpModeReBtn.setVisible(routing == static_cast<int>(PR::BP1w));
-    bpModeNatBtn.setVisible(routing == static_cast<int>(PR::BP1w));
-    bpModeCeBtn.setVisible(routing == static_cast<int>(PR::BP1w));
-
-    ceModeStdBtn.setVisible(routing == static_cast<int>(PR::CE2w));
-    ceModeCe1Btn.setVisible(routing == static_cast<int>(PR::CE2w));
-    ceModeVibBtn.setVisible(routing == static_cast<int>(PR::CE2w));
-
-    dmModeStdBtn.setVisible(routing == static_cast<int>(PR::DM2w));
-    dmModeCustBtn.setVisible(routing == static_cast<int>(PR::DM2w));
+    // Persistent Row 1 & Row 2 header controls (always visible)
+    routeChainBtn.setVisible(true);
+    pedalPrevBtn.setVisible(true);
+    pedalSelectBtn.setVisible(true);
+    pedalNextBtn.setVisible(true);
+    oversamplingBtn.setVisible(true);
+    presetPrevBtn.setVisible(true);
+    presetNameBtn.setVisible(true);
+    presetNextBtn.setVisible(true);
+    presetSaveBtn.setVisible(true);
+    presetMenuBtn.setVisible(true);
+    trimDownBtn.setVisible(true);
+    inputTrimSlider.setVisible(true);
+    trimUpBtn.setVisible(true);
 
     topBypassBtn.setVisible(!isChain);
 
     resized();
     repaint();
+}
+
+void BossBD2AudioProcessorEditor::showPedalSelectorMenu()
+{
+    using PR = BossBD2Sim::PedalRoute;
+
+    auto makeLedIcon = [](bool active) -> std::unique_ptr<juce::Drawable>
+    {
+        auto d = std::make_unique<juce::DrawablePath>();
+        juce::Path circle;
+        circle.addEllipse(0.0f, 0.0f, 9.0f, 9.0f);
+        d->setPath(circle);
+        d->setFill(active ? juce::Colour(0xff34e27a) : juce::Colour(0xff424a56));
+        d->setStrokeFill(active ? juce::Colour(0xffb8ffcf) : juce::Colour(0xff5e6775));
+        d->setStrokeThickness(1.0f);
+        return d;
+    };
+
+    const auto& apvts = audioProcessor.getAPVTS();
+    auto isActive = [&apvts](const char* bypassParamId) -> bool
+    {
+        if (const auto* p = apvts.getRawParameterValue(bypassParamId))
+            return p->load(std::memory_order_relaxed) < 0.5f;
+        return false;
+    };
+
+    auto addPedalEntry = [&](juce::PopupMenu& m, PR route, const char* label, const char* bypassId)
+    {
+        const int idx = static_cast<int>(route);
+        m.addItem(juce::PopupMenu::Item(label)
+                      .setID(idx + 1)
+                      .setTicked(lastRoutingMode == idx)
+                      .setImage(makeLedIcon(isActive(bypassId))));
+    };
+
+    juce::PopupMenu menu;
+    menu.addItem(juce::PopupMenu::Item("BOARD (ALL 11)")
+                     .setID(static_cast<int>(PR::AllChain) + 1)
+                     .setTicked(lastRoutingMode == static_cast<int>(PR::AllChain)));
+
+    menu.addSectionHeader("UTILITY & PITCH");
+    addPedalEntry(menu, PR::TU3w, "TU-3W Chromatic Tuner",  "tu3wBypass");
+    addPedalEntry(menu, PR::XS1,  "XS-1 Poly Shifter",      "xs1_bypass");
+    addPedalEntry(menu, PR::MO2,  "MO-2 Multi Overtone",    "mo2_bypass");
+
+    menu.addSectionHeader("DYNAMICS & DRIVE");
+    addPedalEntry(menu, PR::CP1X, "CP-1X Compressor",       "cp1xBypass");
+    addPedalEntry(menu, PR::BP1w, "BP-1W Booster/Preamp",   "bp1wBypass");
+    addPedalEntry(menu, PR::BD2w, "BD-2w Blues Driver",     "bypass");
+    addPedalEntry(menu, PR::PX1,  "PX-1 Plugout FX",        "px1_bypass");
+
+    menu.addSectionHeader("MODULATION & DELAY");
+    addPedalEntry(menu, PR::CE2w, "CE-2w Chorus",           "ce2wBypass");
+    addPedalEntry(menu, PR::DC2w, "DC-2W Dimension C",      "dc2w_bypass");
+    addPedalEntry(menu, PR::RT2,  "RT-2 Rotary Ensemble",   "rt2_bypass");
+    addPedalEntry(menu, PR::DM2w, "DM-2w Analog Delay",     "dm2wBypass");
+
+    juce::Component::SafePointer<BossBD2AudioProcessorEditor> safeThis(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(pedalSelectBtn),
+                       [safeThis](int result)
+                       {
+                           if (safeThis == nullptr || result <= 0)
+                               return;
+                           const int modeIdx = result - 1;
+                           if (auto* param = safeThis->audioProcessor.getAPVTS().getParameter("pedalRouting"))
+                               param->setValueNotifyingHost(param->convertTo0to1(static_cast<float>(modeIdx)));
+                           safeThis->updatePedalLayoutAndVisibility();
+                           safeThis->updateUtilityBarLabels();
+                       });
+}
+
+void BossBD2AudioProcessorEditor::showPresetSelectorMenu()
+{
+    auto& pm = audioProcessor.getPresetManager();
+    pm.refreshUserPresets();
+
+    const auto& users   = pm.getUserPresets();
+    const auto& factory = pm.getFactoryPresets();
+
+    juce::PopupMenu menu;
+
+    if (!users.empty())
+    {
+        menu.addSectionHeader("USER PRESETS");
+        for (std::size_t i = 0; i < users.size(); ++i)
+        {
+            const bool isCurrent = !pm.isCurrentPresetFactory() && pm.getCurrentPresetFile() == users[i].file;
+            menu.addItem(1000 + static_cast<int>(i), users[i].name, true, isCurrent);
+        }
+    }
+
+    static constexpr const char* kFactorySections[4][2] = {
+        { "Clean & Dynamics",    "CLEAN & DYNAMICS" },
+        { "Blues & Drive",       "BLUES & DRIVE" },
+        { "Modulation & Rotary", "MODULATION & ROTARY" },
+        { "Pitch & Overtone",    "PITCH & OVERTONE" }
+    };
+
+    for (const auto& sec : kFactorySections)
+    {
+        bool addedHeader = false;
+        for (const auto& fp : factory)
+        {
+            if (fp.category == sec[0])
+            {
+                if (!addedHeader)
+                {
+                    menu.addSectionHeader(sec[1]);
+                    addedHeader = true;
+                }
+                const bool isCurrent = pm.isCurrentPresetFactory() && pm.getCurrentFactoryProgramIndex() == fp.factoryIndex;
+                menu.addItem(2000 + fp.factoryIndex, fp.name, true, isCurrent);
+            }
+        }
+    }
+
+    juce::Component::SafePointer<BossBD2AudioProcessorEditor> safeThis(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(presetNameBtn),
+                       [safeThis](int result)
+                       {
+                           if (safeThis == nullptr || result <= 0)
+                               return;
+                           auto& mgr = safeThis->audioProcessor.getPresetManager();
+                           if (result >= 2000)
+                           {
+                               mgr.loadFactoryPreset(result - 2000, true);
+                           }
+                           else if (result >= 1000)
+                           {
+                               const auto& usr = mgr.getUserPresets();
+                               const std::size_t idx = static_cast<std::size_t>(result - 1000);
+                               if (idx < usr.size())
+                                   mgr.loadPreset(usr[idx], true);
+                           }
+                           safeThis->saveFeedbackTicks = 0;
+                           safeThis->updateUtilityBarLabels();
+                       });
+}
+
+void BossBD2AudioProcessorEditor::showPresetActionsMenu()
+{
+    auto& pm = audioProcessor.getPresetManager();
+    const bool dirty       = pm.isDirty();
+    const bool canDelete   = !pm.isCurrentPresetFactory() && pm.getCurrentPresetFile().existsAsFile();
+
+    juce::PopupMenu menu;
+    menu.addItem(1, "Save As...");
+    menu.addItem(2, "Revert to Saved", dirty);
+    menu.addItem(3, "Init (Clean Board)");
+    menu.addSeparator();
+    menu.addItem(4, "Delete User Preset", canDelete);
+    menu.addItem(5, "Open Presets Folder in Finder");
+
+    juce::Component::SafePointer<BossBD2AudioProcessorEditor> safeThis(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(presetMenuBtn),
+                       [safeThis](int result)
+                       {
+                           if (safeThis == nullptr || result <= 0)
+                               return;
+                           auto& mgr = safeThis->audioProcessor.getPresetManager();
+                           switch (result)
+                           {
+                               case 1:
+                                   safeThis->openSavePresetAsDialog();
+                                   break;
+                               case 2:
+                                   mgr.revertToSaved(true);
+                                   safeThis->saveFeedbackTicks = 0;
+                                   safeThis->updateUtilityBarLabels();
+                                   break;
+                               case 3:
+                                   mgr.loadInitPreset(true);
+                                   safeThis->saveFeedbackTicks = 0;
+                                   safeThis->updateUtilityBarLabels();
+                                   break;
+                               case 4:
+                                   mgr.deleteCurrentUserPreset();
+                                   safeThis->saveFeedbackTicks = 0;
+                                   safeThis->updateUtilityBarLabels();
+                                   break;
+                               case 5:
+                               {
+                                   const auto dir = mgr.getUserPresetsDirectory();
+                                   dir.createDirectory();
+                                   dir.revealToUser();
+                                   break;
+                               }
+                               default:
+                                   break;
+                           }
+                       });
+}
+
+void BossBD2AudioProcessorEditor::openSavePresetAsDialog()
+{
+    if (activeSaveDialog != nullptr)
+    {
+        activeSaveDialog->exitModalState(0);
+        activeSaveDialog = nullptr;
+    }
+
+    auto& pm = audioProcessor.getPresetManager();
+    juce::String initialName = pm.getCurrentPresetName();
+    if (pm.isCurrentPresetFactory())
+        initialName << " Custom";
+
+    auto* aw = new juce::AlertWindow("Save Preset As",
+                                     "Enter a name for this user preset:",
+                                     juce::AlertWindow::NoIcon,
+                                     this);
+    aw->setColour(juce::AlertWindow::backgroundColourId, juce::Colour(0xff1b1f26));
+    aw->setColour(juce::AlertWindow::textColourId, juce::Colour(0xffe6ecf5));
+    aw->setColour(juce::AlertWindow::outlineColourId, juce::Colour(0xff3e4858));
+    aw->addTextEditor("presetName", initialName, "Preset Name:");
+    aw->addButton("Save", 1, juce::KeyPress(juce::KeyPress::returnKey));
+    aw->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+
+    activeSaveDialog = aw;
+    juce::Component::SafePointer<BossBD2AudioProcessorEditor> safeThis(this);
+    juce::Component::SafePointer<juce::AlertWindow> safeAw(aw);
+
+    aw->enterModalState(true,
+                        juce::ModalCallbackFunction::create([safeThis, safeAw](int result)
+                        {
+                            if (safeThis == nullptr || safeAw == nullptr)
+                                return;
+
+                            if (result == 1)
+                            {
+                                const auto name = safeAw->getTextEditorContents("presetName").trim();
+                                if (name.isNotEmpty() && safeThis->audioProcessor.getPresetManager().saveUserPreset(name))
+                                {
+                                    safeThis->saveFeedbackTicks = 36;
+                                    safeThis->updateUtilityBarLabels();
+                                }
+                            }
+                            safeThis->activeSaveDialog = nullptr;
+                        }),
+                        true);
 }
 
 juce::String BossBD2AudioProcessorEditor::getActiveReadoutText(int pedalIdx) const
@@ -3656,28 +3856,69 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
         if (r != lastRoutingMode)
         {
             lastRoutingMode = r;
-            const juce::Colour idleBg(0xff262b33);
-            styleUtilityButton(routeTu3Btn,   r == static_cast<int>(PR::TU3w)     ? juce::Colour(0xff2e343e) : idleBg);
-            styleUtilityButton(routeXs1Btn,   r == static_cast<int>(PR::XS1)      ? juce::Colour(0xff2c76b8) : idleBg);
-            styleUtilityButton(routeCp1Btn,   r == static_cast<int>(PR::CP1X)     ? juce::Colour(0xff1b4d96) : idleBg);
-            styleUtilityButton(routeMo2Btn,   r == static_cast<int>(PR::MO2)      ? juce::Colour(0xff3a88c8) : idleBg);
-            styleUtilityButton(routeBp1Btn,   r == static_cast<int>(PR::BP1w)     ? juce::Colour(0xff9e9072) : idleBg);
-            styleUtilityButton(routeBd2Btn,   r == static_cast<int>(PR::BD2w)     ? juce::Colour(0xff1e57bd) : idleBg);
-            styleUtilityButton(routePx1Btn,   r == static_cast<int>(PR::PX1)      ? juce::Colour(0xff4f6178) : idleBg);
-            styleUtilityButton(routeCe2Btn,   r == static_cast<int>(PR::CE2w)     ? juce::Colour(0xff257394) : idleBg);
-            styleUtilityButton(routeDc2Btn,   r == static_cast<int>(PR::DC2w)     ? juce::Colour(0xff6c449e) : idleBg);
-            styleUtilityButton(routeRt2Btn,   r == static_cast<int>(PR::RT2)      ? juce::Colour(0xff9c844c) : idleBg);
-            styleUtilityButton(routeDm2Btn,   r == static_cast<int>(PR::DM2w)     ? juce::Colour(0xff9c1f24) : idleBg);
-            styleUtilityButton(routeChainBtn, r == static_cast<int>(PR::AllChain) ? juce::Colour(0xff2c6f4a) : idleBg);
+            const bool isChain = (r == static_cast<int>(PR::AllChain));
+
+            styleUtilityButton(routeChainBtn,
+                               isChain ? juce::Colour(0xff2c6f4a) : juce::Colour(0xff262b33),
+                               isChain ? juce::Colours::white : juce::Colour(0xffc8d0dc));
+
+            static constexpr const char* kSoloLabels[static_cast<int>(PR::NumPedals)] = {
+                "Solo: TU-3W Tuner",
+                "Solo: XS-1 Shifter",
+                "Solo: CP-1X Comp",
+                "Solo: MO-2 Overtone",
+                "Solo: BP-1W Booster",
+                "Solo: BD-2w Drive",
+                "Solo: PX-1 Plugout",
+                "Solo: CE-2w Chorus",
+                "Solo: DC-2W Dim C",
+                "Solo: RT-2 Rotary",
+                "Solo: DM-2w Delay"
+            };
+            pedalSelectBtn.setButtonText(isChain ? "Select Pedal..."
+                                                 : kSoloLabels[juce::jlimit(0, static_cast<int>(PR::NumPedals) - 1, r)]);
+            styleUtilityButton(pedalSelectBtn,
+                               isChain ? juce::Colour(0xff22262e) : juce::Colour(0xff1e3554),
+                               isChain ? juce::Colour(0xffc9d2de) : juce::Colour(0xffebf4ff));
+
             updatePedalLayoutAndVisibility();
         }
     }
 
-    const int curPreset = audioProcessor.getCurrentProgram();
-    if (curPreset != lastPresetIndex)
+    auto& pm          = audioProcessor.getPresetManager();
+    const bool dirty  = pm.isDirty();
+    const bool firstSync = lastPresetDisplayText.isEmpty();
+
+    if (saveFeedbackTicks > 0)
     {
-        lastPresetIndex = curPreset;
-        presetNameBtn.setButtonText(audioProcessor.getProgramName(curPreset));
+        --saveFeedbackTicks;
+        if (saveFeedbackTicks == 35 || firstSync)
+        {
+            presetSaveBtn.setButtonText("SAVED");
+            styleUtilityButton(presetSaveBtn, juce::Colour(0xff1f5c39), juce::Colour(0xffc6ffe0));
+        }
+        else if (saveFeedbackTicks == 0)
+        {
+            presetSaveBtn.setButtonText("SAVE");
+            styleUtilityButton(presetSaveBtn,
+                               dirty ? juce::Colour(0xff7a5216) : juce::Colour(0xff262b33),
+                               dirty ? juce::Colour(0xffffe59e) : juce::Colour(0xffc8d0dc));
+        }
+    }
+    else if (dirty != lastPresetDirty || firstSync)
+    {
+        presetSaveBtn.setButtonText("SAVE");
+        styleUtilityButton(presetSaveBtn,
+                           dirty ? juce::Colour(0xff7a5216) : juce::Colour(0xff262b33),
+                           dirty ? juce::Colour(0xffffe59e) : juce::Colour(0xffc8d0dc));
+    }
+
+    const juce::String targetPresetText = pm.getCurrentPresetName() + (dirty ? " *" : "");
+    if (targetPresetText != lastPresetDisplayText || dirty != lastPresetDirty)
+    {
+        lastPresetDisplayText = targetPresetText;
+        lastPresetDirty       = dirty;
+        presetNameBtn.setButtonText(targetPresetText);
     }
 
     if (const auto* trimP = apvts.getRawParameterValue("inputTrim"))
@@ -3686,8 +3927,15 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
         if (std::abs(trim - lastTrimDb) > 0.01f)
         {
             lastTrimDb = trim;
-            repaint(150, 29, 160, 29);
+            repaint(766, 40, 62, 32);
         }
+    }
+
+    const int activeCount = pm.countActivePedals();
+    if (activeCount != lastActivePedalCount)
+    {
+        lastActivePedalCount = activeCount;
+        repaint(858, 40, 116, 32);
     }
 
     updateMuteLoopbackButton(false);
@@ -3698,7 +3946,7 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
         if (osIdx != lastOversamplingMode)
         {
             lastOversamplingMode = osIdx;
-            static constexpr const char* kOsNames[3] = { "1x", "2x", "4x" };
+            static constexpr const char* kOsNames[3] = { "OS: 1x", "OS: 2x", "OS: 4x" };
             oversamplingBtn.setButtonText(kOsNames[osIdx]);
         }
     }
@@ -3710,11 +3958,6 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
         {
             lastBp1Mode = bpMode;
             bp1wModeSwitch.setModeIndex(bpMode);
-            const juce::Colour activeBg(0xff9e9072);
-            const juce::Colour idleBg(0xff262b33);
-            styleUtilityButton(bpModeReBtn,  bpMode == 0 ? activeBg : idleBg);
-            styleUtilityButton(bpModeNatBtn, bpMode == 1 ? activeBg : idleBg);
-            styleUtilityButton(bpModeCeBtn,  bpMode == 2 ? activeBg : idleBg);
         }
     }
 
@@ -3757,11 +4000,6 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
         {
             lastCe2Mode = ceMode;
             ce2wModeSwitch.setModeIndex(ceMode);
-            const juce::Colour activeBg(0xff257394);
-            const juce::Colour idleBg(0xff262b33);
-            styleUtilityButton(ceModeStdBtn, ceMode == 0 ? activeBg : idleBg);
-            styleUtilityButton(ceModeCe1Btn, ceMode == 1 ? activeBg : idleBg);
-            styleUtilityButton(ceModeVibBtn, ceMode == 2 ? activeBg : idleBg);
         }
     }
 
@@ -3769,13 +4007,7 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
     {
         const int dmMode = juce::jlimit(0, 1, juce::roundToInt(dmModeP->load(std::memory_order_relaxed)));
         if (dmMode != lastDm2Mode)
-        {
             lastDm2Mode = dmMode;
-            const juce::Colour activeBg(0xff9c1f24);
-            const juce::Colour idleBg(0xff262b33);
-            styleUtilityButton(dmModeStdBtn,  dmMode == 0 ? activeBg : idleBg);
-            styleUtilityButton(dmModeCustBtn, dmMode == 1 ? activeBg : idleBg);
-        }
     }
 
     if (const auto* xsDirP = apvts.getRawParameterValue("xs1_direction"))
@@ -4565,138 +4797,86 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
         drawPedalSlot(bd2wChassisCache, singleX, singleOriginY, lastBd2Bypassed, lastReadoutBd2, juce::Colour(0xfff5dc28), 110.0f);
     }
 
-    // 4. Top Utility Bar (76 px height, 2 rows of 34 px + 8 px padding)
+    // 4. Redesigned Top Header (76 px: Row 1 = 36 px Navigation/Routing, Row 2 = 40 px Presets/Output)
     {
-        g.setColour(juce::Colour(0xff1b1e23));
-        g.fillRect(0, 0, getWidth(), 76);
-        g.setColour(juce::Colour(0xff2a2f38));
-        g.drawHorizontalLine(38, 0.0f, static_cast<float>(getWidth()));
-        g.setColour(juce::Colour(0xff363c47));
+        g.setColour(juce::Colour(0xff1b1f25));
+        g.fillRect(0, 0, getWidth(), 36);
+        g.setColour(juce::Colour(0xff16191e));
+        g.fillRect(0, 36, getWidth(), 40);
+        g.setColour(juce::Colour(0xff2a303a));
+        g.drawHorizontalLine(36, 0.0f, static_cast<float>(getWidth()));
+        g.setColour(juce::Colour(0xff38404d));
         g.drawHorizontalLine(75, 0.0f, static_cast<float>(getWidth()));
 
-        g.setColour(juce::Colour(0xff9aa3b0));
+        g.setColour(juce::Colour(0xff95a0b0));
         g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
-        g.drawText("PEDAL:", 8, 4, 40, 30, juce::Justification::centredLeft, false);
+        g.drawText("PEDAL:", 142, 6, 44, 24, juce::Justification::centredLeft, false);
 
-        g.drawText("PRESET:", 8, 42, 48, 26, juce::Justification::centredLeft, false);
-        g.drawText("TRIM:", 266, 42, 36, 26, juce::Justification::centredRight, false);
-        g.drawText("OS:", 398, 42, 24, 26, juce::Justification::centredRight, false);
+        g.drawText("PRESET:", 10, 43, 50, 26, juce::Justification::centredLeft, false);
+        g.drawText("TRIM:", 704, 43, 38, 26, juce::Justification::centredRight, false);
 
         const juce::String sign    = (lastTrimDb > 0.05f) ? "+" : "";
         const juce::String trimStr = sign + juce::String(lastTrimDb, 1) + " dB";
-        g.setColour(juce::Colour(0xffd5dbe3));
+        g.setColour(juce::Colour(0xffe0e6ef));
         g.setFont(juce::Font(juce::FontOptions(11.0f).withStyle("Bold")));
-        g.drawText(trimStr, 326, 42, 46, 26, juce::Justification::centred, false);
+        g.drawText(trimStr, 770, 43, 54, 26, juce::Justification::centred, false);
 
-        if (isChain)
-        {
-            g.setColour(juce::Colour(0xff8fa3bf));
-            g.setFont(juce::Font(juce::FontOptions(10.0f).withStyle("Bold")));
-            const juce::String chainStr = (lastPx1Position == 0)
-                ? "CHAIN (R->L): TU-3W > XS-1 > CP-1X > MO-2 > BP-1W > PX-1(PRE) > BD-2w > CE-2w > DC-2W > RT-2 > DM-2w"
-                : "CHAIN (R->L): TU-3W > XS-1 > CP-1X > MO-2 > BP-1W > BD-2w > PX-1(POST) > CE-2w > DC-2W > RT-2 > DM-2w";
-            g.drawFittedText(chainStr, 470, 42, 404, 26, juce::Justification::centredLeft, 1, 0.70f);
-        }
-        else if (lastRoutingMode == static_cast<int>(PR::TU3w))
-        {
-            g.setColour(juce::Colour(0xff8fa3bf));
-            g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
-            g.drawFittedText("TU-3W WAZA CHROMATIC TUNER  (SILENT MUTE WHEN ACTIVE)", 472, 42, 400, 26, juce::Justification::centredLeft, 1, 0.75f);
-        }
-        else if (lastRoutingMode == static_cast<int>(PR::XS1))
-        {
-            g.setColour(juce::Colour(0xff80c8ff));
-            g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
-            g.drawFittedText("XS-1 POLY SHIFTER  (LOW-LATENCY POLYPHONIC PITCH & DETUNE)", 472, 42, 400, 26, juce::Justification::centredLeft, 1, 0.75f);
-        }
-        else if (lastRoutingMode == static_cast<int>(PR::CP1X))
-        {
-            g.setColour(juce::Colour(0xff8fa3bf));
-            g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
-            g.drawFittedText("CP-1X 18V MULTIBAND COMPRESSOR  (REAL-TIME GR METER)", 472, 42, 400, 26, juce::Justification::centredLeft, 1, 0.75f);
-        }
-        else if (lastRoutingMode == static_cast<int>(PR::MO2))
-        {
-            g.setColour(juce::Colour(0xff80c8ff));
-            g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
-            g.drawFittedText("MO-2 MULTI OVERTONE  (HARMONIC OVERTONES & STEREO DETUNE)", 472, 42, 400, 26, juce::Justification::centredLeft, 1, 0.75f);
-        }
-        else if (lastRoutingMode == static_cast<int>(PR::PX1))
-        {
-            g.setColour(juce::Colour(0xffcfe8ff));
-            g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
-            const auto& cat = BossBD2Sim::UI::kPX1ModelCatalog[static_cast<size_t>(juce::jlimit(0, 8, lastPx1Model))];
-            g.drawFittedText("PX-1 PLUGOUT: " + juce::String(cat.code) + "  " + cat.shortName,
-                             472, 42, 400, 26, juce::Justification::centredLeft, 1, 0.75f);
-        }
-        else if (lastRoutingMode == static_cast<int>(PR::DC2w))
-        {
-            g.setColour(juce::Colour(0xffd8c2ff));
-            g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
-            g.drawFittedText("DC-2W DIMENSION C  (SPATIAL 3D CHORUS  |  S / SDD-320)", 472, 42, 400, 26, juce::Justification::centredLeft, 1, 0.75f);
-        }
-        else if (lastRoutingMode == static_cast<int>(PR::RT2))
-        {
-            g.setColour(juce::Colour(0xfff0d9a8));
-            g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
-            g.drawFittedText("RT-2 ROTARY ENSEMBLE  (VIRTUAL ROTOR  |  MODE I / II / III)", 472, 42, 400, 26, juce::Justification::centredLeft, 1, 0.75f);
-        }
+        // Active pedals badge (Row 2 far right)
+        const int activeCount = std::max(0, lastActivePedalCount);
+        const juce::Rectangle<float> activeBadge(864.0f, 43.0f, 106.0f, 26.0f);
+        g.setColour(juce::Colour(0xff20252e));
+        g.fillRoundedRectangle(activeBadge, 5.0f);
+        g.setColour(activeCount > 0 ? juce::Colour(0xff366e4e) : juce::Colour(0xff333a45));
+        g.drawRoundedRectangle(activeBadge, 5.0f, 1.0f);
+
+        const float dotX = activeBadge.getX() + 10.0f;
+        const float dotY = activeBadge.getCentreY() - 3.5f;
+        g.setColour(activeCount > 0 ? juce::Colour(0xff34e27a) : juce::Colour(0xff525b68));
+        g.fillEllipse(dotX, dotY, 7.0f, 7.0f);
+
+        g.setColour(activeCount > 0 ? juce::Colour(0xffd6f7e3) : juce::Colour(0xff9aa4b2));
+        g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
+        g.drawText("ACTIVE: " + juce::String(activeCount) + "/11",
+                   juce::Rectangle<int>(static_cast<int>(activeBadge.getX()) + 20, 43, 82, 26),
+                   juce::Justification::centredLeft, false);
     }
 }
 
 void BossBD2AudioProcessorEditor::resized()
 {
-    const bool isChain = (lastRoutingMode == static_cast<int>(BossBD2Sim::PedalRoute::AllChain));
-
-    // Row 1 (y = 0..38): PEDAL: + 11 pedals + ALL (11) + Standalone MUTE + ACTIVE
-    juce::TextButton* pedalBtns[11] = {
-        &routeTu3Btn, &routeXs1Btn, &routeCp1Btn, &routeMo2Btn, &routeBp1Btn,
-        &routeBd2Btn, &routePx1Btn, &routeCe2Btn, &routeDc2Btn, &routeRt2Btn, &routeDm2Btn
-    };
-    for (int i = 0; i < 11; ++i)
-        pedalBtns[i]->setBounds(50 + i * 57, 7, 54, 24);
-    routeChainBtn.setBounds(682, 7, 92, 24);
-
+    const bool isChain    = (lastRoutingMode == static_cast<int>(BossBD2Sim::PedalRoute::AllChain));
     const bool hasMuteBtn = BossBD2Sim::StandaloneMuteBridge::isAvailable();
-    topBypassBtn.setBounds(880, 7, 90, 24);
+
+    // Row 1 (0..36 px): BOARD (ALL 11) + PEDAL selector + Bypass + PX-1 / OS / Standalone Mute
+    routeChainBtn.setBounds(10, 6, 122, 24);
+    pedalPrevBtn.setBounds(188, 6, 24, 24);
+    pedalSelectBtn.setBounds(214, 6, 186, 24);
+    pedalNextBtn.setBounds(402, 6, 24, 24);
+    topBypassBtn.setBounds(436, 6, 86, 24);
+
     if (hasMuteBtn)
     {
-        muteLoopbackBtn.setBounds(786, 7, 86, 24);
+        px1PositionBtn.setBounds(704, 6, 94, 24);
+        oversamplingBtn.setBounds(804, 6, 68, 24);
+        muteLoopbackBtn.setBounds(878, 6, 92, 24);
         updateMuteLoopbackButton(false);
     }
-
-    // Row 2 (y = 38..76): PRESET + TRIM + OS + Mode/Chain + PX-1: PRE/POST
-    presetPrevBtn.setBounds(58, 43, 20, 24);
-    presetNameBtn.setBounds(80, 43, 160, 24);
-    presetNextBtn.setBounds(242, 43, 20, 24);
-    trimDownBtn.setBounds(306, 43, 20, 24);
-    inputTrimSlider.setBounds(326, 42, 46, 26);
-    trimUpBtn.setBounds(372, 43, 20, 24);
-    oversamplingBtn.setBounds(426, 43, 36, 24);
-    px1PositionBtn.setBounds(882, 43, 90, 24);
-
-    auto layoutModeButtons = [&](juce::TextButton* const* btns, int count)
+    else
     {
-        constexpr int startX = 472;
-        constexpr int totalW = 400;
-        constexpr int gap    = 6;
-        const int btnW       = (totalW - gap * (count - 1)) / count;
-        for (int i = 0; i < count; ++i)
-            btns[i]->setBounds(startX + i * (btnW + gap), 43, btnW, 24);
-    };
-
-    {
-        juce::TextButton* bpBtns[3] = { &bpModeReBtn, &bpModeNatBtn, &bpModeCeBtn };
-        layoutModeButtons(bpBtns, 3);
+        px1PositionBtn.setBounds(802, 6, 94, 24);
+        oversamplingBtn.setBounds(902, 6, 68, 24);
     }
-    {
-        juce::TextButton* ceBtns[3] = { &ceModeStdBtn, &ceModeCe1Btn, &ceModeVibBtn };
-        layoutModeButtons(ceBtns, 3);
-    }
-    {
-        juce::TextButton* dmBtns[2] = { &dmModeStdBtn, &dmModeCustBtn };
-        layoutModeButtons(dmBtns, 2);
-    }
+
+    // Row 2 (36..76 px): PRESET selector + SAVE + (...) + TRIM
+    presetPrevBtn.setBounds(62, 43, 24, 26);
+    presetNameBtn.setBounds(88, 43, 236, 26);
+    presetNextBtn.setBounds(326, 43, 24, 26);
+    presetSaveBtn.setBounds(358, 43, 62, 26);
+    presetMenuBtn.setBounds(424, 43, 28, 26);
+
+    trimDownBtn.setBounds(744, 43, 24, 26);
+    inputTrimSlider.setBounds(770, 42, 54, 28);
+    trimUpBtn.setBounds(826, 43, 24, 26);
 
     navPrevPedalBtn.setBounds(36, 366, 44, 64);
     navNextPedalBtn.setBounds(900, 366, 44, 64);

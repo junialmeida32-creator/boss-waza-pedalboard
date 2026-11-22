@@ -11,6 +11,12 @@ BD2LookAndFeel::BD2LookAndFeel()
 {
     setColour(juce::Slider::rotarySliderFillColourId, juce::Colours::white);
     setColour(juce::Slider::rotarySliderOutlineColourId, juce::Colour(0xff141619));
+
+    setColour(juce::PopupMenu::backgroundColourId, juce::Colour(0xff1b1f26));
+    setColour(juce::PopupMenu::textColourId, juce::Colour(0xffe4e9f0));
+    setColour(juce::PopupMenu::headerTextColourId, juce::Colour(0xff7fa8d8));
+    setColour(juce::PopupMenu::highlightedBackgroundColourId, juce::Colour(0xff2c5ea8));
+    setColour(juce::PopupMenu::highlightedTextColourId, juce::Colours::white);
 }
 
 void BD2LookAndFeel::ensureCapTextureCached(int capDiameterPx)
@@ -650,13 +656,20 @@ void BD2LookAndFeel::drawButtonText(juce::Graphics& g,
                           .withMultipliedAlpha(button.isEnabled() ? 1.0f : 0.5f);
     g.setColour(col);
 
-    if (text == "-" || text == "+" || text == "<" || text == ">")
+    if (text == "-" || text == "+" || text == "<" || text == ">" || text == "...")
     {
         const float cx = static_cast<float>(button.getWidth()) * 0.5f;
         const float cy = static_cast<float>(button.getHeight()) * 0.5f;
         juce::Path p;
 
-        if (text == "-" || text == "+")
+        if (text == "...")
+        {
+            constexpr float r = 1.45f;
+            for (float dx : { -4.8f, 0.0f, 4.8f })
+                g.fillEllipse(cx + dx - r, cy - r, r * 2.0f, r * 2.0f);
+            return;
+        }
+        else if (text == "-" || text == "+")
         {
             p.startNewSubPath(cx - 3.5f, cy);
             p.lineTo(cx + 3.5f, cy);
@@ -680,6 +693,23 @@ void BD2LookAndFeel::drawButtonText(juce::Graphics& g,
         }
 
         g.strokePath(p, juce::PathStrokeType(1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        return;
+    }
+
+    if (static_cast<bool>(button.getProperties().getWithDefault("dropdownArrow", false)))
+    {
+        const auto area    = button.getLocalBounds().reduced(8, 2);
+        const auto textArea = area.withTrimmedRight(14);
+        g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
+        g.drawFittedText(text, textArea, juce::Justification::centredLeft, 1, 0.70f);
+
+        const float cx = static_cast<float>(area.getRight() - 5);
+        const float cy = static_cast<float>(area.getCentreY());
+        juce::Path chev;
+        chev.startNewSubPath(cx - 3.5f, cy - 1.8f);
+        chev.lineTo(cx, cy + 2.0f);
+        chev.lineTo(cx + 3.5f, cy - 1.8f);
+        g.strokePath(chev, juce::PathStrokeType(1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         return;
     }
 

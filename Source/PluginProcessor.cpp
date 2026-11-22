@@ -5,7 +5,8 @@ BossBD2SimAudioProcessor::BossBD2SimAudioProcessor()
     : AudioProcessor(BusesProperties()
                          .withInput("Input", juce::AudioChannelSet::stereo(), true)
                          .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
-      apvts(*this, nullptr, "PARAMETERS", createParameterLayout())
+      apvts(*this, nullptr, "PARAMETERS", createParameterLayout()),
+      presetManager(apvts)
 {
     gainParam             = apvts.getRawParameterValue("gain");
     toneParam             = apvts.getRawParameterValue("tone");
@@ -82,337 +83,13 @@ BossBD2SimAudioProcessor::BossBD2SimAudioProcessor()
     dc2wPedal = pedalChain.addPedal<BossBD2Sim::DSP::BossDC2w>(); // Index 8
     rt2Pedal  = pedalChain.addPedal<BossBD2Sim::DSP::BossRT2>();  // Index 9
     dm2wPedal = pedalChain.addPedal<BossBD2Sim::DSP::BossDM2w>(); // Index 10
+
+    presetManager.loadFactoryPreset(3, false); // Classic Blues default board state
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout BossBD2SimAudioProcessor::createParameterLayout()
 {
-    std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
-
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        juce::ParameterID{ "gain", 1 },
-        "Gain",
-        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
-        0.5f));
-
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        juce::ParameterID{ "tone", 1 },
-        "Tone",
-        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
-        0.5f));
-
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        juce::ParameterID{ "level", 1 },
-        "Level",
-        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
-        0.5f));
-
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        juce::ParameterID{ "inputTrim", 1 },
-        "Input Trim",
-        juce::NormalisableRange<float>(-12.0f, 12.0f, 0.1f),
-        0.0f,
-        juce::AudioParameterFloatAttributes().withLabel("dB")));
-
-    params.push_back(std::make_unique<juce::AudioParameterBool>(
-        juce::ParameterID{ "bypass", 1 },
-        "Bypass",
-        false));
-
-    params.push_back(std::make_unique<juce::AudioParameterChoice>(
-        juce::ParameterID{ "wazaMode", 1 },
-        "Waza Mode",
-        juce::StringArray{ "Standard (S)", "Custom (C)" },
-        0));
-
-    params.push_back(std::make_unique<juce::AudioParameterChoice>(
-        juce::ParameterID{ "oversamplingMode", 1 },
-        "Oversampling",
-        juce::StringArray{ "1x (Off)", "2x", "4x" },
-        2));
-
-    params.push_back(std::make_unique<juce::AudioParameterChoice>(
-        juce::ParameterID{ "pedalRouting", 1 },
-        "Pedal Routing",
-        juce::StringArray{
-            "TU-3W Only", "XS-1 Only", "CP-1X Only", "MO-2 Only", "BP-1W Only",
-            "BD-2w Only", "PX-1 Only", "CE-2w Only", "DC-2W Only", "RT-2 Only",
-            "DM-2w Only", "All (Chain)"
-        },
-        static_cast<int>(BossBD2Sim::PedalRoute::AllChain)));
-
-    // XS-1 Poly Shifter parameters
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        juce::ParameterID{ "xs1_balance", 1 },
-        "XS-1 Balance",
-        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
-        0.5f));
-
-    params.push_back(std::make_unique<juce::AudioParameterChoice>(
-        juce::ParameterID{ "xs1_shift", 1 },
-        "XS-1 Shift",
-        juce::StringArray{ "1 ST", "2 ST", "3 ST", "4 ST", "5 ST", "6 ST", "7 ST", "1 OCT", "2 OCT", "3 OCT" },
-        7));
-
-    params.push_back(std::make_unique<juce::AudioParameterChoice>(
-        juce::ParameterID{ "xs1_direction", 1 },
-        "XS-1 Direction",
-        juce::StringArray{ "Down", "Detune", "Up" },
-        0));
-
-    params.push_back(std::make_unique<juce::AudioParameterChoice>(
-        juce::ParameterID{ "xs1_switch_mode", 1 },
-        "XS-1 Switch Mode",
-        juce::StringArray{ "Toggle", "Moment" },
-        0));
-
-    params.push_back(std::make_unique<juce::AudioParameterBool>(
-        juce::ParameterID{ "xs1_bypass", 1 },
-        "XS-1 Bypass",
-        true));
-
-    params.push_back(std::make_unique<juce::AudioParameterChoice>(
-        juce::ParameterID{ "px1_model", 1 },
-        "PX-1 Model",
-        juce::StringArray{
-            "OD-1 OverDrive", "PH-1 Phaser", "BF-2 Flanger", "VB-2 Vibrato",
-            "PN-2 Tremolo/Pan", "SG-1 Slow Gear", "TW-1 T-Wah", "OC-2 Octave", "DS-1 Distortion"
-        },
-        0));
-
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        juce::ParameterID{ "px1_p1", 1 },
-        "PX-1 Param 1",
-        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
-        0.45f));
-
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        juce::ParameterID{ "px1_p2", 1 },
-        "PX-1 Param 2",
-        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
-        0.55f));
-
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        juce::ParameterID{ "px1_p3", 1 },
-        "PX-1 Param 3",
-        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
-        0.40f));
-
-    params.push_back(std::make_unique<juce::AudioParameterChoice>(
-        juce::ParameterID{ "px1_position", 1 },
-        "PX-1 Position",
-        juce::StringArray{ "Pre-Drive", "Post-Drive" },
-        1));
-
-    params.push_back(std::make_unique<juce::AudioParameterBool>(
-        juce::ParameterID{ "px1_bypass", 1 },
-        "PX-1 Bypass",
-        true));
-
-    params.push_back(std::make_unique<juce::AudioParameterBool>(
-        juce::ParameterID{ "tu3wBypass", 1 },
-        "TU-3W Bypass",
-        true));
-
-    params.push_back(std::make_unique<juce::AudioParameterChoice>(
-        juce::ParameterID{ "tu3wDisplayMode", 1 },
-        "TU-3W Display",
-        juce::StringArray{ "Cent", "Stream" },
-        0));
-
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        juce::ParameterID{ "bp1wLevel", 1 },
-        "BP-1W Level",
-        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
-        0.50f));
-
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        juce::ParameterID{ "bp1wGain", 1 },
-        "BP-1W Gain",
-        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
-        0.45f));
-
-    params.push_back(std::make_unique<juce::AudioParameterChoice>(
-        juce::ParameterID{ "bp1wMode", 1 },
-        "BP-1W Mode",
-        juce::StringArray{ "RE (RE-201)", "NAT (Natural)", "CE (CE-1)" },
-        1));
-
-    params.push_back(std::make_unique<juce::AudioParameterBool>(
-        juce::ParameterID{ "bp1wBypass", 1 },
-        "BP-1W Bypass",
-        false));
-
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        juce::ParameterID{ "cp1xLevel", 1 },
-        "CP-1X Level",
-        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
-        0.50f));
-
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        juce::ParameterID{ "cp1xAttack", 1 },
-        "CP-1X Attack",
-        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
-        0.45f));
-
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        juce::ParameterID{ "cp1xRatio", 1 },
-        "CP-1X Ratio",
-        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
-        0.40f));
-
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        juce::ParameterID{ "cp1xComp", 1 },
-        "CP-1X Comp",
-        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
-        0.50f));
-
-    params.push_back(std::make_unique<juce::AudioParameterBool>(
-        juce::ParameterID{ "cp1xBypass", 1 },
-        "CP-1X Bypass",
-        false));
-
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        juce::ParameterID{ "ce2wRate", 1 },
-        "CE-2w Rate",
-        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
-        0.38f));
-
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        juce::ParameterID{ "ce2wDepth", 1 },
-        "CE-2w Depth",
-        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
-        0.55f));
-
-    params.push_back(std::make_unique<juce::AudioParameterChoice>(
-        juce::ParameterID{ "ce2wMode", 1 },
-        "CE-2w Mode",
-        juce::StringArray{ "Standard (S)", "CE-1 Chorus", "CE-1 Vibrato" },
-        0));
-
-    params.push_back(std::make_unique<juce::AudioParameterBool>(
-        juce::ParameterID{ "ce2wBypass", 1 },
-        "CE-2w Bypass",
-        false));
-
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        juce::ParameterID{ "dm2wRepeatRate", 1 },
-        "DM-2w Repeat Rate",
-        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
-        0.45f));
-
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        juce::ParameterID{ "dm2wEcho", 1 },
-        "DM-2w Echo",
-        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
-        0.50f));
-
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        juce::ParameterID{ "dm2wIntensity", 1 },
-        "DM-2w Intensity",
-        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
-        0.38f));
-
-    params.push_back(std::make_unique<juce::AudioParameterChoice>(
-        juce::ParameterID{ "dm2wMode", 1 },
-        "DM-2w Mode",
-        juce::StringArray{ "Standard (S)", "Custom (C)" },
-        0));
-
-    params.push_back(std::make_unique<juce::AudioParameterBool>(
-        juce::ParameterID{ "dm2wBypass", 1 },
-        "DM-2w Bypass",
-        false));
-
-    // BOSS DC-2W Dimension C parameters
-    params.push_back(std::make_unique<juce::AudioParameterChoice>(
-        juce::ParameterID{ "dc2w_mode", 1 },
-        "DC-2W Voicing",
-        juce::StringArray{ "Standard (S)", "SDD-320" },
-        0));
-
-    params.push_back(std::make_unique<juce::AudioParameterChoice>(
-        juce::ParameterID{ "dc2w_button", 1 },
-        "DC-2W Mode Button",
-        juce::StringArray{ "1", "2", "3", "4" },
-        1));
-
-    params.push_back(std::make_unique<juce::AudioParameterBool>(
-        juce::ParameterID{ "dc2w_bypass", 1 },
-        "DC-2W Bypass",
-        true));
-
-    // BOSS RT-2 Rotary Ensemble parameters
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        juce::ParameterID{ "rt2_level", 1 },
-        "RT-2 Level",
-        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
-        0.55f));
-
-    // BOSS MO-2 Multi Overtone parameters
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        juce::ParameterID{ "mo2_balance", 1 },
-        "MO-2 Balance",
-        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
-        0.50f));
-
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        juce::ParameterID{ "mo2_tone", 1 },
-        "MO-2 Tone",
-        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
-        0.55f));
-
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        juce::ParameterID{ "mo2_detune", 1 },
-        "MO-2 Detune",
-        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
-        0.45f));
-
-    params.push_back(std::make_unique<juce::AudioParameterChoice>(
-        juce::ParameterID{ "mo2_mode", 1 },
-        "MO-2 Mode",
-        juce::StringArray{ "Mode 1", "Mode 2", "Mode 3" },
-        1));
-
-    params.push_back(std::make_unique<juce::AudioParameterBool>(
-        juce::ParameterID{ "mo2_bypass", 1 },
-        "MO-2 Bypass",
-        true));
-
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        juce::ParameterID{ "rt2_drive", 1 },
-        "RT-2 Drive",
-        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
-        0.30f));
-
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        juce::ParameterID{ "rt2_slow", 1 },
-        "RT-2 Slow Speed",
-        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
-        0.35f));
-
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        juce::ParameterID{ "rt2_fast", 1 },
-        "RT-2 Fast Speed",
-        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
-        0.65f));
-
-    params.push_back(std::make_unique<juce::AudioParameterChoice>(
-        juce::ParameterID{ "rt2_mode", 1 },
-        "RT-2 Mode",
-        juce::StringArray{ "Mode I", "Mode II", "Mode III" },
-        0));
-
-    params.push_back(std::make_unique<juce::AudioParameterBool>(
-        juce::ParameterID{ "rt2_speed", 1 },
-        "RT-2 Speed (Slow/Fast)",
-        false));
-
-    params.push_back(std::make_unique<juce::AudioParameterBool>(
-        juce::ParameterID{ "rt2_bypass", 1 },
-        "RT-2 Bypass",
-        true));
-
-    return { params.begin(), params.end() };
+    return BossBD2Sim::Presets::createParameterLayout();
 }
 
 const juce::String BossBD2SimAudioProcessor::getName() const
@@ -442,47 +119,24 @@ double BossBD2SimAudioProcessor::getTailLengthSeconds() const
 
 int BossBD2SimAudioProcessor::getNumPrograms()
 {
-    return static_cast<int>(kFactoryPresets.size());
+    return presetManager.getNumFactoryPresets();
 }
 
 int BossBD2SimAudioProcessor::getCurrentProgram()
 {
-    return currentProgramIndex;
+    return presetManager.getCurrentFactoryProgramIndex();
 }
 
 void BossBD2SimAudioProcessor::setCurrentProgram(int index)
 {
-    if (index < 0 || index >= static_cast<int>(kFactoryPresets.size()))
-        return;
-
-    currentProgramIndex = index;
-    const auto& preset  = kFactoryPresets[static_cast<std::size_t>(index)];
-
-    auto applyParam = [this](const char* paramId, float plainValue)
-    {
-        if (auto* param = apvts.getParameter(paramId))
-            param->setValueNotifyingHost(param->convertTo0to1(plainValue));
-    };
-
-    applyParam("gain", preset.gain);
-    applyParam("tone", preset.tone);
-    applyParam("level", preset.level);
-    applyParam("px1_model", static_cast<float>(preset.px1Model));
-    applyParam("px1_p1", preset.px1P1);
-    applyParam("px1_p2", preset.px1P2);
-    applyParam("px1_p3", preset.px1P3);
-    applyParam("px1_position", static_cast<float>(preset.px1Position));
-    applyParam("px1_bypass", preset.px1Bypass ? 1.0f : 0.0f);
-    applyParam("xs1_balance", preset.xs1Balance);
-    applyParam("xs1_shift", static_cast<float>(preset.xs1Shift));
-    applyParam("xs1_direction", static_cast<float>(preset.xs1Direction));
-    applyParam("xs1_bypass", preset.xs1Bypass ? 1.0f : 0.0f);
+    presetManager.loadFactoryPreset(index, true);
 }
 
 const juce::String BossBD2SimAudioProcessor::getProgramName(int index)
 {
-    if (index >= 0 && index < static_cast<int>(kFactoryPresets.size()))
-        return kFactoryPresets[static_cast<std::size_t>(index)].name;
+    const auto& presets = presetManager.getFactoryPresets();
+    if (index >= 0 && index < static_cast<int>(presets.size()))
+        return presets[static_cast<std::size_t>(index)].name;
 
     return {};
 }
@@ -710,16 +364,14 @@ juce::AudioProcessorEditor* BossBD2SimAudioProcessor::createEditor()
 
 void BossBD2SimAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
 {
-    const auto state = apvts.copyState();
-    if (const auto xml = state.createXml())
+    if (const auto xml = presetManager.createStateXml())
         copyXmlToBinary(*xml, destData);
 }
 
 void BossBD2SimAudioProcessor::setStateInformation(const void* data, int sizeInBytes)
 {
     if (const auto xmlState = getXmlFromBinary(data, sizeInBytes))
-        if (xmlState->hasTagName(apvts.state.getType()))
-            apvts.replaceState(juce::ValueTree::fromXml(*xmlState));
+        presetManager.applyXmlState(*xmlState, false);
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

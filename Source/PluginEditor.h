@@ -133,53 +133,37 @@ private:
     void buildChassisCaches();
     void updatePedalLayoutAndVisibility();
     void updateUtilityBarLabels();
+    void showPedalSelectorMenu();
+    void showPresetSelectorMenu();
+    void showPresetActionsMenu();
+    void openSavePresetAsDialog();
     [[nodiscard]] juce::String getActiveReadoutText(int pedalIdx) const;
 
     BossBD2SimAudioProcessor& audioProcessor;
     BossBD2Sim::UI::BD2LookAndFeel lookAndFeel;
 
-    // Top utility bar - Row 1 (Pedalboard routing)
-    juce::TextButton routeTu3Btn   { "TU-3W" };
-    juce::TextButton routeXs1Btn   { "XS-1" };
-    juce::TextButton routeCp1Btn   { "CP-1X" };
-    juce::TextButton routeMo2Btn   { "MO-2" };
-    juce::TextButton routeBp1Btn   { "BP-1W" };
-    juce::TextButton routeBd2Btn   { "BD-2w" };
-    juce::TextButton routePx1Btn   { "PX-1" };
-    juce::TextButton routeCe2Btn   { "CE-2w" };
-    juce::TextButton routeDc2Btn   { "DC-2W" };
-    juce::TextButton routeRt2Btn   { "RT-2" };
-    juce::TextButton routeDm2Btn   { "DM-2w" };
-    juce::TextButton routeChainBtn { "ALL (11)" };
-    juce::TextButton topBypassBtn  { "ACTIVE" };
+    // Top header - Row 1 (36 px): Board Overview + Categorized Pedal Selector + Routing/Engine
+    juce::TextButton routeChainBtn   { "BOARD (ALL 11)" };
+    juce::TextButton pedalPrevBtn    { "<" };
+    juce::TextButton pedalSelectBtn  { "Select Pedal..." };
+    juce::TextButton pedalNextBtn    { ">" };
+    juce::TextButton topBypassBtn    { "ACTIVE" };
+    juce::TextButton oversamplingBtn { "OS: 4x" };
     juce::TextButton muteLoopbackBtn { "IN: MUTED" };
 
     // Side navigation arrows in single-pedal mode
     juce::TextButton navPrevPedalBtn { "<" };
     juce::TextButton navNextPedalBtn { ">" };
 
-    // Top utility bar - Row 2 (BD-2w utility)
+    // Top header - Row 2 (40 px): Presets v2 + Trim
     juce::TextButton presetPrevBtn { "<" };
     juce::TextButton presetNameBtn { "Classic Blues" };
     juce::TextButton presetNextBtn { ">" };
+    juce::TextButton presetSaveBtn { "SAVE" };
+    juce::TextButton presetMenuBtn { "..." };
     juce::Slider inputTrimSlider;
     juce::TextButton trimDownBtn { "-" };
     juce::TextButton trimUpBtn   { "+" };
-    juce::TextButton oversamplingBtn { "4x" };
-
-    // Top utility bar - Row 2 (BP-1W mode quick buttons)
-    juce::TextButton bpModeReBtn  { "RE (Space Echo)" };
-    juce::TextButton bpModeNatBtn { "NAT (Clean)" };
-    juce::TextButton bpModeCeBtn  { "CE (CE-1)" };
-
-    // Top utility bar - Row 2 (CE-2w mode quick buttons)
-    juce::TextButton ceModeStdBtn  { "S (CE-2)" };
-    juce::TextButton ceModeCe1Btn  { "CE-1 Chorus" };
-    juce::TextButton ceModeVibBtn  { "CE-1 Vibrato" };
-
-    // Top utility bar - Row 2 (DM-2w mode quick buttons)
-    juce::TextButton dmModeStdBtn  { "S (20-300ms)" };
-    juce::TextButton dmModeCustBtn { "C (20-800ms)" };
 
     // TU-3W Pedal controls
     juce::TextButton tu3wStreamBtn { "STREAM" };
@@ -358,11 +342,15 @@ private:
     int lastMo2Mode          = -1;
     bool lastMo2Bypassed     = true;
     juce::String lastReadoutMo2;
-    int lastPresetIndex      = -1;
-    int lastOversamplingMode = -1;
-    float lastTrimDb         = 0.0f;
-    bool lastStandaloneMuted = true;
+    bool lastPresetDirty       = false;
+    juce::String lastPresetDisplayText;
+    int saveFeedbackTicks      = 0;
+    int lastActivePedalCount   = -1;
+    int lastOversamplingMode   = -1;
+    float lastTrimDb           = 0.0f;
+    bool lastStandaloneMuted   = true;
     void updateMuteLoopbackButton(bool force = false);
+    juce::Component::SafePointer<juce::AlertWindow> activeSaveDialog;
     juce::String lastReadoutTu3;
     juce::String lastReadoutXs1;
     juce::String lastReadoutCp1;
