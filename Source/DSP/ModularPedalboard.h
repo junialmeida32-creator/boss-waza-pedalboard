@@ -1,7 +1,11 @@
 #pragma once
 
 #include "BossAC2.h"
+#include "BossBassDynamics.h"
 #include "BossBD2.h"
+#include "BossCEB3.h"
+#include "BossGraphicEQ.h"
+#include "BossOC2.h"
 #include "BossBP1w.h"
 #include "BossCE2w.h"
 #include "BossCP1X.h"
@@ -66,12 +70,22 @@ public:
     [[nodiscard]] BossDM2w* getDM2w() noexcept { return dm2wPedal; }
     [[nodiscard]] BossRV6*  getRV6()  noexcept { return rv6Pedal; }
     [[nodiscard]] BossAC2*  getAC2()  noexcept { return ac2Pedal; }
+    [[nodiscard]] BossBC1X* getBC1X() noexcept { return bc1xPedal; }
+    [[nodiscard]] BossBB1X* getBB1X() noexcept { return bb1xPedal; }
+    [[nodiscard]] BossOC2*  getOC2()  noexcept { return oc2Pedal; }
+    [[nodiscard]] BossGEB7* getGEB7() noexcept { return geb7Pedal; }
+    [[nodiscard]] BossCEB3* getCEB3() noexcept { return ceb3Pedal; }
 
     [[nodiscard]] const BossTU3w* getTU3w() const noexcept { return tu3wPedal; }
     [[nodiscard]] const BossCP1X* getCP1X() const noexcept { return cp1xPedal; }
     [[nodiscard]] const BossRT2*  getRT2()  const noexcept { return rt2Pedal; }
     [[nodiscard]] const BossRV6*  getRV6()  const noexcept { return rv6Pedal; }
     [[nodiscard]] const BossAC2*  getAC2()  const noexcept { return ac2Pedal; }
+    [[nodiscard]] const BossBC1X* getBC1X() const noexcept { return bc1xPedal; }
+    [[nodiscard]] const BossBB1X* getBB1X() const noexcept { return bb1xPedal; }
+    [[nodiscard]] const BossOC2*  getOC2()  const noexcept { return oc2Pedal; }
+    [[nodiscard]] const BossGEB7* getGEB7() const noexcept { return geb7Pedal; }
+    [[nodiscard]] const BossCEB3* getCEB3() const noexcept { return ceb3Pedal; }
 
 private:
     enum class FadePhase
@@ -103,6 +117,11 @@ private:
     BossDM2w* dm2wPedal = nullptr;
     BossRV6*  rv6Pedal  = nullptr;
     BossAC2*  ac2Pedal  = nullptr;
+    BossBC1X* bc1xPedal = nullptr;
+    BossBB1X* bb1xPedal = nullptr;
+    BossOC2*  oc2Pedal  = nullptr;
+    BossGEB7* geb7Pedal = nullptr;
+    BossCEB3* ceb3Pedal = nullptr;
 
     std::array<PedalID, kNumModularSlots> activeSlots  = kDefaultModularSlots;
     std::array<PedalID, kNumModularSlots> pendingSlots = kDefaultModularSlots;

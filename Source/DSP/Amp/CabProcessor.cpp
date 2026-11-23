@@ -53,6 +53,24 @@ void CabProcessor::designModel(int builtInModel, double sr, Cascade& out, int& c
             out[static_cast<std::size_t>(n++)].setLowPass(sr, std::min(16000.0, sr * 0.44), 0.707);
             break;
 
+        case 4: // 1x15 Vintage Bass: deep 40-75 Hz fundamental weight, warm low-mids, smooth 3.8 kHz roll-off
+            out[static_cast<std::size_t>(n++)].setHighPass(sr, 32.0, 0.707);
+            out[static_cast<std::size_t>(n++)].setPeaking(sr, 62.0, 1.05, 3.2);
+            out[static_cast<std::size_t>(n++)].setPeaking(sr, 280.0, 1.10, -1.5);
+            out[static_cast<std::size_t>(n++)].setPeaking(sr, 1150.0, 1.20, 2.0);
+            out[static_cast<std::size_t>(n++)].setLowPass(sr, 4200.0, 0.72);
+            out[static_cast<std::size_t>(n++)].setLowPass(sr, 4800.0, 0.707);
+            break;
+
+        case 5: // 4x10 Modern Bass: fast punchy lows (50-90 Hz), articulate 1.6-2.8 kHz attack, tweeter top to ~9 kHz
+            out[static_cast<std::size_t>(n++)].setHighPass(sr, 35.0, 0.707);
+            out[static_cast<std::size_t>(n++)].setPeaking(sr, 72.0, 1.15, 2.8);
+            out[static_cast<std::size_t>(n++)].setPeaking(sr, 360.0, 1.10, -2.0);
+            out[static_cast<std::size_t>(n++)].setPeaking(sr, 1850.0, 1.15, 3.0);
+            out[static_cast<std::size_t>(n++)].setHighShelf(sr, 4800.0, 0.72, 1.6);
+            out[static_cast<std::size_t>(n++)].setLowPass(sr, 9500.0, 0.707);
+            break;
+
         case 0:
         default: // 1x12 Waza Open-Back: open mids, soft highs
             out[static_cast<std::size_t>(n++)].setHighPass(sr, 90.0, 0.707);
@@ -236,7 +254,15 @@ void CabProcessor::processChunk(juce::AudioBuffer<float>& sub) noexcept
     }
 
     const bool useUser = (model == kUserIrModel) && userIrLoaded.load(std::memory_order_acquire);
-    const int builtIn  = (model == kFrfrModel) ? 3 : ((model >= 3) ? 0 : std::max(0, model));
+    int builtIn = 0;
+    if (model == kFrfrModel)
+        builtIn = 3;
+    else if (model == kBass1x15Model)
+        builtIn = 4;
+    else if (model == kBass4x10Model)
+        builtIn = 5;
+    else if (model >= 0 && model < 3)
+        builtIn = model;
     const auto mIdx    = static_cast<std::size_t>(builtIn);
     const int stageCnt = counts[mIdx];
     const float gain   = norm[mIdx];

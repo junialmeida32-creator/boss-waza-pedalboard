@@ -1,6 +1,10 @@
 #pragma once
 
 #include "DSP/BossAC2.h"
+#include "DSP/BossBassDynamics.h"
+#include "DSP/BossCEB3.h"
+#include "DSP/BossGraphicEQ.h"
+#include "DSP/BossOC2.h"
 #include "DSP/BossTU3w.h"
 #include "DSP/BossXS1.h"
 #include "DSP/BossCP1X.h"
@@ -38,8 +42,13 @@ enum class PedalRoute : int
     DM2w      = 10,
     RV6       = 11,
     AC2       = 12,
-    AllChain  = 13,
-    NumPedals = 13
+    BC1X      = 13,
+    BB1X      = 14,
+    OC2       = 15,
+    GEB7      = 16,
+    CEB3      = 17,
+    AllChain  = 18,
+    NumPedals = 18
 };
 } // namespace BossBD2Sim
 
@@ -82,6 +91,10 @@ public:
     [[nodiscard]] float getCp1xGainReductionDb() const noexcept
     {
         return cp1xPedal != nullptr ? cp1xPedal->getGainReductionDb() : 0.0f;
+    }
+    [[nodiscard]] float getBc1xGainReductionDb() const noexcept
+    {
+        return bc1xPedal != nullptr ? bc1xPedal->getGainReductionDb() : 0.0f;
     }
     [[nodiscard]] int getTu3wNoteIndex() const noexcept
     {
@@ -126,6 +139,11 @@ private:
     BossBD2Sim::DSP::BossDM2w* dm2wPedal = nullptr;
     BossBD2Sim::DSP::BossRV6*  rv6Pedal  = nullptr;
     BossBD2Sim::DSP::BossAC2*  ac2Pedal  = nullptr;
+    BossBD2Sim::DSP::BossBC1X* bc1xPedal = nullptr;
+    BossBD2Sim::DSP::BossBB1X* bb1xPedal = nullptr;
+    BossBD2Sim::DSP::BossOC2*  oc2Pedal  = nullptr;
+    BossBD2Sim::DSP::BossGEB7* geb7Pedal = nullptr;
+    BossBD2Sim::DSP::BossCEB3* ceb3Pedal = nullptr;
 
     std::array<std::atomic<float>*, BossBD2Sim::kNumModularSlots> slotIdParams {};
 
@@ -205,6 +223,34 @@ private:
     std::atomic<float>* ac2ModeParam   = nullptr;
     std::atomic<float>* ac2BypassParam = nullptr;
 
+    std::atomic<float>* bc1xLevelParam     = nullptr;
+    std::atomic<float>* bc1xReleaseParam   = nullptr;
+    std::atomic<float>* bc1xRatioParam     = nullptr;
+    std::atomic<float>* bc1xThresholdParam = nullptr;
+    std::atomic<float>* bc1xBypassParam    = nullptr;
+
+    std::atomic<float>* bb1xLevelParam  = nullptr;
+    std::atomic<float>* bb1xBlendParam  = nullptr;
+    std::atomic<float>* bb1xLowParam    = nullptr;
+    std::atomic<float>* bb1xHighParam   = nullptr;
+    std::atomic<float>* bb1xDriveParam  = nullptr;
+    std::atomic<float>* bb1xBypassParam = nullptr;
+
+    std::atomic<float>* oc2DirectLevelParam = nullptr;
+    std::atomic<float>* oc2Oct1LevelParam   = nullptr;
+    std::atomic<float>* oc2Oct2LevelParam   = nullptr;
+    std::atomic<float>* oc2BypassParam      = nullptr;
+
+    std::array<std::atomic<float>*, 7> geb7BandParams {};
+    std::atomic<float>* geb7LevelParam  = nullptr;
+    std::atomic<float>* geb7BypassParam = nullptr;
+
+    std::atomic<float>* ceb3ELevelParam    = nullptr;
+    std::atomic<float>* ceb3LowFilterParam = nullptr;
+    std::atomic<float>* ceb3RateParam      = nullptr;
+    std::atomic<float>* ceb3DepthParam     = nullptr;
+    std::atomic<float>* ceb3BypassParam    = nullptr;
+
     std::atomic<float>* ampEnabledParam        = nullptr;
     std::atomic<float>* ampModelParam          = nullptr;
     std::atomic<float>* ampVoicingParam        = nullptr;
@@ -243,6 +289,10 @@ private:
     std::atomic<float>* ampAirFeelParam        = nullptr;
     std::atomic<float>* ampAcResonanceParam    = nullptr;
     std::atomic<float>* ampAntiFeedbackParam   = nullptr;
+    std::atomic<float>* ampBassTypeParam       = nullptr;
+    std::atomic<float>* ampBassShapeParam      = nullptr;
+    std::atomic<float>* ampBassBlendParam      = nullptr;
+    std::atomic<float>* ampBassHiMidParam      = nullptr;
     std::atomic<float>* cabEnabledParam        = nullptr;
     std::atomic<float>* cabModelParam          = nullptr;
     std::atomic<float>* cabLowCutParam         = nullptr;

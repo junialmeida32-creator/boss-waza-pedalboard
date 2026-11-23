@@ -16,6 +16,7 @@ IAmpModel& AmpCabStage::model(int idx) noexcept
         case 1:  return jc120;
         case 2:  return ac22lx;
         case 3:  return acousticSinger;
+        case 4:  return katanaBass;
         case 0:
         default: return katana;
     }
@@ -28,6 +29,7 @@ const IAmpModel& AmpCabStage::model(int idx) const noexcept
         case 1:  return jc120;
         case 2:  return ac22lx;
         case 3:  return acousticSinger;
+        case 4:  return katanaBass;
         case 0:
         default: return katana;
     }
@@ -44,6 +46,7 @@ void AmpCabStage::prepare(double sampleRate, int maxBlockSize, int numChannels)
     jc120.prepare(sr, maxBlock, numCh);
     ac22lx.prepare(sr, maxBlock, numCh);
     acousticSinger.prepare(sr, maxBlock, numCh);
+    katanaBass.prepare(sr, maxBlock, numCh);
     cab.prepare(sr, maxBlock, numCh);
 
     dryScratch.setSize(2, maxBlock, false, true, false);
@@ -59,6 +62,7 @@ void AmpCabStage::reset()
     jc120.reset();
     ac22lx.reset();
     acousticSinger.reset();
+    katanaBass.reset();
     cab.reset();
 
     const float en = target.ampEnabled ? 1.0f : 0.0f;
@@ -126,6 +130,10 @@ AmpParams AmpCabStage::makeParams() const noexcept
     p.airFeel        = target.airFeel;
     p.acResonance    = target.acResonance;
     p.antiFeedback   = target.antiFeedback;
+    p.bassType       = target.bassType;
+    p.bassShape      = target.bassShape;
+    p.bassBlend      = target.bassBlend;
+    p.bassHiMid      = target.bassHiMid;
     return p;
 }
 

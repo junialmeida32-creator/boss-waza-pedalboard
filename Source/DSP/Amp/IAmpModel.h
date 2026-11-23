@@ -52,6 +52,12 @@ struct AmpParams
     int airFeel          = 1;     // AC-22LX Air Feel: 0=Dry, 1=XY, 2=AB, 3=ORTF, 4=Mid-Side
     float acResonance    = 0.50f; // Acoustic Singer Pro Acoustic Resonance (0..1)
     float antiFeedback   = 0.00f; // Acoustic Singer Pro Anti-Feedback Notch (0=Off, >0.05 sweeps 80..800 Hz, Q~10)
+
+    // Bass Amplifier (Boss Katana-Bass)
+    int bassType         = 1;     // 0=Vintage, 1=Flat, 2=Modern
+    int bassShape        = 0;     // 0=Off, 1=Mid Scoop, 2=Bright, 3=Wide
+    float bassBlend      = 0.25f; // Phase-coherent dry blend (0..1)
+    float bassHiMid      = 0.50f; // 4-band EQ Hi-Mid (1.2 kHz, 0..1)
 };
 
 /**

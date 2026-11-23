@@ -1,4 +1,8 @@
 #include "DSP/BossAC2.h"
+#include "DSP/BossBassDynamics.h"
+#include "DSP/BossCEB3.h"
+#include "DSP/BossGraphicEQ.h"
+#include "DSP/BossOC2.h"
 #include "DSP/BossTU3w.h"
 #include "DSP/BossXS1.h"
 #include "DSP/BossCP1X.h"
@@ -1667,17 +1671,17 @@ bool testPresetManagerV2()
     auto& apvts = proc.apvts;
     PresetManager pm(apvts, tempDir);
 
-    // 1. Verify exact 116-parameter count + full round-trip XML serialization
+    // 1. Verify exact 149-parameter count + full round-trip XML serialization
     std::vector<juce::String> allIds = PresetManager::getAllMusicalParameterIds();
     allIds.emplace_back("pedalRouting");
-    if (allIds.size() != 116)
+    if (allIds.size() != 149)
     {
-        std::cerr << "[FAIL] PresetManagerV2: expected 116 parameters, got " << allIds.size() << "\n";
+        std::cerr << "[FAIL] PresetManagerV2: expected 149 parameters, got " << allIds.size() << "\n";
         return false;
     }
 
     std::vector<std::pair<juce::String, float>> customValues;
-    customValues.reserve(116);
+    customValues.reserve(149);
     int distinctSlotChoice = 1;
     for (std::size_t i = 0; i < allIds.size(); ++i)
     {
@@ -1821,9 +1825,9 @@ bool testPresetManagerV2()
     chain.prepare(kSampleRate, kBlockSize, 2);
 
     const int numFactory = pm.getNumFactoryPresets();
-    if (numFactory != 26)
+    if (numFactory != 30)
     {
-        std::cerr << "[FAIL] PresetManagerV2: expected 26 factory presets, got " << numFactory << "\n";
+        std::cerr << "[FAIL] PresetManagerV2: expected 30 factory presets, got " << numFactory << "\n";
         return false;
     }
 
@@ -2660,7 +2664,7 @@ bool testAmpCabAndFxLoopSprint23()
 
         DummyAPVTSProcessor proc;
         auto& apvts = proc.apvts;
-        PresetManager pm(apvts, tempDir);
+        BossBD2Sim::Presets::PresetManager pm(apvts, tempDir);
 
         pm.loadFactoryPreset(19, true); // Katana Crunch FX Loop
         pm.setUserIrPath("/tmp/custom_v30_ir.wav", false);
@@ -3217,7 +3221,7 @@ bool testAcousticPackSprint31()
 
         DummyAPVTSProcessor proc;
         auto& apvts = proc.apvts;
-        PresetManager pm(apvts, tempDir);
+        BossBD2Sim::Presets::PresetManager pm(apvts, tempDir);
 
         ModularPedalboard board;
         board.prepare(kSampleRate, kBlockSize, 2);
@@ -3297,9 +3301,8 @@ bool testAcousticPackSprint31()
             std::cerr << "[FAIL] AcousticSprint31: failed to save user preset\n";
             return false;
         }
-        const int rtIdx = static_cast<int>(pm.getAllPresets().size()) - 1;
         pm.loadFactoryPreset(0, true);
-        if (!pm.loadPresetByCombinedIndex(rtIdx, true)
+        if (!pm.loadPresetByCombinedIndex(0, true)
             || juce::roundToInt(apvts.getRawParameterValue("amp_model")->load()) != 2
             || juce::roundToInt(apvts.getRawParameterValue("cab_model")->load()) != 4
             || apvts.getRawParameterValue("ac2_bypass")->load() >= 0.5f)
@@ -3312,6 +3315,482 @@ bool testAcousticPackSprint31()
     std::cout << "[PASS] AcousticPackSprint31 (AC-2 Jumbo/Piezo=" << ac2JumboVsPiezoRatio
               << "x, TOP=" << ac2TopHighRatio << "x, AC-22LX AB/MS=" << ac22AbSpread << "/" << ac22MsSpread
               << ", MonoRMS=" << ac22MsMonoRms << ", SingerNotch=" << notchAttenRatio << ")\n";
+    return true;
+}
+
+// ============================================================================
+// 22. Sprint 3.2A: BassPackPartA (BC-1X, BB-1X, Katana-Bass & 1x15 / 4x10 Bass Cabs)
+// ============================================================================
+bool testBassPackPartA()
+{
+    using namespace BossBD2Sim::DSP;
+    constexpr double kSampleRate = 48000.0;
+    constexpr int kBlockSize     = 256;
+
+    // a) BossBC1X: Multiband Bass Comp stability, 0 latency, GR meter response & 55 Hz fundamental clarity
+    float bc1xPeakGr = 0.0f;
+    {
+        BossBC1X bc1x;
+        bc1x.prepare(kSampleRate, kBlockSize, 2);
+        if (bc1x.getLatencySamples() != 0)
+        {
+            std::cerr << "[FAIL] BassPackPartA: BossBC1X latency must be 0\n";
+            return false;
+        }
+
+        bc1x.setLevel(0.55f);
+        bc1x.setRelease(0.45f);
+        bc1x.setRatio(0.65f);
+        bc1x.setThreshold(0.70f);
+        bc1x.setBypassed(false);
+
+        juce::AudioBuffer<float> buf(2, kBlockSize);
+        for (int blk = 0; blk < 20; ++blk)
+        {
+            for (int i = 0; i < kBlockSize; ++i)
+            {
+                const int idx = blk * kBlockSize + i;
+                const float x = 0.35f * std::sin(2.0f * std::numbers::pi_v<float> * 55.0f * static_cast<float>(idx) / static_cast<float>(kSampleRate))
+                              + 0.25f * std::sin(2.0f * std::numbers::pi_v<float> * 440.0f * static_cast<float>(idx) / static_cast<float>(kSampleRate));
+                buf.setSample(0, i, x);
+                buf.setSample(1, i, x);
+            }
+            bc1x.process(buf);
+            bc1xPeakGr = std::max(bc1xPeakGr, bc1x.getGainReductionDb());
+            for (int i = 0; i < kBlockSize; ++i)
+            {
+                const float l = buf.getSample(0, i);
+                const float r = buf.getSample(1, i);
+                if (!std::isfinite(l) || !std::isfinite(r) || std::abs(l) > 2.5f || std::abs(r) > 2.5f)
+                {
+                    std::cerr << "[FAIL] BassPackPartA: BossBC1X unstable output\n";
+                    return false;
+                }
+            }
+        }
+        if (bc1xPeakGr < 1.0f)
+        {
+            std::cerr << "[FAIL] BassPackPartA: BossBC1X expected positive gain reduction (got " << bc1xPeakGr << " dB)\n";
+            return false;
+        }
+    }
+
+    // b) BossBB1X: Multiband Bass Driver stability, 0 latency, phase-coherent BLEND & LOW/HIGH EQ
+    double bb1xRms = 0.0;
+    {
+        BossBB1X bb1x;
+        bb1x.prepare(kSampleRate, kBlockSize, 2);
+        if (bb1x.getLatencySamples() != 0)
+        {
+            std::cerr << "[FAIL] BassPackPartA: BossBB1X latency must be 0\n";
+            return false;
+        }
+
+        bb1x.setLevel(0.55f);
+        bb1x.setBlend(0.55f);
+        bb1x.setLow(0.62f);
+        bb1x.setHigh(0.58f);
+        bb1x.setDrive(0.60f);
+        bb1x.setBypassed(false);
+
+        double sumSq = 0.0;
+        int count    = 0;
+        juce::AudioBuffer<float> buf(2, kBlockSize);
+        for (int blk = 0; blk < 20; ++blk)
+        {
+            for (int i = 0; i < kBlockSize; ++i)
+            {
+                const int idx = blk * kBlockSize + i;
+                const float x = 0.30f * std::sin(2.0f * std::numbers::pi_v<float> * 55.0f * static_cast<float>(idx) / static_cast<float>(kSampleRate))
+                              + 0.15f * std::sin(2.0f * std::numbers::pi_v<float> * 220.0f * static_cast<float>(idx) / static_cast<float>(kSampleRate));
+                buf.setSample(0, i, x);
+                buf.setSample(1, i, x);
+            }
+            bb1x.process(buf);
+            for (int i = 0; i < kBlockSize; ++i)
+            {
+                const float l = buf.getSample(0, i);
+                const float r = buf.getSample(1, i);
+                if (!std::isfinite(l) || !std::isfinite(r) || std::abs(l) > 2.5f || std::abs(r) > 2.5f)
+                {
+                    std::cerr << "[FAIL] BassPackPartA: BossBB1X unstable output\n";
+                    return false;
+                }
+                if (blk >= 6)
+                {
+                    sumSq += static_cast<double>(l) * l;
+                    ++count;
+                }
+            }
+        }
+        bb1xRms = std::sqrt(sumSq / std::max(1, count));
+        if (bb1xRms < 0.12)
+        {
+            std::cerr << "[FAIL] BassPackPartA: BossBB1X phase cancellation or low output (rms=" << bb1xRms << ")\n";
+            return false;
+        }
+    }
+
+    // c) BossKatanaBassAmp across all 3 Types (Vintage, Flat, Modern) & 4 Shapes
+    {
+        BossKatanaBassAmp kbass;
+        kbass.prepare(kSampleRate, kBlockSize, 2);
+        if (kbass.getLatencySamples() != 0)
+        {
+            std::cerr << "[FAIL] BassPackPartA: BossKatanaBassAmp latency must be 0\n";
+            return false;
+        }
+
+        for (int t = 0; t < BossKatanaBassAmp::kNumBassTypes; ++t)
+        {
+            for (int sh = 0; sh < BossKatanaBassAmp::kNumBassShapes; ++sh)
+            {
+                AmpParams p;
+                p.bassType  = t;
+                p.bassShape = sh;
+                p.bassBlend = 0.25f;
+                p.bassHiMid = 0.55f;
+                p.gain      = 0.50f;
+                p.volume    = 0.70f;
+                p.bass      = 0.55f;
+                p.mid       = 0.50f;
+                p.treble    = 0.55f;
+                p.master    = 0.70f;
+                kbass.setParams(p);
+                kbass.reset();
+
+                juce::AudioBuffer<float> buf(2, kBlockSize);
+                double sumSq = 0.0;
+                for (int blk = 0; blk < 12; ++blk)
+                {
+                    for (int i = 0; i < kBlockSize; ++i)
+                    {
+                        const int idx = blk * kBlockSize + i;
+                        const float x = 0.28f * std::sin(2.0f * std::numbers::pi_v<float> * 55.0f
+                                                         * static_cast<float>(idx) / static_cast<float>(kSampleRate));
+                        buf.setSample(0, i, x);
+                        buf.setSample(1, i, x);
+                    }
+                    kbass.processPreamp(buf);
+                    kbass.processPowerAmp(buf);
+                    for (int i = 0; i < kBlockSize; ++i)
+                    {
+                        const float l = buf.getSample(0, i);
+                        const float r = buf.getSample(1, i);
+                        if (!std::isfinite(l) || !std::isfinite(r) || std::abs(l) > 2.5f || std::abs(r) > 2.5f)
+                        {
+                            std::cerr << "[FAIL] BassPackPartA: BossKatanaBassAmp unstable (type=" << t << ", shape=" << sh << ")\n";
+                            return false;
+                        }
+                        if (blk >= 4)
+                            sumSq += static_cast<double>(l) * l;
+                    }
+                }
+                if (sumSq < 1e-3)
+                {
+                    std::cerr << "[FAIL] BassPackPartA: BossKatanaBassAmp silent (type=" << t << ", shape=" << sh << ")\n";
+                    return false;
+                }
+            }
+        }
+    }
+
+    // d) 55 Hz A1 Bass Fundamental preservation through 1x15 Vintage Bass (5) & 4x10 Modern Bass (6) with Low Cut = 35 Hz
+    double cab1x15Rms55 = 0.0;
+    double cab4x10Rms55 = 0.0;
+    {
+        CabProcessor cab;
+        cab.prepare(kSampleRate, kBlockSize, 2);
+        cab.setBypassed(false);
+        cab.setLowCut(35.0f);
+        cab.setHighCut(11000.0f);
+
+        auto measureCab55Hz = [&](int cabModelIdx) -> double
+        {
+            cab.setModel(cabModelIdx);
+            cab.reset();
+
+            double inSq  = 0.0;
+            double outSq = 0.0;
+            juce::AudioBuffer<float> buf(2, kBlockSize);
+            for (int blk = 0; blk < 20; ++blk)
+            {
+                for (int i = 0; i < kBlockSize; ++i)
+                {
+                    const int idx = blk * kBlockSize + i;
+                    const float x = 0.35f * std::sin(2.0f * std::numbers::pi_v<float> * 55.0f
+                                                     * static_cast<float>(idx) / static_cast<float>(kSampleRate));
+                    buf.setSample(0, i, x);
+                    buf.setSample(1, i, x);
+                    if (blk >= 6)
+                        inSq += static_cast<double>(x) * x;
+                }
+                cab.process(buf);
+                for (int i = 0; i < kBlockSize; ++i)
+                {
+                    const float y = buf.getSample(0, i);
+                    if (!std::isfinite(y) || std::abs(y) > 2.5f)
+                        return -1.0;
+                    if (blk >= 6)
+                        outSq += static_cast<double>(y) * y;
+                }
+            }
+            return std::sqrt(outSq / std::max(1e-9, inSq));
+        };
+
+        cab1x15Rms55 = measureCab55Hz(CabProcessor::kBass1x15Model);
+        cab4x10Rms55 = measureCab55Hz(CabProcessor::kBass4x10Model);
+
+        if (cab1x15Rms55 < 0.70 || cab4x10Rms55 < 0.65)
+        {
+            std::cerr << "[FAIL] BassPackPartA: 55 Hz fundamental attenuated in bass cabs (1x15="
+                      << cab1x15Rms55 << ", 4x10=" << cab4x10Rms55 << ")\n";
+            return false;
+        }
+    }
+
+    std::cout << "[PASS] BassPackPartA (BC-1X GR=" << bc1xPeakGr << " dB, BB-1X RMS=" << bb1xRms
+              << ", 55Hz Gain 1x15=" << cab1x15Rms55 << "x, 4x10=" << cab4x10Rms55 << "x)\n";
+    return true;
+}
+
+// ============================================================================
+// 23. Sprint 3.2B: BassPackPartB (OC-2, CEB-3, GEB-7 & Bass Rigs Round-Trip)
+// ============================================================================
+bool testBassPackPartB()
+{
+    using namespace BossBD2Sim::DSP;
+    constexpr double sr = 48000.0;
+    constexpr int bs    = 256;
+
+    // a) OC-2: generates 55 Hz sub-octave energy from a 110 Hz input
+    double oc2SubPowerRatio = 0.0;
+    {
+        BossOC2 oc2;
+        oc2.prepare(sr, bs, 2);
+        if (oc2.getLatencySamples() != 0)
+        {
+            std::cerr << "[FAIL] BassPackPartB: OC-2 latency must be 0\n";
+            return false;
+        }
+        oc2.setDirectLevel(0.0f);
+        oc2.setOct1Level(1.0f);
+        oc2.setOct2Level(0.0f);
+        oc2.setBypassed(false);
+
+        std::vector<float> captured;
+        captured.reserve(4096);
+        juce::AudioBuffer<float> buf(2, bs);
+        for (int blk = 0; blk < 24; ++blk)
+        {
+            for (int i = 0; i < bs; ++i)
+            {
+                const int idx = blk * bs + i;
+                const float x = 0.45f * std::sin(2.0f * std::numbers::pi_v<float> * 110.0f
+                                                 * static_cast<float>(idx) / static_cast<float>(sr));
+                buf.setSample(0, i, x);
+                buf.setSample(1, i, x);
+            }
+            oc2.process(buf);
+            for (int i = 0; i < bs; ++i)
+            {
+                const float y = buf.getSample(0, i);
+                if (!std::isfinite(y) || std::abs(y) > 2.5f)
+                {
+                    std::cerr << "[FAIL] BassPackPartB: OC-2 unstable output\n";
+                    return false;
+                }
+                if (blk >= 8)
+                    captured.push_back(y);
+            }
+        }
+
+        const double p55  = measureGoertzelPower(captured, 0, static_cast<int>(captured.size()), 55.0, sr);
+        const double p110 = measureGoertzelPower(captured, 0, static_cast<int>(captured.size()), 110.0, sr);
+        oc2SubPowerRatio  = p55 / std::max(1e-9, p110);
+        if (p55 < 10.0 || oc2SubPowerRatio < 1.5)
+        {
+            std::cerr << "[FAIL] BassPackPartB: OC-2 failed to generate 55 Hz from 110 Hz (p55="
+                      << p55 << ", p110=" << p110 << ")\n";
+            return false;
+        }
+    }
+
+    // b) CEB-3: with LOW FILTER high (~500 Hz), 55 Hz stays mono (L == R) while 1.5 kHz spreads in stereo
+    double ceb3LowDiff  = 0.0;
+    double ceb3HighDiff = 0.0;
+    {
+        BossCEB3 ceb3;
+        ceb3.prepare(sr, bs, 2);
+        if (ceb3.getLatencySamples() != 0)
+        {
+            std::cerr << "[FAIL] BassPackPartB: CEB-3 latency must be 0\n";
+            return false;
+        }
+        ceb3.setEffectLevel(0.85f);
+        ceb3.setLowFilter(0.80f); // ~505 Hz crossover
+        ceb3.setRate(0.55f);
+        ceb3.setDepth(0.75f);
+        ceb3.setBypassed(false);
+
+        auto measureStereoDiffAt = [&](float freqHz) -> double
+        {
+            ceb3.reset();
+            double sumDiffSq = 0.0;
+            double sumMonoSq = 0.0;
+            int count        = 0;
+            juce::AudioBuffer<float> buf(2, bs);
+            for (int blk = 0; blk < 24; ++blk)
+            {
+                for (int i = 0; i < bs; ++i)
+                {
+                    const int idx = blk * bs + i;
+                    const float x = 0.35f * std::sin(2.0f * std::numbers::pi_v<float> * freqHz
+                                                     * static_cast<float>(idx) / static_cast<float>(sr));
+                    buf.setSample(0, i, x);
+                    buf.setSample(1, i, x);
+                }
+                ceb3.process(buf);
+                for (int i = 0; i < bs; ++i)
+                {
+                    const float l = buf.getSample(0, i);
+                    const float r = buf.getSample(1, i);
+                    if (!std::isfinite(l) || !std::isfinite(r) || std::abs(l) > 2.5f || std::abs(r) > 2.5f)
+                        return -1.0;
+                    if (blk >= 8)
+                    {
+                        const double dl = l;
+                        const double dr = r;
+                        sumDiffSq += (dl - dr) * (dl - dr);
+                        sumMonoSq += 0.25 * (dl + dr) * (dl + dr);
+                        ++count;
+                    }
+                }
+            }
+            if (sumMonoSq < 1e-6)
+                return -1.0;
+            return std::sqrt(sumDiffSq / std::max(1, count));
+        };
+
+        ceb3LowDiff  = measureStereoDiffAt(55.0f);
+        ceb3HighDiff = measureStereoDiffAt(1500.0f);
+        if (ceb3LowDiff < 0.0 || ceb3HighDiff < 0.0 || ceb3LowDiff > 0.015 || ceb3HighDiff < 0.04)
+        {
+            std::cerr << "[FAIL] BassPackPartB: CEB-3 crossover failed (lowDiff="
+                      << ceb3LowDiff << ", highDiff=" << ceb3HighDiff << ")\n";
+            return false;
+        }
+    }
+
+    // c) GEB-7: double-precision boost/cut at 50 Hz and 4.5 kHz
+    double geb7Boost50Ratio = 0.0;
+    double geb7Cut45kRatio  = 0.0;
+    {
+        BossGEB7 geb7;
+        geb7.prepare(sr, bs, 2);
+        if (geb7.getLatencySamples() != 0)
+        {
+            std::cerr << "[FAIL] BassPackPartB: GEB-7 latency must be 0\n";
+            return false;
+        }
+        geb7.setBypassed(false);
+        geb7.setLevelNormalized(0.5f);
+
+        auto measureEqRms = [&](int bandIdx, float normVal, float freqHz) -> double
+        {
+            for (int b = 0; b < BossGraphicEQ::kNumBands; ++b)
+                geb7.setBandNormalized(b, (b == bandIdx) ? normVal : 0.5f);
+            geb7.reset();
+
+            double sumSq = 0.0;
+            int count    = 0;
+            juce::AudioBuffer<float> buf(2, bs);
+            for (int blk = 0; blk < 20; ++blk)
+            {
+                for (int i = 0; i < bs; ++i)
+                {
+                    const int idx = blk * bs + i;
+                    const float x = 0.20f * std::sin(2.0f * std::numbers::pi_v<float> * freqHz
+                                                     * static_cast<float>(idx) / static_cast<float>(sr));
+                    buf.setSample(0, i, x);
+                    buf.setSample(1, i, x);
+                }
+                geb7.process(buf);
+                for (int i = 0; i < bs; ++i)
+                {
+                    const float y = buf.getSample(0, i);
+                    if (!std::isfinite(y))
+                        return -1.0;
+                    if (blk >= 6)
+                    {
+                        sumSq += static_cast<double>(y) * y;
+                        ++count;
+                    }
+                }
+            }
+            return std::sqrt(sumSq / std::max(1, count));
+        };
+
+        const double flat50  = measureEqRms(0, 0.5f, 50.0f);
+        const double boost50 = measureEqRms(0, 1.0f, 50.0f);
+        const double flat45  = measureEqRms(5, 0.5f, 4500.0f);
+        const double cut45   = measureEqRms(5, 0.0f, 4500.0f);
+
+        geb7Boost50Ratio = boost50 / std::max(1e-6, flat50);
+        geb7Cut45kRatio  = cut45 / std::max(1e-6, flat45);
+
+        if (geb7Boost50Ratio < 2.2 || geb7Cut45kRatio > 0.30)
+        {
+            std::cerr << "[FAIL] BassPackPartB: GEB-7 EQ response out of range (50Hz boost="
+                      << geb7Boost50Ratio << "x, 4.5k cut=" << geb7Cut45kRatio << "x)\n";
+            return false;
+        }
+    }
+
+    // d) PresetManager round-trip for Bass Rigs presets (26..29) with cab_low_cut == 35 Hz
+    {
+        const juce::File tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                       .getChildFile("BossWazaBassPackPartB_" + juce::Uuid().toString());
+        struct TempCleanup
+        {
+            juce::File dir;
+            ~TempCleanup() { dir.deleteRecursively(); }
+        } cleanup { tempDir };
+
+        DummyAPVTSProcessor proc;
+        auto& apvts = proc.apvts;
+        BossBD2Sim::Presets::PresetManager pm(apvts, tempDir);
+
+        for (int pIdx = 26; pIdx < 30; ++pIdx)
+        {
+            if (!pm.loadFactoryPreset(pIdx, true)
+                || juce::roundToInt(apvts.getRawParameterValue("amp_model")->load()) != 4
+                || std::abs(apvts.getRawParameterValue("cab_low_cut")->load() - 35.0f) > 0.5f)
+            {
+                std::cerr << "[FAIL] BassPackPartB: Bass Rigs preset " << pIdx << " mismatch\n";
+                return false;
+            }
+        }
+
+        pm.loadFactoryPreset(28, true); // Analog Sub-Synth (OC-2)
+        if (!pm.saveUserPreset("BassPackRT"))
+        {
+            std::cerr << "[FAIL] BassPackPartB: failed to save user preset\n";
+            return false;
+        }
+        pm.loadFactoryPreset(0, true);
+        if (!pm.loadPresetByCombinedIndex(0, true)
+            || apvts.getRawParameterValue("oc2_bypass")->load() >= 0.5f
+            || juce::roundToInt(apvts.getRawParameterValue("amp_model")->load()) != 4)
+        {
+            std::cerr << "[FAIL] BassPackPartB: PresetManager round-trip failed\n";
+            return false;
+        }
+    }
+
+    std::cout << "[PASS] BassPackPartB (OC-2 55Hz/110Hz=" << oc2SubPowerRatio
+              << "x, CEB-3 lowDiff=" << ceb3LowDiff << "/highDiff=" << ceb3HighDiff
+              << ", GEB-7 50HzBoost=" << geb7Boost50Ratio << "x/4.5kCut=" << geb7Cut45kRatio << "x)\n";
     return true;
 }
 
@@ -3342,6 +3821,8 @@ int main()
     allPassed &= testBossRV6Reverb();
     allPassed &= testAmpCabAndFxLoopSprint23();
     allPassed &= testAcousticPackSprint31();
+    allPassed &= testBassPackPartA();
+    allPassed &= testBassPackPartB();
 
     return allPassed ? 0 : 1;
 }

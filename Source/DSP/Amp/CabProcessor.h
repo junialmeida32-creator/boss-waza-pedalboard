@@ -26,11 +26,13 @@ namespace BossBD2Sim::DSP
 class CabProcessor final
 {
 public:
-    static constexpr int kNumBuiltIn  = 4;
-    static constexpr int kMaxStages   = 7;
-    static constexpr int kUserIrModel = 3;
-    static constexpr int kFrfrModel   = 4;
-    static constexpr int kMaxModelIdx = 4;
+    static constexpr int kNumBuiltIn    = 6;
+    static constexpr int kMaxStages     = 7;
+    static constexpr int kUserIrModel   = 3;
+    static constexpr int kFrfrModel     = 4;
+    static constexpr int kBass1x15Model = 5;
+    static constexpr int kBass4x10Model = 6;
+    static constexpr int kMaxModelIdx   = 6;
 
     CabProcessor();
     ~CabProcessor() = default;
@@ -73,7 +75,7 @@ private:
 
     std::array<std::array<Cascade, kNumBuiltIn>, 2> chan;
     std::array<int, kNumBuiltIn> counts {};
-    std::array<float, kNumBuiltIn> norm { 1.0f, 1.0f, 1.0f, 1.0f };
+    std::array<float, kNumBuiltIn> norm { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
 
     std::array<Biquad, 2> lowCutF, highCutF;
 

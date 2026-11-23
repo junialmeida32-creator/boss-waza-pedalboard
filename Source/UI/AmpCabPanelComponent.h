@@ -340,18 +340,21 @@ public:
 
         initTonePresets();
 
-        styleTabButton(katanaModelBtn, true);
-        styleTabButton(jc120ModelBtn, false);
-        styleTabButton(ac22lxModelBtn, false, true);
-        styleTabButton(singerProModelBtn, false, true);
-        katanaModelBtn.onClick    = [this] { selectAmpModel(0); };
-        jc120ModelBtn.onClick     = [this] { selectAmpModel(1); };
-        ac22lxModelBtn.onClick    = [this] { selectAmpModel(2); };
-        singerProModelBtn.onClick = [this] { selectAmpModel(3); };
+        styleTabButton(katanaModelBtn, true, 0);
+        styleTabButton(jc120ModelBtn, false, 0);
+        styleTabButton(ac22lxModelBtn, false, 1);
+        styleTabButton(singerProModelBtn, false, 1);
+        styleTabButton(katanaBassModelBtn, false, 2);
+        katanaModelBtn.onClick     = [this] { selectAmpModel(0); };
+        jc120ModelBtn.onClick      = [this] { selectAmpModel(1); };
+        ac22lxModelBtn.onClick     = [this] { selectAmpModel(2); };
+        singerProModelBtn.onClick  = [this] { selectAmpModel(3); };
+        katanaBassModelBtn.onClick = [this] { selectAmpModel(4); };
         addAndMakeVisible(katanaModelBtn);
         addAndMakeVisible(jc120ModelBtn);
         addAndMakeVisible(ac22lxModelBtn);
         addAndMakeVisible(singerProModelBtn);
+        addAndMakeVisible(katanaBassModelBtn);
 
         ampEnableBtn.setClickingTogglesState(true);
         ampEnableBtn.setWantsKeyboardFocus(false);
@@ -407,6 +410,11 @@ public:
         configureKatanaKnob(antiFeedbackSlider, 0.00, KatanaKnobLookAndFeel::Style::FlutedSilverCollar);
         acResonanceAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "amp_ac_resonance",  acResonanceSlider);
         antiFeedbackAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "amp_anti_feedback", antiFeedbackSlider);
+
+        configureKatanaKnob(bassBlendSlider, 0.25, KatanaKnobLookAndFeel::Style::FlutedSilverCollar);
+        configureKatanaKnob(bassHiMidSlider, 0.50, KatanaKnobLookAndFeel::Style::FlutedSilverCollar);
+        bassBlendAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "amp_bass_blend",  bassBlendSlider);
+        bassHiMidAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "amp_bass_hi_mid", bassHiMidSlider);
 
         auto updateReadout = [this](const juce::String& text)
         {
@@ -466,6 +474,7 @@ public:
                          &trebleSlider, &reverbKnobSlider, &resonanceSlider, &presenceSlider,
                          &masterSlider, &airFeelSlider, &powerCtrlSlider,
                          &acResonanceSlider, &antiFeedbackSlider,
+                         &bassBlendSlider, &bassHiMidSlider,
                          &lowCutSlider, &highCutSlider })
         {
             s->setLookAndFeel(nullptr);
@@ -483,7 +492,7 @@ public:
         };
 
         const bool ampOn   = rd("amp_enabled", 0.0f) >= 0.5f;
-        const int ampMod   = juce::jlimit(0, 3, juce::roundToInt(rd("amp_model", 0.0f)));
+        const int ampMod   = juce::jlimit(0, 4, juce::roundToInt(rd("amp_model", 0.0f)));
         const int voicing  = juce::jlimit(0, 5, juce::roundToInt(rd("amp_voicing", 0.0f)));
         const bool varOn   = rd("amp_variation", 0.0f) >= 0.5f;
         const bool bloomOn = rd("amp_bloom", 0.0f) >= 0.5f;
@@ -504,9 +513,13 @@ public:
         const int acAir    = juce::jlimit(0, 4, juce::roundToInt(rd("amp_air_feel", 1.0f)));
         const float acRes  = rd("amp_ac_resonance", 0.50f);
         const float antiFb = rd("amp_anti_feedback", 0.00f);
+        const int bType    = juce::jlimit(0, 2, juce::roundToInt(rd("amp_bass_type", 1.0f)));
+        const int bShape   = juce::jlimit(0, 3, juce::roundToInt(rd("amp_bass_shape", 0.0f)));
+        const float bBlend = rd("amp_bass_blend", 0.25f);
+        const float bHiMid = rd("amp_bass_hi_mid", 0.50f);
 
         const bool cabOn   = rd("cab_enabled", 0.0f) >= 0.5f;
-        const int cabMod   = juce::jlimit(0, 4, juce::roundToInt(rd("cab_model", 0.0f)));
+        const int cabMod   = juce::jlimit(0, 6, juce::roundToInt(rd("cab_model", 0.0f)));
         const int loopMode = juce::jlimit(0, 1, juce::roundToInt(rd("fx_loop_mode", 0.0f)));
         const float lcHz   = rd("cab_low_cut", 80.0f);
         const float hcHz   = rd("cab_high_cut", 11000.0f);
@@ -536,6 +549,10 @@ public:
         cachedAcAirFeel    = acAir;
         cachedAcResonance  = acRes;
         cachedAntiFeedback = antiFb;
+        cachedBassType     = bType;
+        cachedBassShape    = bShape;
+        cachedBassBlend    = bBlend;
+        cachedBassHiMid    = bHiMid;
         cachedCabEnabled   = cabOn;
         cachedCabModel     = cabMod;
         cachedFxLoopMode   = loopMode;
@@ -543,10 +560,11 @@ public:
         cachedHighCutHz    = hcHz;
         cachedIrName       = irName;
 
-        styleTabButton(katanaModelBtn,    cachedAmpModel == 0, false);
-        styleTabButton(jc120ModelBtn,     cachedAmpModel == 1, false);
-        styleTabButton(ac22lxModelBtn,    cachedAmpModel == 2, true);
-        styleTabButton(singerProModelBtn, cachedAmpModel == 3, true);
+        styleTabButton(katanaModelBtn,     cachedAmpModel == 0, 0);
+        styleTabButton(jc120ModelBtn,      cachedAmpModel == 1, 0);
+        styleTabButton(ac22lxModelBtn,     cachedAmpModel == 2, 1);
+        styleTabButton(singerProModelBtn,  cachedAmpModel == 3, 1);
+        styleTabButton(katanaBassModelBtn, cachedAmpModel == 4, 2);
 
         ampEnableBtn.setButtonText(cachedAmpEnabled ? "AMP: ON" : "AMP: STANDBY");
         ampEnableBtn.setColour(juce::TextButton::buttonColourId,
@@ -556,9 +574,10 @@ public:
         ampEnableBtn.setColour(juce::TextButton::textColourOffId, juce::Colours::white);
         ampEnableBtn.setColour(juce::TextButton::textColourOnId,  juce::Colours::white);
 
-        const bool isKatana = (cachedAmpModel == 0);
-        const bool isJc120  = (cachedAmpModel == 1);
-        const bool isSinger = (cachedAmpModel == 3);
+        const bool isKatana     = (cachedAmpModel == 0);
+        const bool isJc120      = (cachedAmpModel == 1);
+        const bool isSinger     = (cachedAmpModel == 3);
+        const bool isKatanaBass = (cachedAmpModel == 4);
         ampTypeSlider.setVisible(isKatana);
         volumeSlider.setVisible(isKatana);
         reverbKnobSlider.setVisible(isKatana);
@@ -579,6 +598,9 @@ public:
 
         acResonanceSlider.setVisible(isSinger);
         antiFeedbackSlider.setVisible(isSinger);
+
+        bassBlendSlider.setVisible(isKatanaBass);
+        bassHiMidSlider.setVisible(isKatanaBass);
 
         cabEnableBtn.setButtonText(cachedCabEnabled ? "CAB: ACTIVE" : "CAB: BYPASSED");
         cabEnableBtn.setColour(juce::TextButton::buttonColourId,
@@ -734,13 +756,39 @@ public:
                 }
             }
         }
+        else if (cachedAmpModel == 4)
+        {
+            // Boss Katana-Bass TYPE (VINTAGE | FLAT | MODERN) & SHAPE (OFF | MID SCOOP | BRIGHT | WIDE)
+            static constexpr const char* kTypeNames[3]  = { "VINTAGE", "FLAT", "MODERN" };
+            static constexpr const char* kShapeNames[4] = { "OFF", "MID SCOOP", "BRIGHT", "WIDE" };
+            for (int t = 0; t < 3; ++t)
+            {
+                if (getKatanaBassTypePillRect(t).contains(pt))
+                {
+                    setChoiceParam("amp_bass_type", t);
+                    liveReadoutText = juce::String("KATANA-BASS TYPE: ") + kTypeNames[t];
+                    return;
+                }
+            }
+            for (int sh = 0; sh < 4; ++sh)
+            {
+                if (getKatanaBassShapePillRect(sh).contains(pt))
+                {
+                    setChoiceParam("amp_bass_shape", sh);
+                    liveReadoutText = juce::String("KATANA-BASS SHAPE: ") + kShapeNames[sh];
+                    return;
+                }
+            }
+        }
 
-        // 2. Lower Cabinet Cards (0..4)
-        for (int c = 0; c < 5; ++c)
+        // 2. Lower Cabinet Cards (0..6)
+        for (int c = 0; c < 7; ++c)
         {
             if (getCabCardRect(c).contains(pt))
             {
                 setChoiceParam("cab_model", c);
+                if (c == 5 || c == 6)
+                    setFloatParam("cab_low_cut", 35.0f);
                 if (!cachedCabEnabled)
                     setBoolParam("cab_enabled", true);
                 break;
@@ -750,11 +798,12 @@ public:
 
     void resized() override
     {
-        katanaModelBtn.setBounds(58,  5, 98, 24);
-        jc120ModelBtn.setBounds(158,  5, 62, 24);
-        ac22lxModelBtn.setBounds(284, 5, 68, 24);
-        singerProModelBtn.setBounds(354, 5, 86, 24);
-        ampEnableBtn.setBounds(838, 5, 128, 24);
+        katanaModelBtn.setBounds(48,      5, 84, 24);
+        jc120ModelBtn.setBounds(134,      5, 48, 24);
+        ac22lxModelBtn.setBounds(238,     5, 58, 24);
+        singerProModelBtn.setBounds(298,  5, 74, 24);
+        katanaBassModelBtn.setBounds(412, 5, 86, 24);
+        ampEnableBtn.setBounds(838,       5, 128, 24);
 
         if (cachedAmpModel == 0)
         {
@@ -798,7 +847,7 @@ public:
             trebleSlider.setBounds(424, 198, 76, 76);
             masterSlider.setBounds(808, 198, 76, 76);
         }
-        else
+        else if (cachedAmpModel == 3)
         {
             // BOSS Acoustic Singer Pro Bi-Amp layout
             acResonanceSlider.setBounds(68,  198, 74, 74);
@@ -808,6 +857,17 @@ public:
             trebleSlider.setBounds(530,      198, 74, 74);
             antiFeedbackSlider.setBounds(668,198, 74, 74);
             masterSlider.setBounds(808,      198, 74, 74);
+        }
+        else
+        {
+            // BOSS Katana-Bass layout (GAIN, BLEND, BASS 60Hz, LOW MID 250Hz, HI MID 1.2kHz, TREBLE 4.5kHz, MASTER)
+            gainSlider.setBounds(268,      198, 70, 70);
+            bassBlendSlider.setBounds(362, 198, 70, 70);
+            bassSlider.setBounds(464,      198, 70, 70);
+            midSlider.setBounds(556,       198, 70, 70);
+            bassHiMidSlider.setBounds(648, 198, 70, 70);
+            trebleSlider.setBounds(740,    198, 70, 70);
+            masterSlider.setBounds(842,    198, 70, 70);
         }
 
         const auto userCard = getCabCardRect(3);
@@ -823,27 +883,32 @@ public:
     void paint(juce::Graphics& g) override
     {
         if (!katanaComboCache.isValid() || !jc120HeadCache.isValid()
-            || !ac22lxHeadCache.isValid() || !singerProHeadCache.isValid())
+            || !ac22lxHeadCache.isValid() || !singerProHeadCache.isValid()
+            || !katanaBassHeadCache.isValid())
         {
             buildCaches();
         }
 
-        // Top GUITAR / ACOUSTIC category labels
+        // Top GUITAR / ACOUSTIC / BASS category labels
         g.setColour(juce::Colour(0xff8e9bad));
-        g.setFont(juce::Font(juce::FontOptions(9.5f).withStyle("Bold")));
-        g.drawText("GUITAR:",   10,  5, 46, 24, juce::Justification::centredLeft, false);
+        g.setFont(juce::Font(juce::FontOptions(9.0f).withStyle("Bold")));
+        g.drawText("GUITAR:",   8,   5, 40, 24, juce::Justification::centredLeft, false);
         g.setColour(juce::Colour(0xffe0b458));
-        g.drawText("ACOUSTIC:", 226, 5, 56, 24, juce::Justification::centredLeft, false);
+        g.drawText("ACOUSTIC:", 188, 5, 50, 24, juce::Justification::centredLeft, false);
+        g.setColour(juce::Colour(0xffb8c4d4));
+        g.drawText("BASS:",     378, 5, 34, 24, juce::Justification::centredLeft, false);
 
         // Top context bar status readout & pilot lamp
         g.setColour(juce::Colour(0xff13171d));
-        g.fillRoundedRectangle(446.0f, 5.0f, 358.0f, 24.0f, 5.0f);
+        g.fillRoundedRectangle(504.0f, 5.0f, 300.0f, 24.0f, 5.0f);
         g.setColour(juce::Colour(0xff2c3442));
-        g.drawRoundedRectangle(446.0f, 5.0f, 358.0f, 24.0f, 5.0f, 1.0f);
+        g.drawRoundedRectangle(504.0f, 5.0f, 300.0f, 24.0f, 5.0f, 1.0f);
 
-        static constexpr const char* kVoicingNames[6] = { "CLEAN", "PUSHED", "CRUNCH", "LEAD", "BROWN", "ACOUSTIC" };
-        static constexpr const char* kPwrNames[4]     = { "STANDBY", "0.5W", "HALF (50W)", "MAX (100W)" };
-        static constexpr const char* kAc22AirNames[5] = { "DRY", "XY", "AB", "ORTF", "MID-SIDE" };
+        static constexpr const char* kVoicingNames[6]   = { "CLEAN", "PUSHED", "CRUNCH", "LEAD", "BROWN", "ACOUSTIC" };
+        static constexpr const char* kPwrNames[4]       = { "STANDBY", "0.5W", "HALF (50W)", "MAX (100W)" };
+        static constexpr const char* kAc22AirNames[5]   = { "DRY", "XY", "AB", "ORTF", "MID-SIDE" };
+        static constexpr const char* kBassTypeNames[3]  = { "VINTAGE", "FLAT", "MODERN" };
+        static constexpr const char* kBassShapeNames[4] = { "OFF", "MID SCOOP", "BRIGHT", "WIDE" };
 
         juce::String defaultStatus;
         if (cachedAmpModel == 0)
@@ -860,7 +925,7 @@ public:
         {
             defaultStatus = "BOSS AC-22LX ACOUSTIC   |   AIR FEEL: " + juce::String(kAc22AirNames[cachedAcAirFeel]);
         }
-        else
+        else if (cachedAmpModel == 3)
         {
             const juce::String notchTxt = (cachedAntiFeedback <= 0.05f)
                 ? "OFF"
@@ -868,14 +933,21 @@ public:
             defaultStatus = "BOSS ACOUSTIC SINGER PRO   |   RES: "
                           + juce::String(juce::roundToInt(cachedAcResonance * 100.0f)) + "%   |   NOTCH: " + notchTxt;
         }
+        else
+        {
+            defaultStatus = "BOSS KATANA-BASS  |  TYPE: " + juce::String(kBassTypeNames[cachedBassType])
+                          + "  |  SHAPE: " + juce::String(kBassShapeNames[cachedBassShape])
+                          + "  |  BLEND: " + juce::String(juce::roundToInt(cachedBassBlend * 100.0f)) + "%";
+        }
 
         g.setColour(juce::Colour(0xffdfe8f5));
-        g.setFont(juce::Font(juce::FontOptions(10.2f).withStyle("Bold")));
+        g.setFont(juce::Font(juce::FontOptions(9.8f).withStyle("Bold")));
         g.drawFittedText(liveReadoutText.isNotEmpty() ? liveReadoutText : defaultStatus,
-                         452, 5, 346, 24, juce::Justification::centred, 1, 0.85f);
+                         508, 5, 292, 24, juce::Justification::centred, 1, 0.82f);
 
         drawPilotJewel(g, 820.0f, 17.0f, cachedAmpEnabled,
                        cachedAmpModel == 0 ? juce::Colour(0xffff3826)
+                     : cachedAmpModel == 4 ? juce::Colour(0xff52e39c)
                      : cachedAmpModel >= 2 ? juce::Colour(0xffffb638)
                                            : juce::Colour(0xffff7828));
 
@@ -903,13 +975,21 @@ public:
                         juce::RectanglePlacement::stretchToFit);
             paintAC22LXLiveOverlays(g);
         }
-        else
+        else if (cachedAmpModel == 3)
         {
             g.setColour(juce::Colours::white);
             g.drawImage(singerProHeadCache,
                         juce::Rectangle<float>(14.0f, 34.0f, 952.0f, 322.0f),
                         juce::RectanglePlacement::stretchToFit);
             paintSingerProLiveOverlays(g);
+        }
+        else
+        {
+            g.setColour(juce::Colours::white);
+            g.drawImage(katanaBassHeadCache,
+                        juce::Rectangle<float>(14.0f, 34.0f, 952.0f, 322.0f),
+                        juce::RectanglePlacement::stretchToFit);
+            paintKatanaBassLiveOverlays(g);
         }
 
         // Lower Translucent Cabinet / IR & FX Loop Section (leaves BOSS 刀 crest visible at y=220..352)
@@ -1273,6 +1353,105 @@ private:
         }
     }
 
+    [[nodiscard]] static juce::Rectangle<int> getKatanaBassTypePillRect(int idx) noexcept
+    {
+        return { 46 + idx * 66, 178, 62, 30 };
+    }
+
+    [[nodiscard]] static juce::Rectangle<int> getKatanaBassShapePillRect(int idx) noexcept
+    {
+        return { 46 + idx * 50, 238, 46, 28 };
+    }
+
+    void paintKatanaBassLiveOverlays(juce::Graphics& g) const
+    {
+        const juce::Colour silverAccent(0xffd0dae8);
+        const juce::Colour emeraldAccent(0xff42e096);
+
+        // Section 1: TYPE (VINTAGE | FLAT | MODERN) & SHAPE (OFF | SCOOP | BRIGHT | WIDE)
+        g.setColour(silverAccent);
+        g.setFont(juce::Font(juce::FontOptions(10.2f).withStyle("Bold")));
+        g.drawText("AMP TYPE VOICING", 46, 160, 194, 14, juce::Justification::centred, false);
+
+        static constexpr const char* kTypes[3] = { "VINTAGE", "FLAT", "MODERN" };
+        for (int t = 0; t < 3; ++t)
+        {
+            const auto r      = getKatanaBassTypePillRect(t).toFloat();
+            const bool active = (cachedBassType == t);
+            juce::ColourGradient bg(
+                active ? juce::Colour(0xff2c3644) : juce::Colour(0xff14181e),
+                r.getX(), r.getY(),
+                active ? juce::Colour(0xff1b222c) : juce::Colour(0xff0e1116),
+                r.getX(), r.getBottom(), false);
+            g.setGradientFill(bg);
+            g.fillRoundedRectangle(r, 4.5f);
+            g.setColour(active ? emeraldAccent : juce::Colour(0xff424c5c));
+            g.drawRoundedRectangle(r, 4.5f, active ? 1.5f : 1.0f);
+
+            g.setColour(active ? emeraldAccent : juce::Colour(0xff232a33));
+            g.fillRoundedRectangle(r.getCentreX() - 6.0f, r.getY() + 3.5f, 12.0f, 3.2f, 1.5f);
+
+            g.setColour(active ? juce::Colours::white : juce::Colour(0xff9aa6b8));
+            g.setFont(juce::Font(juce::FontOptions(9.5f).withStyle("Bold")));
+            g.drawText(kTypes[t], r.withTrimmedTop(7.0f).toNearestInt(), juce::Justification::centred, false);
+        }
+
+        g.setColour(silverAccent);
+        g.setFont(juce::Font(juce::FontOptions(10.2f).withStyle("Bold")));
+        g.drawText("SHAPE CONTOUR", 46, 220, 194, 14, juce::Justification::centred, false);
+
+        static constexpr const char* kShapes[4] = { "OFF", "SCOOP", "BRIGHT", "WIDE" };
+        for (int s = 0; s < 4; ++s)
+        {
+            const auto r      = getKatanaBassShapePillRect(s).toFloat();
+            const bool active = (cachedBassShape == s);
+            g.setColour(active ? juce::Colour(0xff25332d) : juce::Colour(0xff13171c));
+            g.fillRoundedRectangle(r, 4.0f);
+            g.setColour(active ? emeraldAccent : juce::Colour(0xff3e4756));
+            g.drawRoundedRectangle(r, 4.0f, active ? 1.4f : 1.0f);
+
+            g.setColour(active ? juce::Colours::white : juce::Colour(0xff98a4b5));
+            g.setFont(juce::Font(juce::FontOptions(9.0f).withStyle("Bold")));
+            g.drawText(kShapes[s], r.toNearestInt(), juce::Justification::centred, false);
+        }
+
+        // Section 2 & 3: Knobs (GAIN, BLEND, BASS 60Hz, LOW MID 250Hz, HI MID 1.2kHz, TREBLE 4.5kHz, MASTER)
+        static constexpr const char* kTitles[7] = {
+            "GAIN", "DRY BLEND", "BASS (60Hz)", "LO-MID (250)", "HI-MID (1.2k)", "TREBLE (4.5k)", "MASTER"
+        };
+        static constexpr int kXs[7] = { 268, 362, 464, 556, 648, 740, 842 };
+        const juce::Slider* knobs[7] = {
+            &gainSlider, &bassBlendSlider, &bassSlider, &midSlider, &bassHiMidSlider, &trebleSlider, &masterSlider
+        };
+
+        for (int i = 0; i < 7; ++i)
+        {
+            const float cx = static_cast<float>(kXs[i]) + 35.0f;
+            const float cy = 233.0f;
+            drawKnobScaleTicks(g, cx, cy, 38.0f, silverAccent.withAlpha(0.72f));
+
+            g.setColour(silverAccent);
+            g.setFont(juce::Font(juce::FontOptions(9.8f).withStyle("Bold")));
+            g.drawText(kTitles[i], kXs[i] - 14, 178, 98, 14, juce::Justification::centred, false);
+
+            juce::String valStr;
+            const double v = knobs[i]->getValue();
+            if (i >= 2 && i <= 5)
+            {
+                const float db = static_cast<float>((v - 0.5) * 24.0);
+                valStr = (db >= 0.0f ? "+" : "") + juce::String(db, 1) + " dB";
+            }
+            else
+            {
+                valStr = juce::String(juce::roundToInt(v * 100.0)) + "%";
+            }
+
+            g.setColour(i == 1 ? emeraldAccent : juce::Colour(0xffe0e8f5));
+            g.setFont(juce::Font(juce::FontOptions(9.6f).withStyle("Bold")));
+            g.drawText(valStr, kXs[i] - 14, 272, 98, 14, juce::Justification::centred, false);
+        }
+    }
+
     void paintLowerCabinetAndRoutingSection(juce::Graphics& g) const
     {
         // Translucent dark lower panel over grille cloth (leaves BOSS 刀 crest uncovered at y=220..356)
@@ -1283,67 +1462,86 @@ private:
         g.drawRoundedRectangle(lowerPanel, 10.0f, 1.3f);
 
         g.setColour(juce::Colour(0xffe6edf7));
-        g.setFont(juce::Font(juce::FontOptions(11.6f).withStyle("Bold")));
-        g.drawText("CABINET & ZERO-LATENCY IR STAGE  (WAZA 12\" / JC-120 / V30 / USER .WAV / ACOUSTIC FRFR)",
+        g.setFont(juce::Font(juce::FontOptions(11.2f).withStyle("Bold")));
+        g.drawText("CABINET & ZERO-LATENCY IR STAGE  (GUITAR 12\" / USER .WAV / ACOUSTIC FRFR / BASS 1x15 & 4x10)",
                    42, 376, 616, 16, juce::Justification::centredLeft, false);
 
-        static constexpr const char* kCabTitles[5] = {
+        static constexpr const char* kCabTitles[7] = {
             "1x12 Waza Speaker",
             "2x12 JC-120 Bright",
             "4x12 Vintage V30",
             "USER IR (.wav)",
-            "Acoustic Full-Range (FRFR)"
+            "Acoustic Full-Range (FRFR)",
+            "1x15 Vintage Bass",
+            "4x10 Modern Bass"
         };
-        static constexpr const char* kCabSubs[5] = {
+        static constexpr const char* kCabSubs[7] = {
             "Katana Artist Waza G12W  |  Blues / Crunch",
             "Stereo silver-cone clarity  |  80s Clean / Chorus",
             "Tight low-end & 2.5 kHz bite  |  Lead / Brown",
             "Zero-latency custom impulse response loader",
-            "Extended flat 42 Hz - 16 kHz coaxial tweeter (Acoustic)"
+            "Extended flat 42 Hz - 16 kHz coaxial tweeter",
+            "Deep 40-75 Hz fundamental weight & warm punch",
+            "Fast 4x10 transient snap & studio tweeter air"
         };
 
-        for (int c = 0; c < 5; ++c)
+        for (int c = 0; c < 7; ++c)
         {
             const auto cardRect = getCabCardRect(c).toFloat();
             const bool selected = (cachedCabModel == c);
             const bool active   = selected && cachedCabEnabled;
             const bool isFrfr   = (c == 4);
+            const bool isBass   = (c == 5 || c == 6);
+
+            const juce::Colour selTop = isFrfr ? juce::Colour(0xee3b2d18)
+                                      : isBass ? juce::Colour(0xee1c342b)
+                                               : juce::Colour(0xee253347);
+            const juce::Colour selBot = isFrfr ? juce::Colour(0xee261c0e)
+                                      : isBass ? juce::Colour(0xee12241d)
+                                               : juce::Colour(0xee192331);
+            const juce::Colour actBdr = isFrfr ? juce::Colour(0xffffc14d)
+                                      : isBass ? juce::Colour(0xff42e398)
+                                               : juce::Colour(0xff47c4ff);
 
             juce::ColourGradient cg(
-                selected ? (isFrfr ? juce::Colour(0xee3b2d18) : juce::Colour(0xee253347)) : juce::Colour(0xd8181c24),
+                selected ? selTop : juce::Colour(0xd8181c24),
                 cardRect.getX(), cardRect.getY(),
-                selected ? (isFrfr ? juce::Colour(0xee261c0e) : juce::Colour(0xee192331)) : juce::Colour(0xd811141a),
+                selected ? selBot : juce::Colour(0xd811141a),
                 cardRect.getX(), cardRect.getBottom(),
                 false);
             g.setGradientFill(cg);
             g.fillRoundedRectangle(cardRect, 7.0f);
 
-            g.setColour(active ? (isFrfr ? juce::Colour(0xffffc14d) : juce::Colour(0xff47c4ff))
-                               : (selected ? juce::Colour(0xff7b8da6) : juce::Colour(0xff2f3643)));
+            g.setColour(active ? actBdr : (selected ? juce::Colour(0xff7b8da6) : juce::Colour(0xff2f3643)));
             g.drawRoundedRectangle(cardRect, 7.0f, selected ? 1.8f : 1.0f);
 
-            drawCabIcon(g, cardRect.getX() + 8.0f, cardRect.getY() + 9.0f, c, active);
+            drawCabIcon(g, cardRect.getX() + 6.0f, cardRect.getY() + 9.0f, c, active);
+
+            const int textX = static_cast<int>(cardRect.getX()) + (c >= 4 ? 48 : 54);
+            const int textW = static_cast<int>(cardRect.getWidth()) - (c >= 4 ? 52 : 60);
 
             g.setColour(selected ? juce::Colours::white : juce::Colour(0xffd0d8e4));
-            g.setFont(juce::Font(juce::FontOptions(11.0f).withStyle("Bold")));
-            g.drawText(kCabTitles[c],
-                       static_cast<int>(cardRect.getX()) + 54,
-                       static_cast<int>(cardRect.getY()) + 5,
-                       static_cast<int>(cardRect.getWidth()) - 60,
-                       14,
-                       juce::Justification::centredLeft,
-                       false);
-
-            g.setColour(selected ? (isFrfr ? juce::Colour(0xfff0d08c) : juce::Colour(0xffa8c5e6)) : juce::Colour(0xff848f9e));
-            g.setFont(juce::Font(juce::FontOptions(9.4f)));
-            g.drawFittedText(kCabSubs[c],
-                             static_cast<int>(cardRect.getX()) + 54,
-                             static_cast<int>(cardRect.getY()) + 20,
-                             static_cast<int>(cardRect.getWidth()) - 60,
-                             13,
+            g.setFont(juce::Font(juce::FontOptions(c >= 4 ? 10.2f : 11.0f).withStyle("Bold")));
+            g.drawFittedText(kCabTitles[c],
+                             textX,
+                             static_cast<int>(cardRect.getY()) + 5,
+                             textW,
+                             14,
                              juce::Justification::centredLeft,
                              1,
                              0.85f);
+
+            g.setColour(selected ? (isFrfr ? juce::Colour(0xfff0d08c) : isBass ? juce::Colour(0xff9ee8c4) : juce::Colour(0xffa8c5e6))
+                                 : juce::Colour(0xff848f9e));
+            g.setFont(juce::Font(juce::FontOptions(c >= 4 ? 8.8f : 9.4f)));
+            g.drawFittedText(kCabSubs[c],
+                             textX,
+                             static_cast<int>(cardRect.getY()) + 20,
+                             textW,
+                             13,
+                             juce::Justification::centredLeft,
+                             1,
+                             0.82f);
 
             if (c == 3)
             {
@@ -1353,9 +1551,9 @@ private:
                 g.setColour(cachedIrName.isNotEmpty() ? juce::Colour(0xff7cf2b0) : juce::Colour(0xff8f99a8));
                 g.setFont(juce::Font(juce::FontOptions(9.0f).withStyle("Bold")));
                 g.drawFittedText(irText,
-                                 static_cast<int>(cardRect.getX()) + 54,
+                                 textX,
                                  static_cast<int>(cardRect.getBottom()) - 19,
-                                 static_cast<int>(cardRect.getWidth()) - 140,
+                                 textW - 80,
                                  13,
                                  juce::Justification::centredLeft,
                                  1,
@@ -1363,15 +1561,16 @@ private:
             }
             else
             {
-                g.setColour(active ? (isFrfr ? juce::Colour(0xffffcf6e) : juce::Colour(0xff52e38c)) : juce::Colour(0xff636d7c));
-                g.setFont(juce::Font(juce::FontOptions(8.8f).withStyle("Bold")));
-                g.drawText(selected ? (cachedCabEnabled ? "ACTIVE CAB" : "SELECTED (BYPASSED)") : "CLICK TO SELECT",
-                           static_cast<int>(cardRect.getX()) + 54,
-                           static_cast<int>(cardRect.getBottom()) - 18,
-                           200,
-                           12,
-                           juce::Justification::centredLeft,
-                           false);
+                g.setColour(active ? actBdr : juce::Colour(0xff636d7c));
+                g.setFont(juce::Font(juce::FontOptions(8.5f).withStyle("Bold")));
+                g.drawFittedText(selected ? (cachedCabEnabled ? "ACTIVE CAB" : "SELECTED (BYPASSED)") : "CLICK TO SELECT",
+                                 textX,
+                                 static_cast<int>(cardRect.getBottom()) - 18,
+                                 textW,
+                                 12,
+                                 juce::Justification::centredLeft,
+                                 1,
+                                 0.85f);
             }
         }
 
@@ -1444,29 +1643,40 @@ private:
         addAndMakeVisible(slider);
     }
 
-    static void styleTabButton(juce::TextButton& btn, bool active, bool isAcoustic = false)
+    static void styleTabButton(juce::TextButton& btn, bool active, int group = 0)
     {
         btn.setWantsKeyboardFocus(false);
         btn.setMouseCursor(juce::MouseCursor::PointingHandCursor);
-        const juce::Colour activeBg = isAcoustic ? juce::Colour(0xff8c5e1a) : juce::Colour(0xff2c5d8f);
+        const juce::Colour activeBg = (group == 1) ? juce::Colour(0xff8c5e1a)
+                                    : (group == 2) ? juce::Colour(0xff235442)
+                                                   : juce::Colour(0xff2c5d8f);
+        const juce::Colour offText  = (group == 1) ? juce::Colour(0xffd8be8a)
+                                    : (group == 2) ? juce::Colour(0xff9ccdb8)
+                                                   : juce::Colour(0xff9aa5b5);
         btn.setColour(juce::TextButton::buttonColourId,
                       active ? activeBg : juce::Colour(0xff1b1f27));
         btn.setColour(juce::TextButton::textColourOffId,
-                      active ? juce::Colours::white : (isAcoustic ? juce::Colour(0xffd8be8a) : juce::Colour(0xff9aa5b5)));
+                      active ? juce::Colours::white : offText);
     }
 
     void selectAmpModel(int newModelIdx)
     {
         setChoiceParam("amp_model", newModelIdx);
-        // When switching to an Acoustic amp (AC-22LX or Acoustic Singer Pro), automatically switch
-        // from a guitar speaker cab (0..2) to Acoustic Full-Range (FRFR) so the acoustic top isn't muffled
-        if (newModelIdx >= 2 && cachedCabModel < 3)
+        if (newModelIdx == 4)
+        {
+            // Switching to Boss Katana-Bass: suggest 4x10 Modern Bass cab (or keep 1x15/4x10) and cab_low_cut = 35 Hz
+            if (cachedCabModel < 5 && cachedCabModel != 3)
+                setChoiceParam("cab_model", 6);
+            setFloatParam("cab_low_cut", 35.0f);
+            setFloatParam("cab_high_cut", 11000.0f);
+        }
+        else if (newModelIdx >= 2 && newModelIdx <= 3 && (cachedCabModel < 3 || cachedCabModel >= 5))
         {
             setChoiceParam("cab_model", 4);
             setFloatParam("cab_low_cut", 45.0f);
             setFloatParam("cab_high_cut", 15500.0f);
         }
-        else if (newModelIdx < 2 && cachedCabModel == 4)
+        else if (newModelIdx < 2 && cachedCabModel >= 4)
         {
             setChoiceParam("cab_model", newModelIdx == 1 ? 1 : 0);
             setFloatParam("cab_low_cut", 80.0f);
@@ -1497,8 +1707,11 @@ private:
 
     [[nodiscard]] static juce::Rectangle<int> getCabCardRect(int index) noexcept
     {
-        if (index == 4)
-            return { 42, 540, 604, 62 };
+        if (index >= 4)
+        {
+            const int subIdx = index - 4;
+            return { 42 + subIdx * 204, 540, 196, 62 };
+        }
 
         const int col = index % 2;
         const int row = index / 2;
@@ -1622,13 +1835,37 @@ private:
             wave.lineTo(x + 35.0f, y + 20.0f);
             g.strokePath(wave, juce::PathStrokeType(1.6f));
         }
-        else
+        else if (cabType == 4)
         {
-            // Coaxial Full-Range FRFR Woofer + Dome Tweeter + Acoustic Dispersion Waves
+            // Coaxial Full-Range FRFR Woofer + Dome Tweeter
             g.setColour(active ? juce::Colour(0xffffcf6e) : juce::Colour(0xff9b8a6d));
             g.drawEllipse(x + 7.0f, y + 7.0f, 26.0f, 26.0f, 1.6f);
             g.drawEllipse(x + 13.5f, y + 13.5f, 13.0f, 13.0f, 1.3f);
             g.fillEllipse(x + 17.5f, y + 17.5f, 5.0f, 5.0f);
+        }
+        else if (cabType == 5)
+        {
+            // 1x15 Vintage Bass: large 15" heavy woofer cone with deep dustcap
+            g.setColour(active ? juce::Colour(0xff52e39c) : juce::Colour(0xff6b8c7c));
+            g.drawEllipse(x + 5.0f, y + 5.0f, 30.0f, 30.0f, 2.0f);
+            g.drawEllipse(x + 9.0f, y + 9.0f, 22.0f, 22.0f, 1.0f);
+            g.fillEllipse(x + 14.5f, y + 14.5f, 11.0f, 11.0f);
+        }
+        else
+        {
+            // 4x10 Modern Bass: 4x10 grid + center horn tweeter
+            g.setColour(active ? juce::Colour(0xff52e39c) : juce::Colour(0xff6b8c7c));
+            for (int r = 0; r < 2; ++r)
+            {
+                for (int c = 0; c < 2; ++c)
+                {
+                    const float sx = x + 5.5f + static_cast<float>(c) * 16.0f;
+                    const float sy = y + 5.5f + static_cast<float>(r) * 16.0f;
+                    g.drawEllipse(sx, sy, 13.0f, 13.0f, 1.3f);
+                    g.fillEllipse(sx + 4.5f, sy + 4.5f, 4.0f, 4.0f);
+                }
+            }
+            g.fillRect(x + 18.0f, y + 18.0f, 4.0f, 4.0f);
         }
     }
 
@@ -1718,10 +1955,11 @@ private:
 
     void buildCaches()
     {
-        katanaComboCache   = renderKatanaArtistGen3Image();
-        jc120HeadCache     = renderJC120HeadImage();
-        ac22lxHeadCache    = renderAC22LXHeadImage();
-        singerProHeadCache = renderSingerProHeadImage();
+        katanaComboCache    = renderKatanaArtistGen3Image();
+        jc120HeadCache      = renderJC120HeadImage();
+        ac22lxHeadCache     = renderAC22LXHeadImage();
+        singerProHeadCache  = renderSingerProHeadImage();
+        katanaBassHeadCache = renderKatanaBassHeadImage();
     }
 
     static juce::Image renderKatanaArtistGen3Image()
@@ -2283,16 +2521,83 @@ private:
         return img;
     }
 
+    static juce::Image renderKatanaBassHeadImage()
+    {
+        constexpr int w       = 952;
+        constexpr int h       = 322;
+        constexpr float scale = 2.0f;
+
+        juce::Image img(juce::Image::ARGB, static_cast<int>(w * scale), static_cast<int>(h * scale), true);
+        juce::Graphics g(img);
+        g.addTransform(juce::AffineTransform::scale(scale));
+
+        // Dark graphite / black bass cabinet enclosure with brushed silver trim
+        const juce::Rectangle<float> outer(0.0f, 0.0f, static_cast<float>(w), static_cast<float>(h));
+        juce::ColourGradient cabGrad(
+            juce::Colour(0xff232830), outer.getX(), outer.getY(),
+            juce::Colour(0xff0f1216), outer.getX(), outer.getBottom(), false);
+        g.setGradientFill(cabGrad);
+        g.fillRoundedRectangle(outer, 14.0f);
+        g.setColour(juce::Colour(0xff7d8a9c));
+        g.drawRoundedRectangle(outer.reduced(0.8f), 14.0f, 1.8f);
+
+        // Dark silver-weave bass grille strip
+        const juce::Rectangle<float> grille(16.0f, 14.0f, static_cast<float>(w) - 32.0f, 76.0f);
+        g.setColour(juce::Colour(0xff12151a));
+        g.fillRoundedRectangle(grille, 6.0f);
+        for (int gx = 20; gx < w - 20; gx += 4)
+        {
+            g.setColour(juce::Colour((gx % 8 == 0) ? 0x22a8b8cc : 0x28000000));
+            g.drawVerticalLine(gx, grille.getY() + 2.0f, grille.getBottom() - 2.0f);
+        }
+        g.setColour(juce::Colour(0xff9aa8bc));
+        g.drawRoundedRectangle(grille, 6.0f, 1.5f);
+
+        // Center BOSS KATANA-BASS Silver/Emerald Badge
+        const juce::Rectangle<float> badge(326.0f, 24.0f, 300.0f, 54.0f);
+        g.setColour(juce::Colour(0xff101318));
+        g.fillRoundedRectangle(badge, 6.0f);
+        g.setColour(juce::Colour(0xffc8d4e3));
+        g.drawRoundedRectangle(badge, 6.0f, 1.6f);
+
+        g.setColour(juce::Colour(0xffeaf1fa));
+        g.setFont(juce::Font(juce::FontOptions(18.5f).withStyle("Bold")));
+        g.drawText(juce::String::fromUTF8("\xe5\x88\x80  KATANA-BASS"), badge.withTrimmedBottom(22.0f).toNearestInt(),
+                   juce::Justification::centred, false);
+        g.setColour(juce::Colour(0xff6ce0a6));
+        g.setFont(juce::Font(juce::FontOptions(10.2f).withStyle("Bold")));
+        g.drawText("160W CLASS-AB BASS AMPLIFIER  \xe2\x80\xa2  4-BAND EQ & BLEND", badge.withTrimmedTop(26.0f).toNearestInt(),
+                   juce::Justification::centred, false);
+
+        // Recessed Dark Graphite / Silver Anodized Control Plate
+        const juce::Rectangle<float> plate(16.0f, 98.0f, static_cast<float>(w) - 32.0f, 206.0f);
+        juce::ColourGradient pg(
+            juce::Colour(0xff1c2128), plate.getX(), plate.getY(),
+            juce::Colour(0xff101318), plate.getX(), plate.getBottom(), false);
+        g.setGradientFill(pg);
+        g.fillRoundedRectangle(plate, 8.0f);
+        g.setColour(juce::Colour(0xff8e9bad));
+        g.drawRoundedRectangle(plate, 8.0f, 1.5f);
+
+        g.setColour(juce::Colour(0x558e9bad));
+        g.drawVerticalLine(242, plate.getY() + 14.0f, plate.getBottom() - 14.0f);
+        g.drawVerticalLine(438, plate.getY() + 14.0f, plate.getBottom() - 14.0f);
+        g.drawVerticalLine(812, plate.getY() + 14.0f, plate.getBottom() - 14.0f);
+
+        return img;
+    }
+
     BossBD2SimAudioProcessor& audioProcessor;
     BD2LookAndFeel& lookAndFeel;
     KatanaKnobLookAndFeel katanaLaf;
 
-    juce::TextButton katanaModelBtn    { "KATANA GEN 3" };
-    juce::TextButton jc120ModelBtn     { "JC-120" };
-    juce::TextButton ac22lxModelBtn    { "AC-22LX" };
-    juce::TextButton singerProModelBtn { "SINGER PRO" };
-    juce::TextButton ampEnableBtn      { "AMP: ON" };
-    juce::TextButton brightBtn         { "BRIGHT: OFF" };
+    juce::TextButton katanaModelBtn     { "KATANA GEN 3" };
+    juce::TextButton jc120ModelBtn      { "JC-120" };
+    juce::TextButton ac22lxModelBtn     { "AC-22LX" };
+    juce::TextButton singerProModelBtn  { "SINGER PRO" };
+    juce::TextButton katanaBassModelBtn { "KATANA-BASS" };
+    juce::TextButton ampEnableBtn       { "AMP: ON" };
+    juce::TextButton brightBtn          { "BRIGHT: OFF" };
 
     juce::Slider ampTypeSlider;
     juce::Slider gainSlider;
@@ -2308,6 +2613,8 @@ private:
     juce::Slider powerCtrlSlider;
     juce::Slider acResonanceSlider;
     juce::Slider antiFeedbackSlider;
+    juce::Slider bassBlendSlider;
+    juce::Slider bassHiMidSlider;
 
     KatanaConcentricKnob boosterModKnob;
     KatanaConcentricKnob fxDelayKnob;
@@ -2335,6 +2642,8 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> powerCtrlAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> acResonanceAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> antiFeedbackAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> bassBlendAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> bassHiMidAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> lowCutAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> highCutAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> cabEnableAttachment;
@@ -2345,6 +2654,7 @@ private:
     juce::Image jc120HeadCache;
     juce::Image ac22lxHeadCache;
     juce::Image singerProHeadCache;
+    juce::Image katanaBassHeadCache;
 
     bool cachedAmpEnabled   = false;
     int cachedAmpModel      = -1;
@@ -2368,6 +2678,10 @@ private:
     int cachedAcAirFeel     = 1;
     float cachedAcResonance = 0.50f;
     float cachedAntiFeedback = 0.00f;
+    int cachedBassType      = 1;
+    int cachedBassShape     = 0;
+    float cachedBassBlend   = 0.25f;
+    float cachedBassHiMid   = 0.50f;
     bool cachedCabEnabled   = false;
     int cachedCabModel      = -1;
     int cachedFxLoopMode    = -1;

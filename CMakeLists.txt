@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(BossBD2Sim VERSION 2.1.0 LANGUAGES C CXX)
+project(BossBD2Sim VERSION 2.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -52,6 +52,7 @@ target_sources(BossBD2Sim
         Source/UI/BD2LookAndFeel.h
         Source/UI/AmpCabPanelComponent.h
         Source/UI/FootswitchButton.h
+        Source/UI/GraphicEQSliderBank.h
         Source/UI/LibraryDrawerComponent.h
         Source/UI/ModularSlotComponents.h
         Source/UI/PX1Components.h
@@ -63,6 +64,8 @@ target_sources(BossBD2Sim
         Source/DSP/Amp/RolandJC120Amp.h
         Source/DSP/Amp/BossAcousticAmps.cpp
         Source/DSP/Amp/BossAcousticAmps.h
+        Source/DSP/Amp/BossKatanaBassAmp.cpp
+        Source/DSP/Amp/BossKatanaBassAmp.h
         Source/DSP/Amp/CabProcessor.cpp
         Source/DSP/Amp/CabProcessor.h
         Source/DSP/Amp/AmpCabStage.cpp
@@ -72,6 +75,14 @@ target_sources(BossBD2Sim
         Source/DSP/PedalID.h
         Source/DSP/BossAC2.cpp
         Source/DSP/BossAC2.h
+        Source/DSP/BossBassDynamics.cpp
+        Source/DSP/BossBassDynamics.h
+        Source/DSP/BossCEB3.cpp
+        Source/DSP/BossCEB3.h
+        Source/DSP/BossGraphicEQ.cpp
+        Source/DSP/BossGraphicEQ.h
+        Source/DSP/BossOC2.cpp
+        Source/DSP/BossOC2.h
         Source/DSP/BossTU3w.cpp
         Source/DSP/BossTU3w.h
         Source/DSP/BossXS1.cpp
@@ -113,7 +124,7 @@ target_compile_definitions(BossBD2Sim
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0
         JUCE_DISPLAY_SPLASH_SCREEN=0
-        BOSS_BUILD_CODENAME="Acoustic Pack • AC-2 • AC-22LX • Singer Pro"
+        BOSS_BUILD_CODENAME="Bass Pack • 5 Bass Pedals • Katana-Bass"
 )
 
 target_link_libraries(BossBD2Sim
@@ -145,6 +156,8 @@ add_executable(BossBD2Tests
     Source/DSP/Amp/RolandJC120Amp.h
     Source/DSP/Amp/BossAcousticAmps.cpp
     Source/DSP/Amp/BossAcousticAmps.h
+    Source/DSP/Amp/BossKatanaBassAmp.cpp
+    Source/DSP/Amp/BossKatanaBassAmp.h
     Source/DSP/Amp/CabProcessor.cpp
     Source/DSP/Amp/CabProcessor.h
     Source/DSP/Amp/AmpCabStage.cpp
@@ -154,6 +167,14 @@ add_executable(BossBD2Tests
     Source/DSP/PedalID.h
     Source/DSP/BossAC2.cpp
     Source/DSP/BossAC2.h
+    Source/DSP/BossBassDynamics.cpp
+    Source/DSP/BossBassDynamics.h
+    Source/DSP/BossCEB3.cpp
+    Source/DSP/BossCEB3.h
+    Source/DSP/BossGraphicEQ.cpp
+    Source/DSP/BossGraphicEQ.h
+    Source/DSP/BossOC2.cpp
+    Source/DSP/BossOC2.h
     Source/DSP/BossTU3w.cpp
     Source/DSP/BossTU3w.h
     Source/DSP/BossXS1.cpp

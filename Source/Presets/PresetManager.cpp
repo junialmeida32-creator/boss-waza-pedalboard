@@ -10,7 +10,7 @@ namespace BossBD2Sim::Presets
 namespace
 {
 
-constexpr int kAllChainIdx = 13;
+constexpr int kAllChainIdx = 18;
 
 struct DefaultParamEntry
 {
@@ -18,7 +18,7 @@ struct DefaultParamEntry
     float neutralValue;
 };
 
-constexpr std::array<DefaultParamEntry, 116> kAllParamDefaults {{
+constexpr std::array<DefaultParamEntry, 149> kAllParamDefaults {{
     // BD-2w + Global (8)
     { "gain",             0.5f },
     { "tone",             0.5f },
@@ -109,6 +109,45 @@ constexpr std::array<DefaultParamEntry, 116> kAllParamDefaults {{
     { "ac2_mode",         0.0f },
     { "ac2_bypass",       1.0f },
 
+    // BC-1X (5)
+    { "bc1x_level",       0.55f },
+    { "bc1x_release",     0.45f },
+    { "bc1x_ratio",       0.45f },
+    { "bc1x_threshold",   0.50f },
+    { "bc1x_bypass",      1.0f },
+
+    // BB-1X (6)
+    { "bb1x_level",       0.55f },
+    { "bb1x_blend",       0.55f },
+    { "bb1x_low",         0.50f },
+    { "bb1x_high",        0.50f },
+    { "bb1x_drive",       0.45f },
+    { "bb1x_bypass",      1.0f },
+
+    // OC-2 (4)
+    { "oc2_direct_level", 0.70f },
+    { "oc2_oct1_level",   0.65f },
+    { "oc2_oct2_level",   0.35f },
+    { "oc2_bypass",       1.0f },
+
+    // GEB-7 (9)
+    { "geb7_b50",         0.50f },
+    { "geb7_b120",        0.50f },
+    { "geb7_b400",        0.50f },
+    { "geb7_b500",        0.50f },
+    { "geb7_b800",        0.50f },
+    { "geb7_b4500",       0.50f },
+    { "geb7_b10000",      0.50f },
+    { "geb7_level",       0.50f },
+    { "geb7_bypass",      1.0f },
+
+    // CEB-3 (5)
+    { "ceb3_e_level",     0.55f },
+    { "ceb3_low_filter",  0.35f },
+    { "ceb3_rate",        0.38f },
+    { "ceb3_depth",       0.55f },
+    { "ceb3_bypass",      1.0f },
+
     // AMP & CAB + FX LOOP (44) - amp/cab OFF by default so legacy projects keep their sound
     { "amp_enabled",           0.0f },
     { "amp_model",             0.0f },
@@ -149,6 +188,10 @@ constexpr std::array<DefaultParamEntry, 116> kAllParamDefaults {{
     { "amp_air_feel",          1.0f },
     { "amp_ac_resonance",      0.50f },
     { "amp_anti_feedback",     0.00f },
+    { "amp_bass_type",         1.0f },
+    { "amp_bass_shape",        0.0f },
+    { "amp_bass_blend",        0.25f },
+    { "amp_bass_hi_mid",       0.50f },
     { "cab_enabled",           0.0f },
     { "cab_model",             0.0f },
     { "cab_low_cut",           80.0f },
@@ -173,7 +216,7 @@ const std::vector<std::pair<const char*, float>>& getFactoryPresetOverrides(int 
 
     auto slotVal = [](PID id) noexcept -> float { return static_cast<float>(static_cast<int>(id)); };
 
-    static const std::array<std::vector<Pair>, 26> kPresets {{
+    static const std::array<std::vector<Pair>, 30> kPresets {{
         // 0: Init (Clean Board) — Classic 8 slots (no XS-1 -> <0.2 ms), all bypassed
         {},
 
@@ -444,6 +487,68 @@ const std::vector<std::pair<const char*, float>>& getFactoryPresetOverrides(int 
             { "amp_enabled", 1.0f }, { "amp_model", 2.0f }, { "amp_air_feel", 4.0f },
             { "amp_gain", 0.42f }, { "amp_volume", 0.72f }, { "amp_bass", 0.52f }, { "amp_mid", 0.50f }, { "amp_treble", 0.60f }, { "amp_master", 0.68f },
             { "cab_enabled", 1.0f }, { "cab_model", 4.0f }, { "cab_low_cut", 45.0f }, { "cab_high_cut", 15500.0f }, { "fx_loop_mode", 0.0f }
+        },
+
+        // 26: Vintage Motown P-Bass (TU-3W + BC-1X + GEB-7 + Katana-Bass Vintage + 1x15 Vintage Bass + Low Cut 35 Hz)
+        {
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::BC1X) },
+            { "slot_2_id", slotVal(PID::GEB7) }, { "slot_3_id", slotVal(PID::Empty) },
+            { "slot_4_id", slotVal(PID::Empty) }, { "slot_5_id", slotVal(PID::Empty) },
+            { "slot_6_id", slotVal(PID::Empty) }, { "slot_7_id", slotVal(PID::Empty) },
+            { "bc1x_bypass", 0.0f }, { "bc1x_level", 0.58f }, { "bc1x_release", 0.55f }, { "bc1x_ratio", 0.45f }, { "bc1x_threshold", 0.52f },
+            { "geb7_bypass", 0.0f }, { "geb7_b50", 0.58f }, { "geb7_b120", 0.62f }, { "geb7_b400", 0.54f }, { "geb7_b500", 0.48f },
+            { "geb7_b800", 0.44f }, { "geb7_b4500", 0.36f }, { "geb7_b10000", 0.32f }, { "geb7_level", 0.52f },
+            { "amp_enabled", 1.0f }, { "amp_model", 4.0f }, { "amp_bass_type", 0.0f }, { "amp_bass_shape", 0.0f },
+            { "amp_bass_blend", 0.30f }, { "amp_gain", 0.42f }, { "amp_bass", 0.58f }, { "amp_mid", 0.54f },
+            { "amp_bass_hi_mid", 0.44f }, { "amp_treble", 0.40f }, { "amp_master", 0.72f },
+            { "cab_enabled", 1.0f }, { "cab_model", 5.0f }, { "cab_low_cut", 35.0f }, { "cab_high_cut", 8500.0f }, { "fx_loop_mode", 0.0f }
+        },
+
+        // 27: Modern Slap & Punch (TU-3W + BC-1X + GEB-7 + CEB-3 + Katana-Bass Modern + Mid Scoop + 4x10 Modern Bass)
+        {
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::BC1X) },
+            { "slot_2_id", slotVal(PID::GEB7) }, { "slot_3_id", slotVal(PID::Empty) },
+            { "slot_4_id", slotVal(PID::CEB3) }, { "slot_5_id", slotVal(PID::Empty) },
+            { "slot_6_id", slotVal(PID::Empty) }, { "slot_7_id", slotVal(PID::Empty) },
+            { "bc1x_bypass", 0.0f }, { "bc1x_level", 0.56f }, { "bc1x_release", 0.32f }, { "bc1x_ratio", 0.58f }, { "bc1x_threshold", 0.56f },
+            { "geb7_bypass", 0.0f }, { "geb7_b50", 0.62f }, { "geb7_b120", 0.56f }, { "geb7_b400", 0.36f }, { "geb7_b500", 0.38f },
+            { "geb7_b800", 0.46f }, { "geb7_b4500", 0.66f }, { "geb7_b10000", 0.62f }, { "geb7_level", 0.50f },
+            { "ceb3_bypass", 0.0f }, { "ceb3_e_level", 0.42f }, { "ceb3_low_filter", 0.48f }, { "ceb3_rate", 0.32f }, { "ceb3_depth", 0.48f },
+            { "amp_enabled", 1.0f }, { "amp_model", 4.0f }, { "amp_bass_type", 2.0f }, { "amp_bass_shape", 1.0f },
+            { "amp_bass_blend", 0.35f }, { "amp_gain", 0.45f }, { "amp_bass", 0.56f }, { "amp_mid", 0.42f },
+            { "amp_bass_hi_mid", 0.58f }, { "amp_treble", 0.64f }, { "amp_master", 0.72f },
+            { "cab_enabled", 1.0f }, { "cab_model", 6.0f }, { "cab_low_cut", 35.0f }, { "cab_high_cut", 11500.0f }, { "fx_loop_mode", 0.0f }
+        },
+
+        // 28: Analog Sub-Synth (OC-2) (TU-3W + OC-2 + BC-1X + BB-1X + Katana-Bass Flat + 4x10 Modern Bass)
+        {
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::OC2) },
+            { "slot_2_id", slotVal(PID::BC1X) }, { "slot_3_id", slotVal(PID::BB1X) },
+            { "slot_4_id", slotVal(PID::Empty) }, { "slot_5_id", slotVal(PID::Empty) },
+            { "slot_6_id", slotVal(PID::Empty) }, { "slot_7_id", slotVal(PID::Empty) },
+            { "oc2_bypass", 0.0f }, { "oc2_direct_level", 0.32f }, { "oc2_oct1_level", 0.82f }, { "oc2_oct2_level", 0.25f },
+            { "bc1x_bypass", 0.0f }, { "bc1x_level", 0.56f }, { "bc1x_release", 0.45f }, { "bc1x_ratio", 0.50f }, { "bc1x_threshold", 0.52f },
+            { "bb1x_bypass", 0.0f }, { "bb1x_level", 0.54f }, { "bb1x_blend", 0.45f }, { "bb1x_low", 0.56f }, { "bb1x_high", 0.46f }, { "bb1x_drive", 0.38f },
+            { "amp_enabled", 1.0f }, { "amp_model", 4.0f }, { "amp_bass_type", 1.0f }, { "amp_bass_shape", 3.0f },
+            { "amp_bass_blend", 0.25f }, { "amp_gain", 0.40f }, { "amp_bass", 0.56f }, { "amp_mid", 0.50f },
+            { "amp_bass_hi_mid", 0.48f }, { "amp_treble", 0.50f }, { "amp_master", 0.70f },
+            { "cab_enabled", 1.0f }, { "cab_model", 6.0f }, { "cab_low_cut", 35.0f }, { "cab_high_cut", 10000.0f }, { "fx_loop_mode", 0.0f }
+        },
+
+        // 29: Rock Grind Bass (TU-3W + BC-1X + BB-1X + GEB-7 + Katana-Bass Modern + 4x10 Modern Bass)
+        {
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::BC1X) },
+            { "slot_2_id", slotVal(PID::BB1X) }, { "slot_3_id", slotVal(PID::GEB7) },
+            { "slot_4_id", slotVal(PID::Empty) }, { "slot_5_id", slotVal(PID::Empty) },
+            { "slot_6_id", slotVal(PID::Empty) }, { "slot_7_id", slotVal(PID::Empty) },
+            { "bc1x_bypass", 0.0f }, { "bc1x_level", 0.55f }, { "bc1x_release", 0.40f }, { "bc1x_ratio", 0.50f }, { "bc1x_threshold", 0.50f },
+            { "bb1x_bypass", 0.0f }, { "bb1x_level", 0.56f }, { "bb1x_blend", 0.62f }, { "bb1x_low", 0.56f }, { "bb1x_high", 0.58f }, { "bb1x_drive", 0.68f },
+            { "geb7_bypass", 0.0f }, { "geb7_b50", 0.54f }, { "geb7_b120", 0.56f }, { "geb7_b400", 0.52f }, { "geb7_b500", 0.54f },
+            { "geb7_b800", 0.62f }, { "geb7_b4500", 0.58f }, { "geb7_b10000", 0.50f }, { "geb7_level", 0.52f },
+            { "amp_enabled", 1.0f }, { "amp_model", 4.0f }, { "amp_bass_type", 2.0f }, { "amp_bass_shape", 2.0f },
+            { "amp_bass_blend", 0.30f }, { "amp_gain", 0.56f }, { "amp_bass", 0.55f }, { "amp_mid", 0.54f },
+            { "amp_bass_hi_mid", 0.60f }, { "amp_treble", 0.58f }, { "amp_master", 0.72f },
+            { "cab_enabled", 1.0f }, { "cab_model", 6.0f }, { "cab_low_cut", 35.0f }, { "cab_high_cut", 11000.0f }, { "fx_loop_mode", 0.0f }
         }
     }};
 
@@ -505,7 +610,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
         juce::StringArray{
             "TU-3W Only", "XS-1 Only", "CP-1X Only", "MO-2 Only", "BP-1W Only",
             "BD-2w Only", "PX-1 Only", "CE-2w Only", "DC-2W Only", "RT-2 Only",
-            "DM-2w Only", "RV-6 Only", "AC-2 Only", "All (Chain)"
+            "DM-2w Only", "RV-6 Only", "AC-2 Only", "BC-1X Only", "BB-1X Only",
+            "OC-2 Only", "GEB-7 Only", "CEB-3 Only", "All (Chain)"
         },
         kAllChainIdx));
 
@@ -848,13 +954,127 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
         "AC-2 Bypass",
         true));
 
-    // AMP & CAB + FX LOOP parameters (Katana Artist Gen 3 + Roland JC-120 + AC-22LX + Acoustic Singer Pro)
+    // BC-1X Bass Comp parameters
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "bc1x_level", 1 },
+        "BC-1X LEVEL",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.55f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "bc1x_release", 1 },
+        "BC-1X RELEASE",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.45f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "bc1x_ratio", 1 },
+        "BC-1X RATIO",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.45f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "bc1x_threshold", 1 },
+        "BC-1X THRESHOLD",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.50f));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "bc1x_bypass", 1 },
+        "BC-1X Bypass",
+        true));
+
+    // BB-1X Bass Driver parameters
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "bb1x_level", 1 },
+        "BB-1X LEVEL",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.55f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "bb1x_blend", 1 },
+        "BB-1X BLEND",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.55f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "bb1x_low", 1 },
+        "BB-1X LOW",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.50f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "bb1x_high", 1 },
+        "BB-1X HIGH",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.50f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "bb1x_drive", 1 },
+        "BB-1X DRIVE",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.45f));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "bb1x_bypass", 1 },
+        "BB-1X Bypass",
+        true));
+
+    // OC-2 Octave parameters
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "oc2_direct_level", 1 }, "OC-2 DIRECT LEVEL",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.70f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "oc2_oct1_level", 1 }, "OC-2 OCT 1",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.65f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "oc2_oct2_level", 1 }, "OC-2 OCT 2",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.35f));
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "oc2_bypass", 1 }, "OC-2 Bypass", true));
+
+    // GEB-7 Bass Equalizer parameters
+    static constexpr std::array<const char*, 7> kGeb7ParamIds {{
+        "geb7_b50", "geb7_b120", "geb7_b400", "geb7_b500", "geb7_b800", "geb7_b4500", "geb7_b10000"
+    }};
+    static constexpr std::array<const char*, 7> kGeb7ParamNames {{
+        "GEB-7 50 Hz", "GEB-7 120 Hz", "GEB-7 400 Hz", "GEB-7 500 Hz", "GEB-7 800 Hz", "GEB-7 4.5 kHz", "GEB-7 10 kHz"
+    }};
+    for (std::size_t b = 0; b < 7; ++b)
+    {
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID{ kGeb7ParamIds[b], 1 }, kGeb7ParamNames[b],
+            juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.50f));
+    }
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "geb7_level", 1 }, "GEB-7 LEVEL",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.50f));
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "geb7_bypass", 1 }, "GEB-7 Bypass", true));
+
+    // CEB-3 Bass Chorus parameters
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "ceb3_e_level", 1 }, "CEB-3 E.LEVEL",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.55f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "ceb3_low_filter", 1 }, "CEB-3 LOW FILTER",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.35f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "ceb3_rate", 1 }, "CEB-3 RATE",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.38f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "ceb3_depth", 1 }, "CEB-3 DEPTH",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.55f));
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "ceb3_bypass", 1 }, "CEB-3 Bypass", true));
+
+    // AMP & CAB + FX LOOP parameters (Katana Artist Gen 3 + Roland JC-120 + AC-22LX + Acoustic Singer Pro + Katana-Bass)
     params.push_back(std::make_unique<juce::AudioParameterBool>(
         juce::ParameterID{ "amp_enabled", 1 }, "Amp Enabled", false));
 
     params.push_back(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{ "amp_model", 1 }, "Amp Model",
-        juce::StringArray{ "Boss Katana Artist Gen 3", "Roland JC-120", "Boss AC-22LX", "Boss Acoustic Singer Pro" }, 0));
+        juce::StringArray{ "Boss Katana Artist Gen 3", "Roland JC-120", "Boss AC-22LX", "Boss Acoustic Singer Pro", "Boss Katana-Bass" }, 0));
 
     params.push_back(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{ "amp_voicing", 1 }, "Amp Voicing",
@@ -951,12 +1171,36 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
         juce::ParameterID{ "amp_anti_feedback", 1 }, "Anti-Feedback Notch",
         juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.00f));
 
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "amp_bass_type", 1 }, "Katana-Bass Type",
+        juce::StringArray{ "Vintage", "Flat", "Modern" }, 1));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "amp_bass_shape", 1 }, "Katana-Bass Shape",
+        juce::StringArray{ "Off", "Mid Scoop", "Bright", "Wide" }, 0));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "amp_bass_blend", 1 }, "Katana-Bass Blend",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.25f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "amp_bass_hi_mid", 1 }, "Katana-Bass Hi-Mid",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.50f));
+
     params.push_back(std::make_unique<juce::AudioParameterBool>(
         juce::ParameterID{ "cab_enabled", 1 }, "Cab Enabled", false));
 
     params.push_back(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{ "cab_model", 1 }, "Cab Model",
-        juce::StringArray{ "1x12 Waza Open-Back", "2x12 JC-120 Bright", "4x12 Vintage V30", "User IR", "Acoustic Full-Range (FRFR)" }, 0));
+        juce::StringArray{
+            "1x12 Waza Open-Back",
+            "2x12 JC-120 Bright",
+            "4x12 Vintage V30",
+            "User IR",
+            "Acoustic Full-Range (FRFR)",
+            "1x15 Vintage Bass",
+            "4x10 Modern Bass"
+        }, 0));
 
     params.push_back(std::make_unique<juce::AudioParameterFloat>(
         juce::ParameterID{ "cab_low_cut", 1 }, "Cab Low Cut",
@@ -975,7 +1219,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     // Modular 8-Slot Routing Parameters (slot_0_id .. slot_7_id)
     const juce::StringArray slotChoices {
         "Empty", "TU-3W", "XS-1", "CP-1X", "MO-2", "BP-1W",
-        "BD-2w", "PX-1", "CE-2w", "DC-2W", "RT-2", "DM-2w", "RV-6", "AC-2"
+        "BD-2w", "PX-1", "CE-2w", "DC-2W", "RT-2", "DM-2w", "RV-6", "AC-2",
+        "BC-1X", "BB-1X", "OC-2", "GEB-7", "CEB-3"
     };
 
     for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
@@ -1056,7 +1301,11 @@ void PresetManager::buildFactoryPresets()
         { "Guitar-to-Dreadnought (AC-22LX)",  "Acoustic Rigs", true, 22, {} },
         { "Jumbo 12-String Studio",           "Acoustic Rigs", true, 23, {} },
         { "Live Plugged Acoustic (Singer Pro)","Acoustic Rigs", true, 24, {} },
-        { "Ambient Acoustic Shimmer",         "Acoustic Rigs", true, 25, {} }
+        { "Ambient Acoustic Shimmer",         "Acoustic Rigs", true, 25, {} },
+        { "Vintage Motown P-Bass",            "Bass Rigs",     true, 26, {} },
+        { "Modern Slap & Punch",              "Bass Rigs",     true, 27, {} },
+        { "Analog Sub-Synth (OC-2)",          "Bass Rigs",     true, 28, {} },
+        { "Rock Grind Bass",                  "Bass Rigs",     true, 29, {} }
     };
 }
 

@@ -23,11 +23,16 @@ enum class PedalID : int
     DM2W  = 11,
     RV6   = 12,
     AC2   = 13,
-    Count = 14
+    BC1X  = 14,
+    BB1X  = 15,
+    OC2   = 16,
+    GEB7  = 17,
+    CEB3  = 18,
+    Count = 19
 };
 
 constexpr int kNumModularSlots = 8;
-constexpr int kNumPedalModels  = 13;
+constexpr int kNumPedalModels  = 18;
 
 constexpr std::array<const char*, kNumModularSlots> kSlotParamIds {{
     "slot_0_id",
@@ -77,7 +82,12 @@ constexpr std::array<PedalMetadata, kNumPedalModels> kPedalCatalog {{
     { PedalID::RT2,  "RT-2",  "RT-2 Rotary Ensemble",   "MODULATION",       "Rotary Horn/Drum Cabinet Sim",      "rt2_bypass",  0xffdbd0b4u, 0xff756541u },
     { PedalID::DM2W, "DM-2w", "DM-2w Analog Delay",     "DELAY & REVERB",   "BBD Warm Echo (Std 300 / Cust 800)","dm2wBypass",  0xffe6434au, 0xff851a1fu },
     { PedalID::RV6,  "RV-6",  "RV-6 Digital Reverb",    "DELAY & REVERB",   "5-Mode Studio Hall/Plate/Spring",   "rv6_bypass",  0xff9099a4u, 0xff454d58u },
-    { PedalID::AC2,  "AC-2",  "AC-2 Acoustic Simulator","ACOUSTIC",         "4-Mode Acoustic Guitar Simulator",  "ac2_bypass",  0xffe5a72eu, 0xff8a580bu }
+    { PedalID::AC2,  "AC-2",  "AC-2 Acoustic Simulator","ACOUSTIC",         "4-Mode Acoustic Guitar Simulator",  "ac2_bypass",  0xffe5a72eu, 0xff8a580bu },
+    { PedalID::BC1X, "BC-1X", "BC-1X Bass Comp",        "BASS",             "MDP Multiband Bass Compressor",     "bc1x_bypass", 0xff2bb872u, 0xff125433u },
+    { PedalID::BB1X, "BB-1X", "BB-1X Bass Driver",      "BASS",             "MDP Multiband Bass Preamp/Driver",  "bb1x_bypass", 0xff8c96a4u, 0xff2e343cu },
+    { PedalID::OC2,  "OC-2",  "OC-2 Octave",            "BASS",             "Analog Monophonic Sub-Octave",      "oc2_bypass",  0xff9e633du, 0xff52311du },
+    { PedalID::GEB7, "GEB-7", "GEB-7 Bass Equalizer",   "BASS",             "7-Band Bass Graphic Equalizer",     "geb7_bypass", 0xff8d949eu, 0xff4a4f56u },
+    { PedalID::CEB3, "CEB-3", "CEB-3 Bass Chorus",      "BASS",             "Crossover Stereo Bass Chorus",      "ceb3_bypass", 0xff7da4c4u, 0xff3b556bu }
 }};
 
 inline constexpr const PedalMetadata* getPedalMetadata(PedalID id) noexcept

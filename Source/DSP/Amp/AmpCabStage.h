@@ -2,6 +2,7 @@
 
 #include "BossAcousticAmps.h"
 #include "BossKatanaAmp.h"
+#include "BossKatanaBassAmp.h"
 #include "CabProcessor.h"
 #include "IAmpModel.h"
 #include "RolandJC120Amp.h"
@@ -66,6 +67,12 @@ struct AmpCabSettings
     float acResonance    = 0.50f; // Acoustic Resonance (0..1)
     float antiFeedback   = 0.00f; // Anti-Feedback Notch (0=Off, >0.05 sweeps 80..800 Hz, Q~10)
 
+    // Bass Amplifier (Boss Katana-Bass)
+    int bassType         = 1;     // 0=Vintage, 1=Flat, 2=Modern
+    int bassShape        = 0;     // 0=Off, 1=Mid Scoop, 2=Bright, 3=Wide
+    float bassBlend      = 0.25f; // Phase-coherent dry blend (0..1)
+    float bassHiMid      = 0.50f; // 4-band EQ Hi-Mid (1.2 kHz, 0..1)
+
     bool cabEnabled      = false;
     int cabModel         = 0;
     float lowCutHz       = 80.0f;
@@ -82,7 +89,7 @@ struct AmpCabSettings
 class AmpCabStage final
 {
 public:
-    static constexpr int kNumAmpModels = 4;
+    static constexpr int kNumAmpModels = 5;
 
     AmpCabStage();
 
@@ -104,6 +111,7 @@ public:
     RolandJC120Amp& getJC120() noexcept { return jc120; }
     BossAC22LXAmp& getAC22LX() noexcept { return ac22lx; }
     BossAcousticSingerAmp& getAcousticSinger() noexcept { return acousticSinger; }
+    BossKatanaBassAmp& getKatanaBass() noexcept { return katanaBass; }
 
 private:
     enum class Duck
@@ -122,6 +130,7 @@ private:
     RolandJC120Amp jc120;
     BossAC22LXAmp ac22lx;
     BossAcousticSingerAmp acousticSinger;
+    BossKatanaBassAmp katanaBass;
     CabProcessor cab;
 
     AmpCabSettings target;

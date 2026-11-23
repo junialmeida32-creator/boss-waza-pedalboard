@@ -4,6 +4,7 @@
 #include "UI/AmpCabPanelComponent.h"
 #include "UI/BD2LookAndFeel.h"
 #include "UI/FootswitchButton.h"
+#include "UI/GraphicEQSliderBank.h"
 #include "UI/LibraryDrawerComponent.h"
 #include "UI/ModularSlotComponents.h"
 #include "UI/PX1Components.h"
@@ -284,6 +285,38 @@ private:
     juce::Slider ac2ModeSlider;
     BossBD2Sim::UI::FootswitchButton ac2FootswitchButton;
 
+    // BC-1X Bass Comp controls
+    juce::Slider bc1xLevelSlider;
+    juce::Slider bc1xReleaseSlider;
+    juce::Slider bc1xRatioSlider;
+    juce::Slider bc1xThresholdSlider;
+    BossBD2Sim::UI::FootswitchButton bc1xFootswitchButton;
+
+    // BB-1X Bass Driver controls (4 knobs: LEVEL, BLEND, LOW/HIGH concentric, DRIVE)
+    juce::Slider bb1xLevelSlider;
+    juce::Slider bb1xBlendSlider;
+    juce::Slider bb1xLowSlider;
+    juce::Slider bb1xHighSlider;
+    juce::Slider bb1xDriveSlider;
+    BossBD2Sim::UI::FootswitchButton bb1xFootswitchButton;
+
+    // OC-2 Octave controls (3 knobs: OCT 2, OCT 1, DIRECT LEVEL)
+    juce::Slider oc2Oct2Slider;
+    juce::Slider oc2Oct1Slider;
+    juce::Slider oc2DirectSlider;
+    BossBD2Sim::UI::FootswitchButton oc2FootswitchButton;
+
+    // GEB-7 Bass Equalizer controls (7-band + LEVEL reusable fader bank)
+    BossBD2Sim::UI::GraphicEQSliderBank geb7SliderBank;
+    BossBD2Sim::UI::FootswitchButton geb7FootswitchButton;
+
+    // CEB-3 Bass Chorus controls (4 knobs: E.LEVEL, LOW FILTER, RATE, DEPTH)
+    juce::Slider ceb3ELevelSlider;
+    juce::Slider ceb3LowFilterSlider;
+    juce::Slider ceb3RateSlider;
+    juce::Slider ceb3DepthSlider;
+    BossBD2Sim::UI::FootswitchButton ceb3FootswitchButton;
+
     // APVTS Attachments
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> tu3wBypassAttachment;
 
@@ -351,6 +384,32 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ac2ModeAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> ac2BypassAttachment;
 
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> bc1xLevelAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> bc1xReleaseAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> bc1xRatioAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> bc1xThresholdAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bc1xBypassAttachment;
+
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> bb1xLevelAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> bb1xBlendAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> bb1xLowAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> bb1xHighAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> bb1xDriveAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bb1xBypassAttachment;
+
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> oc2Oct2Attachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> oc2Oct1Attachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> oc2DirectAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> oc2BypassAttachment;
+
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> geb7BypassAttachment;
+
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ceb3ELevelAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ceb3LowFilterAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ceb3RateAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ceb3DepthAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> ceb3BypassAttachment;
+
     // Cached 2x Retina studio backgrounds + stepped pedal chassis
     juce::Image tu3wChassisCache;
     juce::Image xs1ChassisCache;
@@ -365,6 +424,11 @@ private:
     juce::Image mo2ChassisCache;
     juce::Image rv6ChassisCache;
     juce::Image ac2ChassisCache;
+    juce::Image bc1xChassisCache;
+    juce::Image bb1xChassisCache;
+    juce::Image oc2ChassisCache;
+    juce::Image geb7ChassisCache;
+    juce::Image ceb3ChassisCache;
 
     int lastRoutingMode      = -1;
     bool lastTu3Bypassed     = true;
@@ -406,6 +470,17 @@ private:
     int lastAc2Mode          = -1;
     bool lastAc2Bypassed     = true;
     juce::String lastReadoutAc2;
+    bool lastBc1xBypassed    = true;
+    float lastBc1xGrDb       = 0.0f;
+    juce::String lastReadoutBc1x;
+    bool lastBb1xBypassed    = true;
+    juce::String lastReadoutBb1x;
+    bool lastOc2Bypassed     = true;
+    juce::String lastReadoutOc2;
+    bool lastGeb7Bypassed    = true;
+    juce::String lastReadoutGeb7;
+    bool lastCeb3Bypassed    = true;
+    juce::String lastReadoutCeb3;
     bool lastPresetDirty       = false;
     juce::String lastPresetDisplayText;
     int saveFeedbackTicks      = 0;
