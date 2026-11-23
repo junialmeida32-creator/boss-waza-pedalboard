@@ -529,7 +529,7 @@ private:
     BossBD2Sim::UI::AmpCabPanelComponent ampCabPanel;
 
     std::array<BossBD2Sim::PedalID, BossBD2Sim::kNumModularSlots> lastSlotIds {};
-    bool ampViewOpen          = true;
+    bool ampViewOpen          = false;
     int startupBannerTicks    = 90;
     bool windowTitleSynced    = false;
     bool lastAmpEnabled       = false;

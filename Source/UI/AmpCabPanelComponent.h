@@ -706,7 +706,7 @@ public:
                 liveReadoutText = juce::String("SOLO BOOST/DELAY: ") + (!cachedSoloOn ? "ON" : "OFF");
                 return;
             }
-            if (hitCircle(728.0f, 174.0f, 9.5f))
+            if (hitCircle(734.0f, 106.0f, 9.5f))
             {
                 triggerTapTempo("amp_solo_tap_ms", lastSoloTapMs, "SOLO DELAY TAP");
                 return;
@@ -808,9 +808,9 @@ public:
         if (cachedAmpModel == 0)
         {
             // Exact BOSS Katana Artist Gen 3 Front Panel geometry
-            ampTypeSlider.setBounds(100, 120, 46, 46);
-            gainSlider.setBounds(158, 120, 44, 44);
-            volumeSlider.setBounds(214, 120, 44, 44);
+            ampTypeSlider.setBounds(122, 122, 40, 40);
+            gainSlider.setBounds(166, 120, 42, 42);
+            volumeSlider.setBounds(216, 120, 42, 42);
 
             bassSlider.setBounds(272, 120, 44, 44);
             midSlider.setBounds(318, 120, 44, 44);
@@ -1172,7 +1172,7 @@ private:
         }
 
         drawPanelLedButton(g, 747.0f, 82.0f, cachedSoloOn,    juce::Colour(0xffff9a22));
-        drawPanelLedButton(g, 728.0f, 174.0f, cachedSoloOn,   juce::Colour(0xffff3228), 6.2f);
+        drawPanelLedButton(g, 734.0f, 106.0f, cachedSoloOn,   juce::Colour(0xffff3228), 6.0f);
         drawPanelLedButton(g, 804.0f, 82.0f, cachedLineOutOn, juce::Colour(0xffff3828));
         drawPanelLedButton(g, 864.0f, 82.0f, cachedGlobalEqOn,juce::Colour(0xff2ee86c));
 
@@ -2143,20 +2143,20 @@ private:
 
         // --- Section 2: AMPLIFIER ---
         drawSmallLabel("VARIATION", 122.0f, 58.0f);
-        drawSmallLabel("AMP TYPE",  122.0f, 104.0f);
-        drawSmallLabel("GAIN",      180.0f, 104.0f);
+        drawSmallLabel("AMP TYPE",  142.0f, 104.0f);
+        drawSmallLabel("GAIN",      187.0f, 104.0f);
         drawSmallLabel("BLOOM",     238.0f, 58.0f);
-        drawSmallLabel("VOLUME",    238.0f, 104.0f);
+        drawSmallLabel("VOLUME",    237.0f, 104.0f);
 
         // AMP TYPE radial markings (ACOUSTIC, CLEAN, PUSHED, CRUNCH, LEAD, BROWN)
         g.setColour(ink.withAlpha(0.85f));
-        g.setFont(juce::Font(juce::FontOptions(6.4f).withStyle("Bold")));
-        g.drawText("ACOUSTIC", static_cast<int>(97.0f + ox), static_cast<int>(114.0f + oy), 34, 8, juce::Justification::centredLeft, false);
-        g.drawText("CLEAN",    static_cast<int>(96.0f + ox), static_cast<int>(126.0f + oy), 26, 8, juce::Justification::centredLeft, false);
-        g.drawText("PUSHED",   static_cast<int>(96.0f + ox), static_cast<int>(138.0f + oy), 28, 8, juce::Justification::centredLeft, false);
-        g.drawText("CRUNCH",   static_cast<int>(96.0f + ox), static_cast<int>(150.0f + oy), 28, 8, juce::Justification::centredLeft, false);
-        g.drawText("LEAD",     static_cast<int>(100.0f + ox),static_cast<int>(164.0f + oy), 24, 8, juce::Justification::centredLeft, false);
-        g.drawText("BROWN",    static_cast<int>(126.0f + ox),static_cast<int>(166.0f + oy), 28, 8, juce::Justification::centredLeft, false);
+        g.setFont(juce::Font(juce::FontOptions(5.8f).withStyle("Bold")));
+        g.drawFittedText("ACOUSTIC", static_cast<int>(98.0f + ox),  static_cast<int>(113.0f + oy), 36, 8, juce::Justification::centredLeft,  1, 0.72f);
+        g.drawFittedText("CLEAN",    static_cast<int>(97.0f + ox),  static_cast<int>(125.0f + oy), 25, 8, juce::Justification::centredRight, 1, 0.72f);
+        g.drawFittedText("PUSHED",   static_cast<int>(97.0f + ox),  static_cast<int>(137.0f + oy), 25, 8, juce::Justification::centredRight, 1, 0.72f);
+        g.drawFittedText("CRUNCH",   static_cast<int>(97.0f + ox),  static_cast<int>(149.0f + oy), 25, 8, juce::Justification::centredRight, 1, 0.72f);
+        g.drawFittedText("LEAD",     static_cast<int>(99.0f + ox),  static_cast<int>(161.0f + oy), 25, 8, juce::Justification::centredRight, 1, 0.72f);
+        g.drawFittedText("BROWN",    static_cast<int>(128.0f + ox), static_cast<int>(165.0f + oy), 28, 8, juce::Justification::centred,      1, 0.72f);
         drawSectionFooter("AMPLIFIER", 98.0f, 265.0f);
 
         // --- Section 3: EQUALIZER ---
@@ -2217,8 +2217,8 @@ private:
 
         // --- Section 6: SOLO ---
         drawSmallLabel("SOLO",        747.0f, 58.0f, 36.0f);
-        drawSmallLabel("TAP",         728.0f, 156.0f, 22.0f);
-        drawSmallLabel("DELAY/LEVEL", 747.0f, 169.0f, 52.0f);
+        drawSmallLabel("TAP",         752.0f, 101.0f, 22.0f);
+        drawSmallLabel("DELAY/LEVEL", 747.0f, 169.0f, 54.0f);
         drawSectionFooter("SOLO", 720.0f, 774.0f);
 
         // --- Section 7: LINE OUT & AIR FEEL ---
