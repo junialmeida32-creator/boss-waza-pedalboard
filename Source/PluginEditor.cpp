@@ -114,32 +114,69 @@ float getBossGlyphAdvance(juce::juce_wchar c, float capH) noexcept
     switch (c)
     {
         case ' ': return capH * 0.45f;
+        case '.': return capH * 0.22f;
         case '-': return capH * 0.48f;
+        case '/': return capH * 0.56f;
         case 'i':
         case 'l': return capH * 0.16f;
+        case 'j': return capH * 0.34f;
+        case 'I': return capH * 0.24f;
+        case '1': return capH * 0.46f;
+        case 'f':
         case 't': return capH * 0.50f;
         case 'r': return capH * 0.52f;
+        case 'k':
+        case 'x':
+        case 'z': return capH * 0.72f;
         case 'v': return capH * 0.74f;
         case 's': return capH * 0.76f;
         case 'a':
         case 'b':
+        case 'c':
+        case 'd':
         case 'e':
+        case 'g':
+        case 'h':
         case 'n':
         case 'o':
+        case 'p':
+        case 'q':
         case 'u':
         case 'y': return capH * 0.78f;
         case 'E':
+        case 'F':
+        case 'J':
+        case 'L':
+        case 'P':
         case 'T':
         case 'V':
+        case 'Z':
+        case '0':
         case '2':
-        case '6': return capH * 0.82f;
-        case 'R': return capH * 0.86f;
+        case '3':
+        case '4':
+        case '5':
+        case '6':
+        case '7':
+        case '8':
+        case '9': return capH * 0.82f;
+        case 'B':
+        case 'G':
+        case 'H':
+        case 'K':
+        case 'N':
+        case 'R':
+        case 'U':
+        case 'X':
+        case 'Y':
         case 'A':
         case 'S': return capH * 0.86f;
         case 'C':
-        case 'D': return capH * 0.88f;
+        case 'D':
+        case 'Q': return capH * 0.88f;
         case 'O': return capH * 0.90f;
         case 'M': return capH * 0.96f;
+        case 'W':
         case 'w': return capH * 1.05f;
         case 'm': return capH * 1.12f;
         default:  return capH * 0.75f;
@@ -488,6 +525,345 @@ void drawBossGlyph(juce::Graphics& g,
             p.lineTo(x0 + w, bot + capH * 0.22f);
             p.lineTo(x0 + w - r, bot + capH * 0.30f);
             p.lineTo(x0 + r, bot + capH * 0.30f);
+            break;
+        }
+        case '.':
+        {
+            const float dotD = strokeW * 1.15f;
+            g.fillEllipse(x0 + w * 0.5f - dotD * 0.5f, bot - dotD * 0.65f, dotD, dotD);
+            return;
+        }
+        case '/':
+            p.startNewSubPath(x0 + w * 0.10f, bot);
+            p.lineTo(x0 + w * 0.90f, y);
+            break;
+        case 'B':
+        {
+            const float r = capH * 0.14f;
+            p.startNewSubPath(x0, bot);
+            p.lineTo(x0, y);
+            p.lineTo(x0 + w - r, y);
+            p.lineTo(x0 + w, y + r);
+            p.lineTo(x0 + w, mid - r * 0.4f);
+            p.lineTo(x0 + w - r, mid);
+            p.lineTo(x0, mid);
+            p.startNewSubPath(x0 + w - r, mid);
+            p.lineTo(x0 + w, mid + r * 0.4f);
+            p.lineTo(x0 + w, bot - r);
+            p.lineTo(x0 + w - r, bot);
+            p.lineTo(x0, bot);
+            break;
+        }
+        case 'F':
+        {
+            const float r = capH * 0.13f;
+            p.startNewSubPath(x0 + w, y);
+            p.lineTo(x0 + r, y);
+            p.lineTo(x0, y + r);
+            p.lineTo(x0, bot);
+            p.startNewSubPath(x0, mid);
+            p.lineTo(x0 + w * 0.84f, mid);
+            break;
+        }
+        case 'G':
+        {
+            const float r = capH * 0.16f;
+            p.startNewSubPath(x0 + w, y + r);
+            p.lineTo(x0 + w - r, y);
+            p.lineTo(x0 + r, y);
+            p.lineTo(x0, y + r);
+            p.lineTo(x0, bot - r);
+            p.lineTo(x0 + r, bot);
+            p.lineTo(x0 + w - r, bot);
+            p.lineTo(x0 + w, bot - r);
+            p.lineTo(x0 + w, mid + capH * 0.04f);
+            p.lineTo(x0 + w * 0.54f, mid + capH * 0.04f);
+            break;
+        }
+        case 'H':
+            p.startNewSubPath(x0, y);
+            p.lineTo(x0, bot);
+            p.startNewSubPath(x0 + w, y);
+            p.lineTo(x0 + w, bot);
+            p.startNewSubPath(x0, mid);
+            p.lineTo(x0 + w, mid);
+            break;
+        case 'I':
+            p.startNewSubPath(x0 + w * 0.5f, y);
+            p.lineTo(x0 + w * 0.5f, bot);
+            break;
+        case 'J':
+        {
+            const float r = capH * 0.14f;
+            p.startNewSubPath(x0 + w, y);
+            p.lineTo(x0 + w, bot - r);
+            p.lineTo(x0 + w - r, bot);
+            p.lineTo(x0 + r, bot);
+            p.lineTo(x0, bot - r);
+            break;
+        }
+        case 'K':
+            p.startNewSubPath(x0, y);
+            p.lineTo(x0, bot);
+            p.startNewSubPath(x0 + w, y);
+            p.lineTo(x0 + w * 0.12f, mid);
+            p.lineTo(x0 + w, bot);
+            break;
+        case 'L':
+        {
+            const float r = capH * 0.12f;
+            p.startNewSubPath(x0, y);
+            p.lineTo(x0, bot - r);
+            p.lineTo(x0 + r, bot);
+            p.lineTo(x0 + w, bot);
+            break;
+        }
+        case 'N':
+            p.startNewSubPath(x0, bot);
+            p.lineTo(x0, y);
+            p.lineTo(x0 + w, bot);
+            p.lineTo(x0 + w, y);
+            break;
+        case 'P':
+        {
+            const float r = capH * 0.15f;
+            p.startNewSubPath(x0, bot);
+            p.lineTo(x0, y);
+            p.lineTo(x0 + w - r, y);
+            p.lineTo(x0 + w, y + r);
+            p.lineTo(x0 + w, mid - r * 0.4f);
+            p.lineTo(x0 + w - r, mid);
+            p.lineTo(x0, mid);
+            break;
+        }
+        case 'Q':
+            p.addRoundedRectangle(x0, y, w, capH, capH * 0.20f);
+            p.startNewSubPath(x0 + w * 0.58f, mid + capH * 0.16f);
+            p.lineTo(x0 + w * 1.02f, bot + capH * 0.08f);
+            break;
+        case 'U':
+        {
+            const float r = capH * 0.16f;
+            p.startNewSubPath(x0, y);
+            p.lineTo(x0, bot - r);
+            p.lineTo(x0 + r, bot);
+            p.lineTo(x0 + w - r, bot);
+            p.lineTo(x0 + w, bot - r);
+            p.lineTo(x0 + w, y);
+            break;
+        }
+        case 'W':
+        {
+            const float r  = capH * 0.12f;
+            const float mx = x0 + w * 0.50f;
+            p.startNewSubPath(x0, y);
+            p.lineTo(x0, bot - r);
+            p.lineTo(x0 + r, bot);
+            p.lineTo(mx - r * 0.6f, bot);
+            p.lineTo(mx, bot - r);
+            p.lineTo(mx, y + capH * 0.24f);
+            p.startNewSubPath(mx, bot - r);
+            p.lineTo(mx + r * 0.6f, bot);
+            p.lineTo(x0 + w - r, bot);
+            p.lineTo(x0 + w, bot - r);
+            p.lineTo(x0 + w, y);
+            break;
+        }
+        case 'X':
+            p.startNewSubPath(x0, y);
+            p.lineTo(x0 + w, bot);
+            p.startNewSubPath(x0 + w, y);
+            p.lineTo(x0, bot);
+            break;
+        case 'Y':
+            p.startNewSubPath(x0, y);
+            p.lineTo(x0 + w * 0.50f, mid);
+            p.lineTo(x0 + w, y);
+            p.startNewSubPath(x0 + w * 0.50f, mid);
+            p.lineTo(x0 + w * 0.50f, bot);
+            break;
+        case 'Z':
+            p.startNewSubPath(x0, y);
+            p.lineTo(x0 + w, y);
+            p.lineTo(x0, bot);
+            p.lineTo(x0 + w, bot);
+            break;
+        case 'd':
+        {
+            const float r = capH * 0.12f;
+            p.startNewSubPath(x0 + w, y);
+            p.lineTo(x0 + w, bot);
+            p.startNewSubPath(x0 + w, xh);
+            p.lineTo(x0 + r, xh);
+            p.lineTo(x0, xh + r);
+            p.lineTo(x0, bot - r);
+            p.lineTo(x0 + r, bot);
+            p.lineTo(x0 + w, bot);
+            break;
+        }
+        case 'f':
+        {
+            const float r  = capH * 0.10f;
+            const float sx = x0 + w * 0.34f;
+            p.startNewSubPath(x0 + w, y);
+            p.lineTo(sx + r, y);
+            p.lineTo(sx, y + r);
+            p.lineTo(sx, bot);
+            p.startNewSubPath(x0, xh);
+            p.lineTo(x0 + w * 0.88f, xh);
+            break;
+        }
+        case 'g':
+        {
+            const float r = capH * 0.12f;
+            p.addRoundedRectangle(x0, xh, w, bot - xh, r);
+            p.startNewSubPath(x0 + w, xh);
+            p.lineTo(x0 + w, bot + capH * 0.22f);
+            p.lineTo(x0 + w - r, bot + capH * 0.30f);
+            p.lineTo(x0 + r, bot + capH * 0.30f);
+            break;
+        }
+        case 'h':
+        {
+            const float r = capH * 0.12f;
+            p.startNewSubPath(x0, y);
+            p.lineTo(x0, bot);
+            p.startNewSubPath(x0, xh);
+            p.lineTo(x0 + w - r, xh);
+            p.lineTo(x0 + w, xh + r);
+            p.lineTo(x0 + w, bot);
+            break;
+        }
+        case 'j':
+        {
+            const float r    = capH * 0.10f;
+            const float cx   = x0 + w * 0.72f;
+            const float dotD = strokeW * 1.15f;
+            g.fillEllipse(cx - dotD * 0.5f, y, dotD, dotD);
+            p.startNewSubPath(cx, xh);
+            p.lineTo(cx, bot + capH * 0.20f);
+            p.lineTo(cx - r, bot + capH * 0.28f);
+            p.lineTo(x0, bot + capH * 0.28f);
+            break;
+        }
+        case 'k':
+            p.startNewSubPath(x0, y);
+            p.lineTo(x0, bot);
+            p.startNewSubPath(x0 + w, xh);
+            p.lineTo(x0 + w * 0.14f, xmid);
+            p.lineTo(x0 + w, bot);
+            break;
+        case 'p':
+        {
+            const float r = capH * 0.12f;
+            p.startNewSubPath(x0, xh);
+            p.lineTo(x0, bot + capH * 0.28f);
+            p.startNewSubPath(x0, xh);
+            p.lineTo(x0 + w - r, xh);
+            p.lineTo(x0 + w, xh + r);
+            p.lineTo(x0 + w, bot - r);
+            p.lineTo(x0 + w - r, bot);
+            p.lineTo(x0, bot);
+            break;
+        }
+        case 'q':
+        {
+            const float r = capH * 0.12f;
+            p.startNewSubPath(x0 + w, xh);
+            p.lineTo(x0 + w, bot + capH * 0.28f);
+            p.startNewSubPath(x0 + w, xh);
+            p.lineTo(x0 + r, xh);
+            p.lineTo(x0, xh + r);
+            p.lineTo(x0, bot - r);
+            p.lineTo(x0 + r, bot);
+            p.lineTo(x0 + w, bot);
+            break;
+        }
+        case 'x':
+            p.startNewSubPath(x0, xh);
+            p.lineTo(x0 + w, bot);
+            p.startNewSubPath(x0 + w, xh);
+            p.lineTo(x0, bot);
+            break;
+        case 'z':
+            p.startNewSubPath(x0, xh);
+            p.lineTo(x0 + w, xh);
+            p.lineTo(x0, bot);
+            p.lineTo(x0 + w, bot);
+            break;
+        case '0':
+            p.addRoundedRectangle(x0, y, w, capH, capH * 0.20f);
+            break;
+        case '1':
+            p.startNewSubPath(x0 + w * 0.18f, y + capH * 0.18f);
+            p.lineTo(x0 + w * 0.56f, y);
+            p.lineTo(x0 + w * 0.56f, bot);
+            break;
+        case '3':
+        {
+            const float r = capH * 0.14f;
+            p.startNewSubPath(x0, y + r * 0.7f);
+            p.lineTo(x0 + r, y);
+            p.lineTo(x0 + w - r, y);
+            p.lineTo(x0 + w, y + r);
+            p.lineTo(x0 + w, mid - r * 0.4f);
+            p.lineTo(x0 + w - r, mid);
+            p.lineTo(x0 + w * 0.28f, mid);
+            p.startNewSubPath(x0 + w - r, mid);
+            p.lineTo(x0 + w, mid + r * 0.4f);
+            p.lineTo(x0 + w, bot - r);
+            p.lineTo(x0 + w - r, bot);
+            p.lineTo(x0 + r, bot);
+            p.lineTo(x0, bot - r * 0.7f);
+            break;
+        }
+        case '4':
+            p.startNewSubPath(x0 + w * 0.74f, bot);
+            p.lineTo(x0 + w * 0.74f, y);
+            p.lineTo(x0, y + capH * 0.65f);
+            p.lineTo(x0 + w, y + capH * 0.65f);
+            break;
+        case '5':
+        {
+            const float r = capH * 0.14f;
+            p.startNewSubPath(x0 + w, y);
+            p.lineTo(x0, y);
+            p.lineTo(x0, mid - capH * 0.04f);
+            p.lineTo(x0 + w - r, mid - capH * 0.04f);
+            p.lineTo(x0 + w, mid + r * 0.5f);
+            p.lineTo(x0 + w, bot - r);
+            p.lineTo(x0 + w - r, bot);
+            p.lineTo(x0 + r, bot);
+            p.lineTo(x0, bot - r);
+            break;
+        }
+        case '7':
+            p.startNewSubPath(x0, y);
+            p.lineTo(x0 + w, y);
+            p.lineTo(x0 + w * 0.34f, bot);
+            break;
+        case '8':
+        {
+            const float r = capH * 0.14f;
+            p.addRoundedRectangle(x0, y, w, capH * 0.50f, r);
+            p.addRoundedRectangle(x0, mid, w, capH * 0.50f, r);
+            break;
+        }
+        case '9':
+        {
+            const float r    = capH * 0.14f;
+            const float mid9 = y + capH * 0.52f;
+            p.startNewSubPath(x0 + w * 0.08f, bot - r * 0.6f);
+            p.lineTo(x0 + r, bot);
+            p.lineTo(x0 + w - r, bot);
+            p.lineTo(x0 + w, bot - r);
+            p.lineTo(x0 + w, y + r);
+            p.lineTo(x0 + w - r, y);
+            p.lineTo(x0 + r, y);
+            p.lineTo(x0, y + r);
+            p.lineTo(x0, mid9 - r);
+            p.lineTo(x0 + r, mid9);
+            p.lineTo(x0 + w, mid9);
             break;
         }
         default:
@@ -2939,29 +3315,26 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
     }
     else if (theme.type == PedalVisualType::AC2)
     {
-        // Classic amber/gold-orange metallic upper recessed panel with crisp black ink
+        // AC-2 Acoustic Simulator: black recessed control plate
         const juce::Rectangle<float> acPlate(68.0f, 62.0f + yOff, 304.0f, 224.0f);
-        juce::ColourGradient acPlateGrad(
-            theme.upperTop, acPlate.getX(), acPlate.getY(),
-            theme.upperBot, acPlate.getX(), acPlate.getBottom(),
-            false);
-        g.setGradientFill(acPlateGrad);
+        g.setColour(juce::Colour(0xff14161a));
         g.fillRoundedRectangle(acPlate, 7.0f);
         g.setColour(juce::Colour(0x88000000));
         g.drawRoundedRectangle(acPlate, 7.0f, 1.2f);
         g.setColour(juce::Colour(0x38ffffff));
         g.drawRoundedRectangle(acPlate.expanded(0.8f), 7.5f, 0.8f);
 
+        const juce::Colour acPlateInk(0xfff4f7fb);
         const juce::Colour acInk = theme.silkscreen;
-        g.setColour(acInk);
-        g.setFont(juce::Font(juce::FontOptions(11.0f).withStyle("Bold")));
-        g.drawText("CHECK", 180, 65 + static_cast<int>(yOff), 80, 14, juce::Justification::centred, false);
+        g.setColour(acPlateInk);
+        g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
+        g.drawText("CHECK", 180, 62 + static_cast<int>(yOff), 80, 12, juce::Justification::centred, false);
 
-        // 4 inline knob headers above LEVEL / TOP / BODY / MODE
+        // 4 inline knob headers above LEVEL / BODY / TOP / MODE
         g.setFont(juce::Font(juce::FontOptions(11.8f).withStyle("Bold")));
         g.drawFittedText("LEVEL", 76,  117 + static_cast<int>(yOff), 66, 15, juce::Justification::centred, 1, 0.90f);
-        g.drawFittedText("TOP",   148, 117 + static_cast<int>(yOff), 66, 15, juce::Justification::centred, 1, 0.90f);
-        g.drawFittedText("BODY",  220, 117 + static_cast<int>(yOff), 66, 15, juce::Justification::centred, 1, 0.90f);
+        g.drawFittedText("BODY",  148, 117 + static_cast<int>(yOff), 66, 15, juce::Justification::centred, 1, 0.90f);
+        g.drawFittedText("TOP",   220, 117 + static_cast<int>(yOff), 66, 15, juce::Justification::centred, 1, 0.90f);
         g.drawFittedText("MODE",  292, 102 + static_cast<int>(yOff), 66, 15, juce::Justification::centred, 1, 0.90f);
 
         // 4 MODE radial tick labels around MODE rotary switch (STANDARD, JUMBO, ENHANCE, PIEZO)
@@ -2996,14 +3369,14 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
             }
         }
 
-        // Central amber step strip: <- G.AMP OUT / <- LINE OUT (left), INPUT <- (right), Acoustic Simulator / AC-2
+        // Central amber step strip: <- E.G. OUT / <- OUTPUT (left), INPUT <- (right), Acoustic Simulator / AC-2
         g.setColour(acInk);
         g.setFont(juce::Font(juce::FontOptions(13.0f).withStyle("Bold")));
         drawRoundedLeftArrow(g, 62.0f, 78.0f, 325.0f + yOff);
-        g.drawFittedText("G.AMP OUT", 82, 317 + static_cast<int>(yOff), 82, 16, juce::Justification::centredLeft, 1, 0.88f);
+        g.drawFittedText("E.G. OUT", 82, 317 + static_cast<int>(yOff), 82, 16, juce::Justification::centredLeft, 1, 0.88f);
 
         drawRoundedLeftArrow(g, 62.0f, 78.0f, 348.5f + yOff);
-        g.drawFittedText("LINE OUT", 82, 340 + static_cast<int>(yOff), 82, 16, juce::Justification::centredLeft, 1, 0.88f);
+        g.drawFittedText("OUTPUT", 82, 340 + static_cast<int>(yOff), 82, 16, juce::Justification::centredLeft, 1, 0.88f);
 
         g.drawFittedText("INPUT", 282, 326 + static_cast<int>(yOff), 60, 16, juce::Justification::centredRight, 1, 0.90f);
         drawRoundedLeftArrow(g, 348.0f, 364.0f, 334.0f + yOff);
@@ -3029,8 +3402,8 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
 
         const juce::Colour plateInk(0xff101418);
         g.setColour(plateInk);
-        g.setFont(juce::Font(juce::FontOptions(11.0f).withStyle("Bold")));
-        g.drawText("CHECK", 180, 65 + static_cast<int>(yOff), 80, 14, juce::Justification::centred, false);
+        g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
+        g.drawText("CHECK", 180, 63 + static_cast<int>(yOff), 80, 12, juce::Justification::centred, false);
 
         g.setFont(juce::Font(juce::FontOptions(10.2f).withStyle("Bold")));
         g.drawFittedText("LEVEL",     66,  102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.85f);
@@ -3050,19 +3423,21 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         }
 
         // Gain Reduction LED pill bezel (-40 to -1 dB)
-        const juce::Rectangle<float> meterBezel(122.0f, 222.0f + yOff, 196.0f, 22.0f);
+        const juce::Rectangle<float> meterBezel(112.0f, 222.0f + yOff, 216.0f, 22.0f);
         g.setColour(juce::Colour(0xff0d1015));
         g.fillRoundedRectangle(meterBezel, 11.0f);
         g.setColour(juce::Colour(0x99ffffff));
         g.drawRoundedRectangle(meterBezel, 11.0f, 1.0f);
 
         g.setColour(plateInk);
-        g.setFont(juce::Font(juce::FontOptions(9.5f).withStyle("Bold")));
-        g.drawText("-40",   122, 247 + static_cast<int>(yOff), 26, 12, juce::Justification::centred, false);
-        g.drawText("-30",   156, 247 + static_cast<int>(yOff), 26, 12, juce::Justification::centred, false);
-        g.drawText("-15",   216, 247 + static_cast<int>(yOff), 26, 12, juce::Justification::centred, false);
-        g.drawText("-6",    248, 247 + static_cast<int>(yOff), 22, 12, juce::Justification::centred, false);
-        g.drawText("-1 dB", 274, 247 + static_cast<int>(yOff), 38, 12, juce::Justification::centred, false);
+        g.setFont(juce::Font(juce::FontOptions(8.8f).withStyle("Bold")));
+        g.drawText("-40",   112, 209 + static_cast<int>(yOff), 28, 11, juce::Justification::centred, false);
+        g.drawText("-30",   150, 209 + static_cast<int>(yOff), 28, 11, juce::Justification::centred, false);
+        g.drawText("-15",   216, 209 + static_cast<int>(yOff), 28, 11, juce::Justification::centred, false);
+        g.drawText("-6",    254, 209 + static_cast<int>(yOff), 24, 11, juce::Justification::centred, false);
+        g.drawText("-1 dB", 286, 209 + static_cast<int>(yOff), 38, 11, juce::Justification::centred, false);
+        g.setFont(juce::Font(juce::FontOptions(9.2f).withStyle("Bold")));
+        g.drawText("GAIN REDUCTION", 112, 248 + static_cast<int>(yOff), 216, 13, juce::Justification::centred, false);
 
         // Lower emerald body silkscreen (no Waza badge, no pill in step)
         g.setColour(theme.silkscreen);
@@ -3092,16 +3467,16 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
 
         const juce::Colour plateInk(0xff101418);
         g.setColour(plateInk);
-        g.setFont(juce::Font(juce::FontOptions(11.0f).withStyle("Bold")));
-        g.drawText("CHECK", 180, 65 + static_cast<int>(yOff), 80, 14, juce::Justification::centred, false);
+        g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
+        g.drawText("CHECK", 180, 63 + static_cast<int>(yOff), 80, 12, juce::Justification::centred, false);
 
+        // 4 knobs: DAMP, THRESHOLD, DECAY, MODE (MODE label below 4th knob)
         g.setFont(juce::Font(juce::FontOptions(10.2f).withStyle("Bold")));
-        g.drawFittedText("THRESHOLD", 62,  102 + static_cast<int>(yOff), 78, 14, juce::Justification::centred, 1, 0.80f);
-        g.drawFittedText("DECAY",     143, 102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.85f);
-        g.drawFittedText("DAMP",      220, 102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.85f);
-        g.drawFittedText("MODE",      297, 102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.85f);
+        g.drawFittedText("DAMP",      66,  102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.85f);
+        g.drawFittedText("THRESHOLD", 139, 102 + static_cast<int>(yOff), 78, 14, juce::Justification::centred, 1, 0.80f);
+        g.drawFittedText("DECAY",     220, 102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.85f);
 
-        for (float kx : { 101.0f, 178.0f, 255.0f, 332.0f })
+        for (float kx : { 101.0f, 178.0f, 255.0f })
         {
             const float ky = 154.0f + yOff;
             for (float angle : { -2.35619f, 2.35619f })
@@ -3111,11 +3486,27 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
                 g.fillEllipse(dx - 2.0f, dy - 2.0f, 4.0f, 4.0f);
             }
         }
-        g.setFont(juce::Font(juce::FontOptions(8.6f).withStyle("Bold")));
-        g.drawText("REDUC", 332 - 22, 188 + static_cast<int>(yOff), 44, 10, juce::Justification::centred, false);
-        g.drawText("GATE",  332 + 18, 214 + static_cast<int>(yOff), 30, 10, juce::Justification::centredLeft, false);
 
-        const juce::Rectangle<float> meterBezel(122.0f, 222.0f + yOff, 196.0f, 22.0f);
+        // MODE stair-step labels above 4th knob (GATE, REDUCTION, MUTE) + MODE below
+        {
+            const float mx = 332.0f;
+            const float my = 154.0f + yOff;
+            g.setFont(juce::Font(juce::FontOptions(7.6f).withStyle("Bold")));
+            g.drawText("REDUCTION", 300, 86 + static_cast<int>(yOff), 64, 10, juce::Justification::centred, false);
+            g.drawText("GATE",      284, 102 + static_cast<int>(yOff), 34, 10, juce::Justification::centredLeft, false);
+            g.drawText("MUTE",      344, 102 + static_cast<int>(yOff), 30, 10, juce::Justification::centredRight, false);
+
+            // Thin stair-step pointer lines to 3 positions
+            g.drawLine(mx, 97.0f + yOff, mx, my - 35.0f, 1.0f);
+            g.drawLine(298.0f, 113.0f + yOff, mx - 25.0f, my - 24.0f, 1.0f);
+            g.drawLine(362.0f, 113.0f + yOff, mx + 25.0f, my - 24.0f, 1.0f);
+
+            g.setFont(juce::Font(juce::FontOptions(10.2f).withStyle("Bold")));
+            g.drawFittedText("MODE", 297, 198 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.85f);
+        }
+
+        // REDUCTION 11-LED bar centered under first 3 knobs
+        const juce::Rectangle<float> meterBezel(80.0f, 222.0f + yOff, 196.0f, 22.0f);
         g.setColour(juce::Colour(0xff0d1015));
         g.fillRoundedRectangle(meterBezel, 11.0f);
         g.setColour(juce::Colour(0x99ffffff));
@@ -3123,18 +3514,24 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
 
         g.setColour(plateInk);
         g.setFont(juce::Font(juce::FontOptions(9.5f).withStyle("Bold")));
-        g.drawText("KEY", 66, 252 + static_cast<int>(yOff), 40, 14, juce::Justification::centredLeft, false);
-        g.drawText("REDUCTION", 122, 247 + static_cast<int>(yOff), 196, 12, juce::Justification::centred, false);
+        g.drawText("REDUCTION", 80, 247 + static_cast<int>(yOff), 196, 12, juce::Justification::centred, false);
 
+        // Dual side jacks: left <- SEND (top) & <- OUTPUT (bottom); right RETURN <- (top) & INPUT <- (bottom)
         g.setColour(theme.silkscreen);
-        g.setFont(juce::Font(juce::FontOptions(12.0f).withStyle("Bold")));
-        drawRoundedLeftArrow(g, 66.0f, 83.0f, 333.0f + yOff);
-        g.drawText("OUTPUT", 87, 326 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, false);
-        g.drawText("INPUT", 296, 326 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, false);
-        drawRoundedLeftArrow(g, 354.0f, 371.0f, 333.0f + yOff);
+        g.setFont(juce::Font(juce::FontOptions(11.5f).withStyle("Bold")));
+        drawRoundedLeftArrow(g, 66.0f, 83.0f, 323.0f + yOff);
+        g.drawText("SEND", 87, 316 + static_cast<int>(yOff), 58, 14, juce::Justification::centredLeft, false);
+        drawRoundedLeftArrow(g, 66.0f, 83.0f, 344.0f + yOff);
+        g.drawText("OUTPUT", 87, 337 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, false);
 
-        drawBossGeometricText(g, "Noise Suppressor", 78.0f,  366.0f + yOff, 20.5f, 4.0f, theme.silkscreen, juce::Justification::centredLeft, 284.0f);
-        drawBossGeometricText(g, "NS-1X",            220.0f, 405.0f + yOff, 17.5f, 3.5f, theme.silkscreen, juce::Justification::centredRight, 138.0f);
+        g.drawText("RETURN", 290, 316 + static_cast<int>(yOff), 58, 14, juce::Justification::centredRight, false);
+        drawRoundedLeftArrow(g, 354.0f, 371.0f, 323.0f + yOff);
+        g.drawText("INPUT", 296, 337 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, false);
+        drawRoundedLeftArrow(g, 354.0f, 371.0f, 344.0f + yOff);
+
+        drawBossGeometricText(g, "Noise",      78.0f,  362.0f + yOff, 21.0f, 4.1f, theme.silkscreen);
+        drawBossGeometricText(g, "Suppressor", 112.0f, 386.0f + yOff, 21.0f, 4.1f, theme.silkscreen);
+        drawBossGeometricText(g, "NS-1X",      220.0f, 412.0f + yOff, 17.5f, 3.5f, theme.silkscreen, juce::Justification::centredRight, 138.0f);
     }
     else if (theme.type == PedalVisualType::BB1X)
     {
@@ -3150,18 +3547,23 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         g.fillRoundedRectangle(chromePlate, 10.0f);
         g.setColour(juce::Colour(0xaa0b0d11));
         g.drawRoundedRectangle(chromePlate, 10.0f, 1.4f);
+        // Subtle 1X blue accent stripe inside chrome plate
+        g.setColour(juce::Colour(0x882c7be5));
+        g.fillRoundedRectangle(chromePlate.getX() + 14.0f, chromePlate.getBottom() - 6.0f,
+                               chromePlate.getWidth() - 28.0f, 2.2f, 1.1f);
 
         const juce::Colour plateInk(0xff101318);
         g.setColour(plateInk);
-        g.setFont(juce::Font(juce::FontOptions(11.0f).withStyle("Bold")));
-        g.drawText("CHECK", 180, 65 + static_cast<int>(yOff), 80, 14, juce::Justification::centred, false);
+        g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
+        g.drawText("CHECK", 180, 63 + static_cast<int>(yOff), 80, 12, juce::Justification::centred, false);
 
-        g.setFont(juce::Font(juce::FontOptions(10.8f).withStyle("Bold")));
-        g.drawFittedText("LEVEL", 66,  102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.88f);
-        g.drawFittedText("BLEND", 143, 102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.88f);
-        g.drawFittedText("LOW",   216, 102 + static_cast<int>(yOff), 32, 14, juce::Justification::centredRight, 1, 0.88f);
-        drawConcentricKnobLegendIcon(g, 255.0f, 109.0f + yOff, plateInk);
-        g.drawFittedText("HIGH",  262, 102 + static_cast<int>(yOff), 34, 14, juce::Justification::centredLeft, 1, 0.88f);
+        // 1st knob concentric LEVEL/BLEND, followed by LOW, HIGH, DRIVE
+        g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
+        g.drawFittedText("LEVEL", 60,  102 + static_cast<int>(yOff), 36, 14, juce::Justification::centredRight, 1, 0.85f);
+        drawConcentricKnobLegendIcon(g, 101.0f, 109.0f + yOff, plateInk);
+        g.drawFittedText("BLEND", 107, 102 + static_cast<int>(yOff), 38, 14, juce::Justification::centredLeft, 1, 0.85f);
+        g.drawFittedText("LOW",   143, 102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.88f);
+        g.drawFittedText("HIGH",  220, 102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.88f);
         g.drawFittedText("DRIVE", 297, 102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.88f);
 
         for (float kx : { 101.0f, 178.0f, 255.0f, 332.0f })
@@ -3192,10 +3594,14 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
     else if (theme.type == PedalVisualType::OC2)
     {
         // OC-2 Octave: classic metallic brown chassis with 3 knobs (OCT 2, OCT 1, DIRECT LEVEL)
+        g.setColour(theme.silkscreen);
+        g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
+        g.drawText("CHECK", 180, 64 + static_cast<int>(yOff), 80, 12, juce::Justification::centred, false);
+
         g.setFont(juce::Font(juce::FontOptions(11.0f).withStyle("Bold")));
-        g.drawFittedText("OCT 2",  72,  82 + static_cast<int>(yOff), 96, 15, juce::Justification::centred, 1, 0.90f);
-        g.drawFittedText("OCT 1",  272, 82 + static_cast<int>(yOff), 96, 15, juce::Justification::centred, 1, 0.90f);
-        g.drawFittedText("DIRECT LEVEL", 160, 170 + static_cast<int>(yOff), 120, 15, juce::Justification::centred, 1, 0.85f);
+        g.drawFittedText("OCT 2",  72,  56 + static_cast<int>(yOff), 96, 14, juce::Justification::centred, 1, 0.90f);
+        g.drawFittedText("OCT 1",  272, 56 + static_cast<int>(yOff), 96, 14, juce::Justification::centred, 1, 0.90f);
+        g.drawFittedText("DIRECT LEVEL", 160, 144 + static_cast<int>(yOff), 120, 14, juce::Justification::centred, 1, 0.85f);
 
         drawThreeReferenceDots(g, { 120.0f, 142.0f + yOff }, 48.0f, theme.silkscreen);
         drawThreeReferenceDots(g, { 320.0f, 142.0f + yOff }, 48.0f, theme.silkscreen);
@@ -3212,20 +3618,18 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
     }
     else if (theme.type == PedalVisualType::GEB7)
     {
-        // GEB-7 Bass Equalizer: gunmetal grey chassis with recessed matte-black fader panel
-        const juce::Rectangle<float> eqPlate(72.0f, 66.0f + yOff, 296.0f, 220.0f);
+        // GEB-7 Bass Equalizer: light metallic grey chassis with recessed matte-black fader panel
+        const juce::Rectangle<float> eqPlate(70.0f, 64.0f + yOff, 300.0f, 222.0f);
         g.setColour(juce::Colour(0xff111317));
         g.fillRoundedRectangle(eqPlate, 6.0f);
         g.setColour(juce::Colour(0x88000000));
         g.drawRoundedRectangle(eqPlate, 6.0f, 1.4f);
 
         g.setColour(juce::Colour(0xfff0f4fa));
-        g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
-        g.drawText("CHECK", 180, 68 + static_cast<int>(yOff), 80, 13, juce::Justification::centred, false);
         g.setFont(juce::Font(juce::FontOptions(8.4f).withStyle("Bold")));
-        g.drawText("+15", 75, 102 + static_cast<int>(yOff), 24, 11, juce::Justification::centredLeft, false);
-        g.drawText("0",   75, 178 + static_cast<int>(yOff), 24, 11, juce::Justification::centredLeft, false);
-        g.drawText("-15", 75, 250 + static_cast<int>(yOff), 24, 11, juce::Justification::centredLeft, false);
+        g.drawText("+15", 73, 106 + static_cast<int>(yOff), 22, 11, juce::Justification::centredLeft, false);
+        g.drawText("0",   73, 187 + static_cast<int>(yOff), 22, 11, juce::Justification::centredLeft, false);
+        g.drawText("-15", 73, 266 + static_cast<int>(yOff), 22, 11, juce::Justification::centredLeft, false);
 
         g.setColour(theme.silkscreen);
         g.setFont(juce::Font(juce::FontOptions(12.0f).withStyle("Bold")));
@@ -3234,25 +3638,30 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         g.drawText("INPUT", 296, 326 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, false);
         drawRoundedLeftArrow(g, 354.0f, 371.0f, 333.0f + yOff);
 
-        drawBossGeometricText(g, "Bass Equalizer", 78.0f,  366.0f + yOff, 20.5f, 4.1f, theme.silkscreen, juce::Justification::centredLeft, 284.0f);
-        drawBossGeometricText(g, "GEB-7",          220.0f, 405.0f + yOff, 17.5f, 3.5f, theme.silkscreen, juce::Justification::centredRight, 138.0f);
+        drawBossGeometricText(g, "Bass",      78.0f,  362.0f + yOff, 21.0f, 4.1f, theme.silkscreen);
+        g.setColour(theme.silkscreen.withAlpha(0.82f));
+        for (int lineIdx = 0; lineIdx < 4; ++lineIdx)
+        {
+            const float ly = 365.0f + yOff + static_cast<float>(lineIdx) * 4.8f;
+            g.fillRect(158.0f, ly, 198.0f, 1.6f);
+        }
+        drawBossGeometricText(g, "Equalizer", 112.0f, 386.0f + yOff, 21.0f, 4.1f, theme.silkscreen);
+        drawBossGeometricText(g, "GEB-7",     220.0f, 412.0f + yOff, 17.5f, 3.5f, theme.silkscreen, juce::Justification::centredRight, 138.0f);
     }
     else if (theme.type == PedalVisualType::GE7)
     {
-        // GE-7 Equalizer: off-white chassis with recessed matte-black fader panel
-        const juce::Rectangle<float> eqPlate(72.0f, 66.0f + yOff, 296.0f, 220.0f);
-        g.setColour(juce::Colour(0xff15171b));
+        // GE-7 Equalizer: taupe-grey chassis with recessed matte-black fader panel
+        const juce::Rectangle<float> eqPlate(70.0f, 64.0f + yOff, 300.0f, 222.0f);
+        g.setColour(juce::Colour(0xff14161a));
         g.fillRoundedRectangle(eqPlate, 6.0f);
         g.setColour(juce::Colour(0x88000000));
         g.drawRoundedRectangle(eqPlate, 6.0f, 1.4f);
 
         g.setColour(juce::Colour(0xfff0f4fa));
-        g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
-        g.drawText("CHECK", 180, 68 + static_cast<int>(yOff), 80, 13, juce::Justification::centred, false);
         g.setFont(juce::Font(juce::FontOptions(8.4f).withStyle("Bold")));
-        g.drawText("+15", 75, 102 + static_cast<int>(yOff), 24, 11, juce::Justification::centredLeft, false);
-        g.drawText("0",   75, 178 + static_cast<int>(yOff), 24, 11, juce::Justification::centredLeft, false);
-        g.drawText("-15", 75, 250 + static_cast<int>(yOff), 24, 11, juce::Justification::centredLeft, false);
+        g.drawText("+15", 73, 106 + static_cast<int>(yOff), 22, 11, juce::Justification::centredLeft, false);
+        g.drawText("0",   73, 187 + static_cast<int>(yOff), 22, 11, juce::Justification::centredLeft, false);
+        g.drawText("-15", 73, 266 + static_cast<int>(yOff), 22, 11, juce::Justification::centredLeft, false);
 
         g.setColour(theme.silkscreen);
         g.setFont(juce::Font(juce::FontOptions(12.0f).withStyle("Bold")));
@@ -3261,12 +3670,16 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         g.drawText("INPUT", 296, 326 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, false);
         drawRoundedLeftArrow(g, 354.0f, 371.0f, 333.0f + yOff);
 
-        drawBossGeometricText(g, "Equalizer", 78.0f,  366.0f + yOff, 23.0f, 4.4f, theme.silkscreen, juce::Justification::centredLeft, 284.0f);
+        drawBossGeometricText(g, "Equalizer", 78.0f,  368.0f + yOff, 23.0f, 4.4f, theme.silkscreen, juce::Justification::centred, 284.0f);
         drawBossGeometricText(g, "GE-7",      220.0f, 405.0f + yOff, 17.5f, 3.5f, theme.silkscreen, juce::Justification::centredRight, 138.0f);
     }
     else if (theme.type == PedalVisualType::CEB3)
     {
         // CEB-3 Bass Chorus: slate-blue chassis with 4 silver-cap knobs (E.LEVEL, LOW FILTER, RATE, DEPTH)
+        g.setColour(theme.silkscreen);
+        g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
+        g.drawText("CHECK", 180, 63 + static_cast<int>(yOff), 80, 12, juce::Justification::centred, false);
+
         g.setFont(juce::Font(juce::FontOptions(9.8f).withStyle("Bold")));
         g.drawFittedText("E.LEVEL",    66,  112 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.85f);
         g.drawFittedText("LOW FILTER", 141, 112 + static_cast<int>(yOff), 74, 14, juce::Justification::centred, 1, 0.80f);
@@ -3283,6 +3696,9 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
                 g.fillEllipse(dx - 2.0f, dy - 2.0f, 4.0f, 4.0f);
             }
         }
+        g.setFont(juce::Font(juce::FontOptions(7.6f).withStyle("Bold")));
+        g.drawText("CUT",  140, 212 + static_cast<int>(yOff), 32, 10, juce::Justification::centredLeft, false);
+        g.drawText("FLAT", 184, 212 + static_cast<int>(yOff), 34, 10, juce::Justification::centredRight, false);
 
         const juce::Colour badgeText(0xff4a6982);
         g.setFont(juce::Font(juce::FontOptions(12.0f).withStyle("Bold")));
@@ -3301,8 +3717,15 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         g.setFont(juce::Font(juce::FontOptions(9.5f).withStyle("Bold")));
         g.drawText("(MONO)", 161, 343 + static_cast<int>(yOff), 56, 13, juce::Justification::centredLeft, false);
 
-        drawBossGeometricText(g, "Bass Chorus", 78.0f,  368.0f + yOff, 22.5f, 4.4f, theme.silkscreen);
-        drawBossGeometricText(g, "CEB-3",       220.0f, 405.0f + yOff, 17.5f, 3.5f, theme.silkscreen, juce::Justification::centredRight, 138.0f);
+        drawBossGeometricText(g, "Bass",   78.0f,  362.0f + yOff, 21.0f, 4.1f, theme.silkscreen);
+        g.setColour(theme.silkscreen.withAlpha(0.82f));
+        for (int lineIdx = 0; lineIdx < 4; ++lineIdx)
+        {
+            const float ly = 365.0f + yOff + static_cast<float>(lineIdx) * 4.8f;
+            g.fillRect(158.0f, ly, 198.0f, 1.6f);
+        }
+        drawBossGeometricText(g, "Chorus", 112.0f, 386.0f + yOff, 21.0f, 4.1f, theme.silkscreen);
+        drawBossGeometricText(g, "CEB-3",  220.0f, 412.0f + yOff, 17.5f, 3.5f, theme.silkscreen, juce::Justification::centredRight, 138.0f);
     }
 
     return img;
@@ -3376,10 +3799,12 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
       audioProcessor(p),
       geb7SliderBank(p.getAPVTS(),
                      { "geb7_b50", "geb7_b120", "geb7_b400", "geb7_b500", "geb7_b800", "geb7_b4500", "geb7_b10000", "geb7_level" },
-                     { "50", "120", "400", "500", "800", "4.5k", "10k", "LVL" }),
+                     { "50", "120", "400", "500", "800", "4.5k", "10k", "Level" },
+                     true),
       ge7SliderBank(p.getAPVTS(),
                     { "ge7_b100", "ge7_b200", "ge7_b400", "ge7_b800", "ge7_b1600", "ge7_b3200", "ge7_b6400", "ge7_level" },
-                    { "100", "200", "400", "800", "1.6k", "3.2k", "6.4k", "LVL" }),
+                    { "100", "200", "400", "800", "1.6k", "3.2k", "6.4k", "Level" },
+                    false),
       ampCabPanel(p, lookAndFeel)
 {
     setLookAndFeel(&lookAndFeel);
@@ -3980,25 +4405,29 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     configureKnob(bc1xReleaseSlider,   0.45);
     configureKnob(bc1xRatioSlider,     0.45);
     configureKnob(bc1xThresholdSlider, 0.50);
-    addAndMakeVisible(bc1xLevelSlider);
-    addAndMakeVisible(bc1xReleaseSlider);
-    addAndMakeVisible(bc1xRatioSlider);
-    addAndMakeVisible(bc1xThresholdSlider);
+    for (auto* ks : { &bc1xLevelSlider, &bc1xReleaseSlider, &bc1xRatioSlider, &bc1xThresholdSlider })
+    {
+        BossBD2Sim::UI::BD2LookAndFeel::setKnobStyle(*ks, BossBD2Sim::UI::BD2LookAndFeel::KnobStyle::BossBlackSilverCap);
+        addAndMakeVisible(*ks);
+    }
     bc1xFootswitchButton.setShowWazaBadge(false);
     addAndMakeVisible(bc1xFootswitchButton);
 
-    // --- BB-1X Bass Driver Controls (Concentric LOW/HIGH on 3rd knob) ---
+    // --- BB-1X Bass Driver Controls (1st knob concentric LEVEL/BLEND, followed by LOW, HIGH, DRIVE) ---
     configureKnob(bb1xLevelSlider, 0.55);
     configureKnob(bb1xBlendSlider, 0.55);
-    configureKnob(bb1xHighSlider,  0.50);
     configureKnob(bb1xLowSlider,   0.50);
+    configureKnob(bb1xHighSlider,  0.50);
     configureKnob(bb1xDriveSlider, 0.45);
-    BossBD2Sim::UI::BD2LookAndFeel::setKnobStyle(bb1xHighSlider, BossBD2Sim::UI::BD2LookAndFeel::KnobStyle::RT2ConcentricOuter);
-    BossBD2Sim::UI::BD2LookAndFeel::setKnobStyle(bb1xLowSlider,  BossBD2Sim::UI::BD2LookAndFeel::KnobStyle::RT2ConcentricInner);
-    addAndMakeVisible(bb1xLevelSlider);
+    BossBD2Sim::UI::BD2LookAndFeel::setKnobStyle(bb1xBlendSlider, BossBD2Sim::UI::BD2LookAndFeel::KnobStyle::RT2ConcentricOuter);
+    BossBD2Sim::UI::BD2LookAndFeel::setKnobStyle(bb1xLevelSlider, BossBD2Sim::UI::BD2LookAndFeel::KnobStyle::RT2ConcentricInner);
+    BossBD2Sim::UI::BD2LookAndFeel::setKnobStyle(bb1xLowSlider,   BossBD2Sim::UI::BD2LookAndFeel::KnobStyle::BossBlackSilverCap);
+    BossBD2Sim::UI::BD2LookAndFeel::setKnobStyle(bb1xHighSlider,  BossBD2Sim::UI::BD2LookAndFeel::KnobStyle::BossBlackSilverCap);
+    BossBD2Sim::UI::BD2LookAndFeel::setKnobStyle(bb1xDriveSlider, BossBD2Sim::UI::BD2LookAndFeel::KnobStyle::BossBlackSilverCap);
     addAndMakeVisible(bb1xBlendSlider);
-    addAndMakeVisible(bb1xHighSlider);
+    addAndMakeVisible(bb1xLevelSlider);
     addAndMakeVisible(bb1xLowSlider);
+    addAndMakeVisible(bb1xHighSlider);
     addAndMakeVisible(bb1xDriveSlider);
     bb1xFootswitchButton.setShowWazaBadge(false);
     addAndMakeVisible(bb1xFootswitchButton);
@@ -4053,8 +4482,8 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         addAndMakeVisible(*ks);
     }
     ns1xKeyButton.setClickingTogglesState(true);
-    ns1xKeyButton.setButtonText("IN");
-    ns1xKeyButton.onStateChange = [this] { ns1xKeyButton.setButtonText(ns1xKeyButton.getToggleState() ? "4CM" : "IN"); };
+    ns1xKeyButton.setButtonText("KEY: IN");
+    ns1xKeyButton.onStateChange = [this] { ns1xKeyButton.setButtonText(ns1xKeyButton.getToggleState() ? "KEY: 4CM" : "KEY: IN"); };
     styleUtilityButton(ns1xKeyButton, juce::Colour(0xff22262e), juce::Colour(0xffe8ecf2));
     addAndMakeVisible(ns1xKeyButton);
     ns1xFootswitchButton.setShowWazaBadge(false);
@@ -4896,7 +5325,7 @@ void BossBD2AudioProcessorEditor::showPedalSelectorMenu()
     menu.addItem(juce::PopupMenu::Item("BOARD (8 SLOTS)")
                      .setID(1)
                      .setTicked(!ampViewOpen && lastRoutingMode == static_cast<int>(PR::AllChain)));
-    menu.addItem(juce::PopupMenu::Item("AMP & CAB STAGE (Katana / JC-120)")
+    menu.addItem(juce::PopupMenu::Item("AMP & CAB STAGE (Guitar / Acoustic / Bass)")
                      .setID(2)
                      .setTicked(ampViewOpen));
 
@@ -4904,6 +5333,7 @@ void BossBD2AudioProcessorEditor::showPedalSelectorMenu()
     addPedalEntry(menu, BossBD2Sim::PedalID::TU3W);
     addPedalEntry(menu, BossBD2Sim::PedalID::XS1);
     addPedalEntry(menu, BossBD2Sim::PedalID::MO2);
+    addPedalEntry(menu, BossBD2Sim::PedalID::NS1X);
 
     menu.addSectionHeader("ACOUSTIC");
     addPedalEntry(menu, BossBD2Sim::PedalID::AC2);
@@ -4914,11 +5344,10 @@ void BossBD2AudioProcessorEditor::showPedalSelectorMenu()
     addPedalEntry(menu, BossBD2Sim::PedalID::OC2);
     addPedalEntry(menu, BossBD2Sim::PedalID::GEB7);
     addPedalEntry(menu, BossBD2Sim::PedalID::CEB3);
-    addPedalEntry(menu, BossBD2Sim::PedalID::NS1X);
-    addPedalEntry(menu, BossBD2Sim::PedalID::GE7);
 
     menu.addSectionHeader("DYNAMICS & DRIVE");
     addPedalEntry(menu, BossBD2Sim::PedalID::CP1X);
+    addPedalEntry(menu, BossBD2Sim::PedalID::GE7);
     addPedalEntry(menu, BossBD2Sim::PedalID::BP1W);
     addPedalEntry(menu, BossBD2Sim::PedalID::BD2W);
     addPedalEntry(menu, BossBD2Sim::PedalID::PX1);
@@ -6020,81 +6449,81 @@ void BossBD2AudioProcessorEditor::buildChassisCaches()
     });
 
     ac2ChassisCache = renderSteppedPedalImage({
-        .topHighlight = juce::Colour(0xffe5a72e),
-        .midBody      = juce::Colour(0xffc98a1b),
-        .bottomShadow = juce::Colour(0xff8a580b),
-        .upperTop     = juce::Colour(0xffdea028),
-        .upperBot     = juce::Colour(0xffb57913),
+        .topHighlight = juce::Colour(0xffE8A817),
+        .midBody      = juce::Colour(0xffD89812),
+        .bottomShadow = juce::Colour(0xffC4880D),
+        .upperTop     = juce::Colour(0xff14161a),
+        .upperBot     = juce::Colour(0xff0d0f12),
         .silkscreen   = juce::Colour(0xff0b0c0f),
         .type         = PedalVisualType::AC2
     });
 
     bc1xChassisCache = renderSteppedPedalImage({
-        .topHighlight = juce::Colour(0xff23945d),
-        .midBody      = juce::Colour(0xff1D7D4E),
-        .bottomShadow = juce::Colour(0xff105232),
-        .upperTop     = juce::Colour(0xff186b42),
-        .upperBot     = juce::Colour(0xff105232),
+        .topHighlight = juce::Colour(0xff149263),
+        .midBody      = juce::Colour(0xff0E7C53),
+        .bottomShadow = juce::Colour(0xff085437),
+        .upperTop     = juce::Colour(0xff0E7C53),
+        .upperBot     = juce::Colour(0xff085437),
         .silkscreen   = juce::Colour(0xfff4f8fc),
         .type         = PedalVisualType::BC1X
     });
 
     bb1xChassisCache = renderSteppedPedalImage({
-        .topHighlight = juce::Colour(0xff383d45),
-        .midBody      = juce::Colour(0xff2A2E34),
-        .bottomShadow = juce::Colour(0xff16181C),
-        .upperTop     = juce::Colour(0xff24282e),
-        .upperBot     = juce::Colour(0xff16181C),
+        .topHighlight = juce::Colour(0xff2B2F36),
+        .midBody      = juce::Colour(0xff1E2126),
+        .bottomShadow = juce::Colour(0xff121417),
+        .upperTop     = juce::Colour(0xff1E2126),
+        .upperBot     = juce::Colour(0xff121417),
         .silkscreen   = juce::Colour(0xfff2f6fc),
         .type         = PedalVisualType::BB1X
     });
 
     oc2ChassisCache = renderSteppedPedalImage({
-        .topHighlight = juce::Colour(0xff855638),
-        .midBody      = juce::Colour(0xff6E452B),
-        .bottomShadow = juce::Colour(0xff52311D),
-        .upperTop     = juce::Colour(0xff633d25),
-        .upperBot     = juce::Colour(0xff4a2c19),
+        .topHighlight = juce::Colour(0xff764A2E),
+        .midBody      = juce::Colour(0xff633C24),
+        .bottomShadow = juce::Colour(0xff4A2B18),
+        .upperTop     = juce::Colour(0xff593520),
+        .upperBot     = juce::Colour(0xff422615),
         .silkscreen   = juce::Colour(0xfff5e6d3),
         .type         = PedalVisualType::OC2
     });
 
     geb7ChassisCache = renderSteppedPedalImage({
-        .topHighlight = juce::Colour(0xff7e858e),
-        .midBody      = juce::Colour(0xff6C727A),
-        .bottomShadow = juce::Colour(0xff4A4F56),
-        .upperTop     = juce::Colour(0xff585d64),
-        .upperBot     = juce::Colour(0xff42464c),
-        .silkscreen   = juce::Colour(0xfff2f5f8),
+        .topHighlight = juce::Colour(0xffC9CBCF),
+        .midBody      = juce::Colour(0xffBDBFC2),
+        .bottomShadow = juce::Colour(0xff9EA1A6),
+        .upperTop     = juce::Colour(0xffB6B8BC),
+        .upperBot     = juce::Colour(0xff9EA1A6),
+        .silkscreen   = juce::Colour(0xff1b1e23),
         .type         = PedalVisualType::GEB7
     });
 
     ceb3ChassisCache = renderSteppedPedalImage({
-        .topHighlight = juce::Colour(0xff6d90ad),
-        .midBody      = juce::Colour(0xff5C7C96),
-        .bottomShadow = juce::Colour(0xff3B556B),
-        .upperTop     = juce::Colour(0xff516e87),
-        .upperBot     = juce::Colour(0xff374f63),
+        .topHighlight = juce::Colour(0xff688BA8),
+        .midBody      = juce::Colour(0xff587A96),
+        .bottomShadow = juce::Colour(0xff3E5A72),
+        .upperTop     = juce::Colour(0xff4F6F8A),
+        .upperBot     = juce::Colour(0xff3E5A72),
         .silkscreen   = juce::Colour(0xfff4f8fc),
         .type         = PedalVisualType::CEB3
     });
 
     ns1xChassisCache = renderSteppedPedalImage({
         .topHighlight = juce::Colour(0xffF0EFEA),
-        .midBody      = juce::Colour(0xffE6E5DF),
-        .bottomShadow = juce::Colour(0xffD9D8D2),
-        .upperTop     = juce::Colour(0xffEDECE6),
-        .upperBot     = juce::Colour(0xffD9D8D2),
+        .midBody      = juce::Colour(0xffE8E7E2),
+        .bottomShadow = juce::Colour(0xffCFCFC8),
+        .upperTop     = juce::Colour(0xffE8E7E2),
+        .upperBot     = juce::Colour(0xffCFCFC8),
         .silkscreen   = juce::Colour(0xff1b1e23),
         .type         = PedalVisualType::NS1X
     });
 
     ge7ChassisCache = renderSteppedPedalImage({
-        .topHighlight = juce::Colour(0xffE8E5DD),
-        .midBody      = juce::Colour(0xffDCD9D0),
-        .bottomShadow = juce::Colour(0xffD0CDC4),
-        .upperTop     = juce::Colour(0xffE3E0D8),
-        .upperBot     = juce::Colour(0xffD0CDC4),
+        .topHighlight = juce::Colour(0xffCCC8BF),
+        .midBody      = juce::Colour(0xffC2BDB4),
+        .bottomShadow = juce::Colour(0xffA39E95),
+        .upperTop     = juce::Colour(0xffBDB8AF),
+        .upperBot     = juce::Colour(0xffA39E95),
         .silkscreen   = juce::Colour(0xff1b1e23),
         .type         = PedalVisualType::GE7
     });
@@ -6425,14 +6854,14 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
         }
     };
 
-    auto drawCp1xGainMeter = [&](float xOffset, float y0, float grValDb, bool isByp)
+    auto drawCp1xGainMeter = [&](float xOffset, float y0, float grValDb, bool isByp,
+                                 int numLeds = 11, float meterStartX = 131.0f, float meterStep = 16.5f)
     {
         const float s      = pedScale;
-        const float startX = xOffset + 131.0f * s;
+        const float startX = xOffset + meterStartX * s;
         const float y      = y0 + (222.0f + 22.0f + 6.0f) * s;
-        constexpr int numLeds = 11;
         const float dotD   = 10.0f * s;
-        const float step   = 16.5f * s;
+        const float step   = meterStep * s;
 
         // Boss CP-1X / BC-1X meter lights up from right (-1 dB) to left (-40 dB) as compression increases
         const float normGr = juce::jlimit(0.0f, 1.0f, grValDb / 14.0f);
@@ -6614,34 +7043,34 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                 drawPedalSlot(dm2wChassisCache, px, py, lastDm2Bypassed, 110.0f);
                 break;
             case PID::RV6:
-                drawPedalSlot(rv6ChassisCache, px, py, lastRv6Bypassed, 96.0f);
+                drawPedalSlot(rv6ChassisCache, px, py, lastRv6Bypassed, 104.0f);
                 drawRv6ModeStrip(px, py);
                 break;
             case PID::AC2:
-                drawPedalSlot(ac2ChassisCache, px, py, lastAc2Bypassed, 96.0f);
+                drawPedalSlot(ac2ChassisCache, px, py, lastAc2Bypassed, 104.0f);
                 break;
             case PID::BC1X:
-                drawPedalSlot(bc1xChassisCache, px, py, lastBc1xBypassed, 104.0f);
-                drawCp1xGainMeter(px, py, lastBc1xGrDb, lastBc1xBypassed);
+                drawPedalSlot(bc1xChassisCache, px, py, lastBc1xBypassed, 105.0f);
+                drawCp1xGainMeter(px, py, lastBc1xGrDb, lastBc1xBypassed, 14, 120.0f, 14.5f);
                 break;
             case PID::BB1X:
-                drawPedalSlot(bb1xChassisCache, px, py, lastBb1xBypassed, 104.0f);
+                drawPedalSlot(bb1xChassisCache, px, py, lastBb1xBypassed, 105.0f);
                 break;
             case PID::OC2:
-                drawPedalSlot(oc2ChassisCache, px, py, lastOc2Bypassed, 110.0f);
+                drawPedalSlot(oc2ChassisCache, px, py, lastOc2Bypassed, 106.0f);
                 break;
             case PID::GEB7:
-                drawPedalSlot(geb7ChassisCache, px, py, lastGeb7Bypassed, 100.0f);
+                drawPedalSlot(geb7ChassisCache, px, py, lastGeb7Bypassed, 100.0f, 330.0f);
                 break;
             case PID::CEB3:
-                drawPedalSlot(ceb3ChassisCache, px, py, lastCeb3Bypassed, 104.0f);
+                drawPedalSlot(ceb3ChassisCache, px, py, lastCeb3Bypassed, 105.0f);
                 break;
             case PID::NS1X:
-                drawPedalSlot(ns1xChassisCache, px, py, lastNs1xBypassed, 104.0f);
-                drawCp1xGainMeter(px, py, std::min(lastNs1xRedDb, 60.0f) / 4.3f, lastNs1xBypassed);
+                drawPedalSlot(ns1xChassisCache, px, py, lastNs1xBypassed, 105.0f);
+                drawCp1xGainMeter(px, py, std::min(lastNs1xRedDb, 60.0f) / 4.3f, lastNs1xBypassed, 11, 89.0f, 16.5f);
                 break;
             case PID::GE7:
-                drawPedalSlot(ge7ChassisCache, px, py, lastGe7Bypassed, 100.0f);
+                drawPedalSlot(ge7ChassisCache, px, py, lastGe7Bypassed, 100.0f, 330.0f);
                 break;
             case PID::Empty:
             case PID::Count:
@@ -7055,10 +7484,10 @@ void BossBD2AudioProcessorEditor::resized()
     placeScaled(rv6ModeSlider,        rv6X, rv6Y, 292.0f, 148.0f,  66.0f,  66.0f);
     placeScaled(rv6FootswitchButton,  rv6X, rv6Y,  74.0f, 434.0f, 292.0f, 238.0f);
 
-    // AC-2 Acoustic Simulator Pedal Controls
+    // AC-2 Acoustic Simulator Pedal Controls (LEVEL, BODY, TOP, MODE)
     placeScaled(ac2LevelSlider,       ac2X, ac2Y,  76.0f, 148.0f,  66.0f,  66.0f);
-    placeScaled(ac2TopSlider,         ac2X, ac2Y, 148.0f, 148.0f,  66.0f,  66.0f);
-    placeScaled(ac2BodySlider,        ac2X, ac2Y, 220.0f, 148.0f,  66.0f,  66.0f);
+    placeScaled(ac2BodySlider,        ac2X, ac2Y, 148.0f, 148.0f,  66.0f,  66.0f);
+    placeScaled(ac2TopSlider,         ac2X, ac2Y, 220.0f, 148.0f,  66.0f,  66.0f);
     placeScaled(ac2ModeSlider,        ac2X, ac2Y, 292.0f, 148.0f,  66.0f,  66.0f);
     placeScaled(ac2FootswitchButton,  ac2X, ac2Y,  74.0f, 434.0f, 292.0f, 238.0f);
 
@@ -7069,11 +7498,11 @@ void BossBD2AudioProcessorEditor::resized()
     placeScaled(bc1xThresholdSlider,  bc1xX, bc1xY, 298.0f, 120.0f,  68.0f,  68.0f);
     placeScaled(bc1xFootswitchButton, bc1xX, bc1xY,  74.0f, 434.0f, 292.0f, 238.0f);
 
-    // BB-1X Bass Driver Pedal Controls (LEVEL, BLEND, LOW/HIGH concentric on 3rd knob, DRIVE)
-    placeScaled(bb1xLevelSlider,      bb1xX, bb1xY,  67.0f, 120.0f,  68.0f,  68.0f);
-    placeScaled(bb1xBlendSlider,      bb1xX, bb1xY, 144.0f, 120.0f,  68.0f,  68.0f);
-    placeScaled(bb1xHighSlider,       bb1xX, bb1xY, 220.0f, 119.0f,  70.0f,  70.0f);
-    placeScaled(bb1xLowSlider,        bb1xX, bb1xY, 235.0f, 134.0f,  40.0f,  40.0f);
+    // BB-1X Bass Driver Pedal Controls (1st knob concentric LEVEL/BLEND, followed by LOW, HIGH, DRIVE)
+    placeScaled(bb1xBlendSlider,      bb1xX, bb1xY,  66.0f, 119.0f,  70.0f,  70.0f);
+    placeScaled(bb1xLevelSlider,      bb1xX, bb1xY,  81.0f, 134.0f,  40.0f,  40.0f);
+    placeScaled(bb1xLowSlider,        bb1xX, bb1xY, 144.0f, 120.0f,  68.0f,  68.0f);
+    placeScaled(bb1xHighSlider,       bb1xX, bb1xY, 221.0f, 120.0f,  68.0f,  68.0f);
     placeScaled(bb1xDriveSlider,      bb1xX, bb1xY, 298.0f, 120.0f,  68.0f,  68.0f);
     placeScaled(bb1xFootswitchButton, bb1xX, bb1xY,  74.0f, 434.0f, 292.0f, 238.0f);
 
@@ -7084,7 +7513,7 @@ void BossBD2AudioProcessorEditor::resized()
     placeScaled(oc2FootswitchButton,  oc2X,  oc2Y,   74.0f, 434.0f, 292.0f, 238.0f);
 
     // GEB-7 Bass Equalizer Pedal Controls (7 bands + LEVEL vertical slider bank)
-    placeScaled(geb7SliderBank,       geb7X, geb7Y,  88.0f,  84.0f, 274.0f, 196.0f);
+    placeScaled(geb7SliderBank,       geb7X, geb7Y,  92.0f,  92.0f, 272.0f, 212.0f);
     placeScaled(geb7FootswitchButton, geb7X, geb7Y,  74.0f, 434.0f, 292.0f, 238.0f);
 
     // CEB-3 Bass Chorus Pedal Controls (E.LEVEL, LOW FILTER, RATE, DEPTH)
@@ -7094,13 +7523,14 @@ void BossBD2AudioProcessorEditor::resized()
     placeScaled(ceb3DepthSlider,      ceb3X, ceb3Y, 298.0f, 142.0f,  68.0f,  68.0f);
     placeScaled(ceb3FootswitchButton, ceb3X, ceb3Y,  74.0f, 434.0f, 292.0f, 238.0f);
 
-    placeScaled(ge7SliderBank,        ge7X, ge7Y,    88.0f,  84.0f, 274.0f, 196.0f);
+    placeScaled(ge7SliderBank,        ge7X, ge7Y,    92.0f,  92.0f, 272.0f, 212.0f);
     placeScaled(ge7FootswitchButton,  ge7X, ge7Y,    74.0f, 434.0f, 292.0f, 238.0f);
 
-    placeScaled(ns1xThresholdSlider,  ns1xX, ns1xY,  67.0f, 120.0f,  68.0f,  68.0f);
-    placeScaled(ns1xDecaySlider,      ns1xX, ns1xY, 144.0f, 120.0f,  68.0f,  68.0f);
-    placeScaled(ns1xDampSlider,       ns1xX, ns1xY, 221.0f, 120.0f,  68.0f,  68.0f);
+    // NS-1X Noise Suppressor Controls (DAMP, THRESHOLD, DECAY, MODE; KEY pill outside metal plate)
+    placeScaled(ns1xDampSlider,       ns1xX, ns1xY,  67.0f, 120.0f,  68.0f,  68.0f);
+    placeScaled(ns1xThresholdSlider,  ns1xX, ns1xY, 144.0f, 120.0f,  68.0f,  68.0f);
+    placeScaled(ns1xDecaySlider,      ns1xX, ns1xY, 221.0f, 120.0f,  68.0f,  68.0f);
     placeScaled(ns1xModeSlider,       ns1xX, ns1xY, 298.0f, 120.0f,  68.0f,  68.0f);
-    placeScaled(ns1xKeyButton,        ns1xX, ns1xY, 104.0f, 250.0f,  58.0f,  18.0f);
+    placeScaled(ns1xKeyButton,        ns1xX, ns1xY,  74.0f, 412.0f,  64.0f,  18.0f);
     placeScaled(ns1xFootswitchButton, ns1xX, ns1xY,  74.0f, 434.0f, 292.0f, 238.0f);
 }
