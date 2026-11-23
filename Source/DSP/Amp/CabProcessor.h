@@ -26,9 +26,11 @@ namespace BossBD2Sim::DSP
 class CabProcessor final
 {
 public:
-    static constexpr int kNumBuiltIn = 3;
-    static constexpr int kMaxStages  = 7;
+    static constexpr int kNumBuiltIn  = 4;
+    static constexpr int kMaxStages   = 7;
     static constexpr int kUserIrModel = 3;
+    static constexpr int kFrfrModel   = 4;
+    static constexpr int kMaxModelIdx = 4;
 
     CabProcessor();
     ~CabProcessor() = default;
@@ -36,7 +38,7 @@ public:
     void prepare(double sampleRate, int maxBlockSize, int numChannels);
     void reset();
 
-    void setModel(int newModel) noexcept { model = std::clamp(newModel, 0, kUserIrModel); }
+    void setModel(int newModel) noexcept { model = std::clamp(newModel, 0, kMaxModelIdx); }
     void setLowCut(float hz) noexcept;
     void setHighCut(float hz) noexcept;
     void setBypassed(bool shouldBypass) noexcept;
@@ -71,7 +73,7 @@ private:
 
     std::array<std::array<Cascade, kNumBuiltIn>, 2> chan;
     std::array<int, kNumBuiltIn> counts {};
-    std::array<float, kNumBuiltIn> norm { 1.0f, 1.0f, 1.0f };
+    std::array<float, kNumBuiltIn> norm { 1.0f, 1.0f, 1.0f, 1.0f };
 
     std::array<Biquad, 2> lowCutF, highCutF;
 

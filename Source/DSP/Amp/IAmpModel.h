@@ -47,6 +47,11 @@ struct AmpParams
     bool lineOutOn       = false;
     int lineOutAirFeel   = 1;     // 0=Custom, 1=Rec, 2=Blend, 3=Live
     bool globalEqOn      = false;
+
+    // Acoustic Amplifiers (Boss AC-22LX & Boss Acoustic Singer Pro)
+    int airFeel          = 1;     // AC-22LX Air Feel: 0=Dry, 1=XY, 2=AB, 3=ORTF, 4=Mid-Side
+    float acResonance    = 0.50f; // Acoustic Singer Pro Acoustic Resonance (0..1)
+    float antiFeedback   = 0.00f; // Acoustic Singer Pro Anti-Feedback Notch (0=Off, >0.05 sweeps 80..800 Hz, Q~10)
 };
 
 /**

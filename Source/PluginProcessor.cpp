@@ -78,6 +78,12 @@ BossBD2SimAudioProcessor::BossBD2SimAudioProcessor()
     rv6ModeParam   = apvts.getRawParameterValue("rv6_mode");
     rv6BypassParam = apvts.getRawParameterValue("rv6_bypass");
 
+    ac2LevelParam  = apvts.getRawParameterValue("ac2_level");
+    ac2TopParam    = apvts.getRawParameterValue("ac2_top");
+    ac2BodyParam   = apvts.getRawParameterValue("ac2_body");
+    ac2ModeParam   = apvts.getRawParameterValue("ac2_mode");
+    ac2BypassParam = apvts.getRawParameterValue("ac2_bypass");
+
     ampEnabledParam        = apvts.getRawParameterValue("amp_enabled");
     ampModelParam          = apvts.getRawParameterValue("amp_model");
     ampVoicingParam        = apvts.getRawParameterValue("amp_voicing");
@@ -113,6 +119,9 @@ BossBD2SimAudioProcessor::BossBD2SimAudioProcessor()
     ampLineOutOnParam      = apvts.getRawParameterValue("amp_line_out_on");
     ampLineOutAirFeelParam = apvts.getRawParameterValue("amp_line_out_air_feel");
     ampGlobalEqOnParam     = apvts.getRawParameterValue("amp_global_eq_on");
+    ampAirFeelParam        = apvts.getRawParameterValue("amp_air_feel");
+    ampAcResonanceParam    = apvts.getRawParameterValue("amp_ac_resonance");
+    ampAntiFeedbackParam   = apvts.getRawParameterValue("amp_anti_feedback");
     cabEnabledParam        = apvts.getRawParameterValue("cab_enabled");
     cabModelParam          = apvts.getRawParameterValue("cab_model");
     cabLowCutParam         = apvts.getRawParameterValue("cab_low_cut");
@@ -137,13 +146,14 @@ BossBD2SimAudioProcessor::BossBD2SimAudioProcessor()
     rt2Pedal  = modularBoard.getRT2();
     dm2wPedal = modularBoard.getDM2w();
     rv6Pedal  = modularBoard.getRV6();
+    ac2Pedal  = modularBoard.getAC2();
 
     presetManager.onUserIrPathChanged = [this](const juce::File& f)
     {
         modularBoard.getAmpStage().getCab().loadUserIR(f);
     };
 
-    presetManager.loadFactoryPreset(19, false); // Katana Crunch FX Loop (Amp + FX Loop Row 2 + 4x12 V30)
+    presetManager.loadFactoryPreset(22, false); // Guitar-to-Dreadnought (AC-22LX)
     modularBoard.setAmpCabSettings(readAmpCabSettings());
     modularBoard.setInitialSlots(presetManager.getCurrentSlots());
 }
@@ -157,7 +167,7 @@ BossBD2Sim::DSP::AmpCabSettings BossBD2SimAudioProcessor::readAmpCabSettings() c
 
     BossBD2Sim::DSP::AmpCabSettings s;
     s.ampEnabled      = ld(ampEnabledParam, 0.0f) >= 0.5f;
-    s.ampModel        = juce::jlimit(0, 1, juce::roundToInt(ld(ampModelParam, 0.0f)));
+    s.ampModel        = juce::jlimit(0, 3, juce::roundToInt(ld(ampModelParam, 0.0f)));
     s.voicing         = juce::jlimit(0, 5, juce::roundToInt(ld(ampVoicingParam, 0.0f)));
     s.variation       = ld(ampVariationParam, 0.0f) >= 0.5f;
     s.bloom           = ld(ampBloomParam, 0.0f) >= 0.5f;
@@ -191,8 +201,11 @@ BossBD2Sim::DSP::AmpCabSettings BossBD2SimAudioProcessor::readAmpCabSettings() c
     s.lineOutOn       = ld(ampLineOutOnParam, 0.0f) >= 0.5f;
     s.lineOutAirFeel  = juce::jlimit(0, 3, juce::roundToInt(ld(ampLineOutAirFeelParam, 1.0f)));
     s.globalEqOn      = ld(ampGlobalEqOnParam, 0.0f) >= 0.5f;
+    s.airFeel         = juce::jlimit(0, 4, juce::roundToInt(ld(ampAirFeelParam, 1.0f)));
+    s.acResonance     = ld(ampAcResonanceParam, 0.50f);
+    s.antiFeedback    = ld(ampAntiFeedbackParam, 0.00f);
     s.cabEnabled      = ld(cabEnabledParam, 0.0f) >= 0.5f;
-    s.cabModel        = juce::jlimit(0, 3, juce::roundToInt(ld(cabModelParam, 0.0f)));
+    s.cabModel        = juce::jlimit(0, 4, juce::roundToInt(ld(cabModelParam, 0.0f)));
     s.lowCutHz        = ld(cabLowCutParam, 80.0f);
     s.highCutHz       = ld(cabHighCutParam, 11000.0f);
     s.fxLoopMode      = juce::jlimit(0, 1, juce::roundToInt(ld(fxLoopModeParam, 0.0f)));
@@ -448,6 +461,16 @@ void BossBD2SimAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         rv6Pedal->setBypassed(rv6BypassParam->load(std::memory_order_relaxed) >= 0.5f);
     }
 
+    if (ac2Pedal != nullptr)
+    {
+        ac2Pedal->setLevel(ac2LevelParam->load(std::memory_order_relaxed));
+        ac2Pedal->setTop(ac2TopParam->load(std::memory_order_relaxed));
+        ac2Pedal->setBody(ac2BodyParam->load(std::memory_order_relaxed));
+        const int acMode = juce::jlimit(0, 3, juce::roundToInt(ac2ModeParam->load(std::memory_order_relaxed)));
+        ac2Pedal->setMode(static_cast<BossBD2Sim::DSP::BossAC2::Mode>(acMode));
+        ac2Pedal->setBypassed(ac2BypassParam->load(std::memory_order_relaxed) >= 0.5f);
+    }
+
     const int routing = juce::jlimit(0,
                                      static_cast<int>(BossBD2Sim::PedalRoute::AllChain),
                                      juce::roundToInt(pedalRoutingParam->load(std::memory_order_relaxed)));
@@ -476,6 +499,7 @@ void BossBD2SimAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         case BossBD2Sim::PedalRoute::RT2:  processSolo(rt2Pedal);  break;
         case BossBD2Sim::PedalRoute::DM2w: processSolo(dm2wPedal); break;
         case BossBD2Sim::PedalRoute::RV6:  processSolo(rv6Pedal);  break;
+        case BossBD2Sim::PedalRoute::AC2:  processSolo(ac2Pedal);  break;
         case BossBD2Sim::PedalRoute::AllChain:
         default:
         {

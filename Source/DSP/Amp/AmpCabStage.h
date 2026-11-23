@@ -1,5 +1,6 @@
 #pragma once
 
+#include "BossAcousticAmps.h"
 #include "BossKatanaAmp.h"
 #include "CabProcessor.h"
 #include "IAmpModel.h"
@@ -22,7 +23,7 @@ enum class FxLoopMode : int
 struct AmpCabSettings
 {
     bool ampEnabled      = false;
-    int ampModel         = 0;     // 0 = Boss Katana Artist Gen 3, 1 = Roland JC-120
+    int ampModel         = 0;     // 0=Katana Artist Gen 3, 1=Roland JC-120, 2=Boss AC-22LX, 3=Boss Acoustic Singer Pro
     int voicing          = 0;     // 0..5 (Clean, Pushed, Crunch, Lead, Brown, Acoustic)
     bool variation       = false;
     bool bloom           = false;
@@ -60,6 +61,11 @@ struct AmpCabSettings
     int lineOutAirFeel   = 1;     // 0=Custom, 1=Rec, 2=Blend, 3=Live
     bool globalEqOn      = false;
 
+    // Acoustic Amplifiers (Boss AC-22LX & Boss Acoustic Singer Pro)
+    int airFeel          = 1;     // 0=Dry, 1=XY, 2=AB, 3=ORTF, 4=Mid-Side
+    float acResonance    = 0.50f; // Acoustic Resonance (0..1)
+    float antiFeedback   = 0.00f; // Anti-Feedback Notch (0=Off, >0.05 sweeps 80..800 Hz, Q~10)
+
     bool cabEnabled      = false;
     int cabModel         = 0;
     float lowCutHz       = 80.0f;
@@ -76,7 +82,7 @@ struct AmpCabSettings
 class AmpCabStage final
 {
 public:
-    static constexpr int kNumAmpModels = 2;
+    static constexpr int kNumAmpModels = 4;
 
     AmpCabStage();
 
@@ -96,6 +102,8 @@ public:
     const CabProcessor& getCab() const noexcept { return cab; }
     BossKatanaAmp& getKatana() noexcept { return katana; }
     RolandJC120Amp& getJC120() noexcept { return jc120; }
+    BossAC22LXAmp& getAC22LX() noexcept { return ac22lx; }
+    BossAcousticSingerAmp& getAcousticSinger() noexcept { return acousticSinger; }
 
 private:
     enum class Duck
@@ -112,6 +120,8 @@ private:
 
     BossKatanaAmp katana;
     RolandJC120Amp jc120;
+    BossAC22LXAmp ac22lx;
+    BossAcousticSingerAmp acousticSinger;
     CabProcessor cab;
 
     AmpCabSettings target;

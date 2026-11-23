@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(BossBD2Sim VERSION 2.0.0 LANGUAGES C CXX)
+project(BossBD2Sim VERSION 2.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -61,6 +61,8 @@ target_sources(BossBD2Sim
         Source/DSP/Amp/BossKatanaAmp.h
         Source/DSP/Amp/RolandJC120Amp.cpp
         Source/DSP/Amp/RolandJC120Amp.h
+        Source/DSP/Amp/BossAcousticAmps.cpp
+        Source/DSP/Amp/BossAcousticAmps.h
         Source/DSP/Amp/CabProcessor.cpp
         Source/DSP/Amp/CabProcessor.h
         Source/DSP/Amp/AmpCabStage.cpp
@@ -68,6 +70,8 @@ target_sources(BossBD2Sim
         Source/DSP/ModularPedalboard.cpp
         Source/DSP/ModularPedalboard.h
         Source/DSP/PedalID.h
+        Source/DSP/BossAC2.cpp
+        Source/DSP/BossAC2.h
         Source/DSP/BossTU3w.cpp
         Source/DSP/BossTU3w.h
         Source/DSP/BossXS1.cpp
@@ -109,7 +113,7 @@ target_compile_definitions(BossBD2Sim
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0
         JUCE_DISPLAY_SPLASH_SCREEN=0
-        BOSS_BUILD_CODENAME="Katana Artist Gen 3 • Modular Board • FX Loop"
+        BOSS_BUILD_CODENAME="Acoustic Pack • AC-2 • AC-22LX • Singer Pro"
 )
 
 target_link_libraries(BossBD2Sim
@@ -139,6 +143,8 @@ add_executable(BossBD2Tests
     Source/DSP/Amp/BossKatanaAmp.h
     Source/DSP/Amp/RolandJC120Amp.cpp
     Source/DSP/Amp/RolandJC120Amp.h
+    Source/DSP/Amp/BossAcousticAmps.cpp
+    Source/DSP/Amp/BossAcousticAmps.h
     Source/DSP/Amp/CabProcessor.cpp
     Source/DSP/Amp/CabProcessor.h
     Source/DSP/Amp/AmpCabStage.cpp
@@ -146,6 +152,8 @@ add_executable(BossBD2Tests
     Source/DSP/ModularPedalboard.cpp
     Source/DSP/ModularPedalboard.h
     Source/DSP/PedalID.h
+    Source/DSP/BossAC2.cpp
+    Source/DSP/BossAC2.h
     Source/DSP/BossTU3w.cpp
     Source/DSP/BossTU3w.h
     Source/DSP/BossXS1.cpp

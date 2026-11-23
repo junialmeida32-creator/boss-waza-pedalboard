@@ -11,12 +11,26 @@ AmpCabStage::AmpCabStage() = default;
 
 IAmpModel& AmpCabStage::model(int idx) noexcept
 {
-    return (idx == 1) ? static_cast<IAmpModel&>(jc120) : static_cast<IAmpModel&>(katana);
+    switch (idx)
+    {
+        case 1:  return jc120;
+        case 2:  return ac22lx;
+        case 3:  return acousticSinger;
+        case 0:
+        default: return katana;
+    }
 }
 
 const IAmpModel& AmpCabStage::model(int idx) const noexcept
 {
-    return (idx == 1) ? static_cast<const IAmpModel&>(jc120) : static_cast<const IAmpModel&>(katana);
+    switch (idx)
+    {
+        case 1:  return jc120;
+        case 2:  return ac22lx;
+        case 3:  return acousticSinger;
+        case 0:
+        default: return katana;
+    }
 }
 
 void AmpCabStage::prepare(double sampleRate, int maxBlockSize, int numChannels)
@@ -28,6 +42,8 @@ void AmpCabStage::prepare(double sampleRate, int maxBlockSize, int numChannels)
 
     katana.prepare(sr, maxBlock, numCh);
     jc120.prepare(sr, maxBlock, numCh);
+    ac22lx.prepare(sr, maxBlock, numCh);
+    acousticSinger.prepare(sr, maxBlock, numCh);
     cab.prepare(sr, maxBlock, numCh);
 
     dryScratch.setSize(2, maxBlock, false, true, false);
@@ -41,6 +57,8 @@ void AmpCabStage::reset()
 {
     katana.reset();
     jc120.reset();
+    ac22lx.reset();
+    acousticSinger.reset();
     cab.reset();
 
     const float en = target.ampEnabled ? 1.0f : 0.0f;
@@ -56,7 +74,7 @@ void AmpCabStage::snapToSettings() noexcept
 {
     activeModel   = std::clamp(target.ampModel, 0, kNumAmpModels - 1);
     activeVoicing = std::clamp(target.voicing, 0, BossKatanaAmp::kNumVoicings - 1);
-    activeCab     = std::clamp(target.cabModel, 0, CabProcessor::kUserIrModel);
+    activeCab     = std::clamp(target.cabModel, 0, CabProcessor::kMaxModelIdx);
     duck          = Duck::Stable;
     duckPos       = 0;
 
@@ -105,6 +123,9 @@ AmpParams AmpCabStage::makeParams() const noexcept
     p.lineOutOn      = target.lineOutOn;
     p.lineOutAirFeel = target.lineOutAirFeel;
     p.globalEqOn     = target.globalEqOn;
+    p.airFeel        = target.airFeel;
+    p.acResonance    = target.acResonance;
+    p.antiFeedback   = target.antiFeedback;
     return p;
 }
 
@@ -119,7 +140,7 @@ void AmpCabStage::beginBlock() noexcept
 {
     const int wantModel   = std::clamp(target.ampModel, 0, kNumAmpModels - 1);
     const int wantVoicing = std::clamp(target.voicing, 0, BossKatanaAmp::kNumVoicings - 1);
-    const int wantCab     = std::clamp(target.cabModel, 0, CabProcessor::kUserIrModel);
+    const int wantCab     = std::clamp(target.cabModel, 0, CabProcessor::kMaxModelIdx);
 
     if (duck == Duck::Stable)
     {

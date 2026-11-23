@@ -10,7 +10,7 @@ namespace BossBD2Sim::Presets
 namespace
 {
 
-constexpr int kAllChainIdx = 12;
+constexpr int kAllChainIdx = 13;
 
 struct DefaultParamEntry
 {
@@ -18,7 +18,7 @@ struct DefaultParamEntry
     float neutralValue;
 };
 
-constexpr std::array<DefaultParamEntry, 108> kAllParamDefaults {{
+constexpr std::array<DefaultParamEntry, 116> kAllParamDefaults {{
     // BD-2w + Global (8)
     { "gain",             0.5f },
     { "tone",             0.5f },
@@ -102,7 +102,14 @@ constexpr std::array<DefaultParamEntry, 108> kAllParamDefaults {{
     { "rv6_mode",         1.0f },
     { "rv6_bypass",       1.0f },
 
-    // AMP & CAB + FX LOOP (41) - amp/cab OFF by default so legacy projects keep their sound
+    // AC-2 (5)
+    { "ac2_level",        0.55f },
+    { "ac2_top",          0.55f },
+    { "ac2_body",         0.55f },
+    { "ac2_mode",         0.0f },
+    { "ac2_bypass",       1.0f },
+
+    // AMP & CAB + FX LOOP (44) - amp/cab OFF by default so legacy projects keep their sound
     { "amp_enabled",           0.0f },
     { "amp_model",             0.0f },
     { "amp_voicing",           0.0f },
@@ -139,6 +146,9 @@ constexpr std::array<DefaultParamEntry, 108> kAllParamDefaults {{
     { "amp_line_out_air_feel", 1.0f },
     { "amp_global_eq_on",      0.0f },
     { "amp_tone_setting",      0.0f },
+    { "amp_air_feel",          1.0f },
+    { "amp_ac_resonance",      0.50f },
+    { "amp_anti_feedback",     0.00f },
     { "cab_enabled",           0.0f },
     { "cab_model",             0.0f },
     { "cab_low_cut",           80.0f },
@@ -163,7 +173,7 @@ const std::vector<std::pair<const char*, float>>& getFactoryPresetOverrides(int 
 
     auto slotVal = [](PID id) noexcept -> float { return static_cast<float>(static_cast<int>(id)); };
 
-    static const std::array<std::vector<Pair>, 22> kPresets {{
+    static const std::array<std::vector<Pair>, 26> kPresets {{
         // 0: Init (Clean Board) — Classic 8 slots (no XS-1 -> <0.2 ms), all bypassed
         {},
 
@@ -377,6 +387,63 @@ const std::vector<std::pair<const char*, float>>& getFactoryPresetOverrides(int 
             { "amp_enabled", 1.0f }, { "amp_model", 1.0f }, { "amp_voicing", 0.0f }, { "amp_bright", 1.0f },
             { "amp_gain", 0.42f }, { "amp_bass", 0.50f }, { "amp_mid", 0.45f }, { "amp_treble", 0.60f }, { "amp_presence", 0.45f }, { "amp_master", 0.55f },
             { "cab_enabled", 1.0f }, { "cab_model", 1.0f }, { "fx_loop_mode", 1.0f }
+        },
+
+        // 22: Guitar-to-Dreadnought (AC-22LX) (TU-3W + AC-2 Standard + CP-1X + RV-6 Room + AC-22LX Air Feel XY + FRFR)
+        {
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::AC2) },
+            { "slot_2_id", slotVal(PID::CP1X) }, { "slot_3_id", slotVal(PID::Empty) },
+            { "slot_4_id", slotVal(PID::Empty) }, { "slot_5_id", slotVal(PID::Empty) },
+            { "slot_6_id", slotVal(PID::Empty) }, { "slot_7_id", slotVal(PID::RV6) },
+            { "ac2_bypass", 0.0f }, { "ac2_mode", 0.0f }, { "ac2_level", 0.58f }, { "ac2_top", 0.58f }, { "ac2_body", 0.60f },
+            { "cp1xBypass", 0.0f }, { "cp1xLevel", 0.54f }, { "cp1xAttack", 0.50f }, { "cp1xRatio", 0.35f }, { "cp1xComp", 0.42f },
+            { "rv6_bypass", 0.0f }, { "rv6_mode", 0.0f }, { "rv6_e_level", 0.30f }, { "rv6_tone", 0.58f }, { "rv6_time", 0.36f },
+            { "amp_enabled", 1.0f }, { "amp_model", 2.0f }, { "amp_air_feel", 1.0f },
+            { "amp_gain", 0.42f }, { "amp_volume", 0.72f }, { "amp_bass", 0.52f }, { "amp_mid", 0.50f }, { "amp_treble", 0.58f }, { "amp_master", 0.68f },
+            { "cab_enabled", 1.0f }, { "cab_model", 4.0f }, { "cab_low_cut", 45.0f }, { "cab_high_cut", 15500.0f }, { "fx_loop_mode", 0.0f }
+        },
+
+        // 23: Jumbo 12-String Studio (XS-1 +1 OCT + AC-2 Jumbo + CE-2w sutil + RV-6 Hall + AC-22LX Air Feel ORTF + FRFR)
+        {
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::XS1) },
+            { "slot_2_id", slotVal(PID::AC2) },  { "slot_3_id", slotVal(PID::CP1X) },
+            { "slot_4_id", slotVal(PID::CE2W) }, { "slot_5_id", slotVal(PID::Empty) },
+            { "slot_6_id", slotVal(PID::Empty) }, { "slot_7_id", slotVal(PID::RV6) },
+            { "xs1_bypass", 0.0f }, { "xs1_balance", 0.38f }, { "xs1_shift", 7.0f }, { "xs1_direction", 2.0f }, { "xs1_switch_mode", 0.0f },
+            { "ac2_bypass", 0.0f }, { "ac2_mode", 1.0f }, { "ac2_level", 0.58f }, { "ac2_top", 0.62f }, { "ac2_body", 0.65f },
+            { "ce2wBypass", 0.0f }, { "ce2wMode", 0.0f }, { "ce2wRate", 0.28f }, { "ce2wDepth", 0.36f },
+            { "rv6_bypass", 0.0f }, { "rv6_mode", 1.0f }, { "rv6_e_level", 0.36f }, { "rv6_tone", 0.60f }, { "rv6_time", 0.50f },
+            { "amp_enabled", 1.0f }, { "amp_model", 2.0f }, { "amp_air_feel", 3.0f },
+            { "amp_gain", 0.42f }, { "amp_volume", 0.72f }, { "amp_bass", 0.54f }, { "amp_mid", 0.48f }, { "amp_treble", 0.60f }, { "amp_master", 0.68f },
+            { "cab_enabled", 1.0f }, { "cab_model", 4.0f }, { "cab_low_cut", 45.0f }, { "cab_high_cut", 15500.0f }, { "fx_loop_mode", 0.0f }
+        },
+
+        // 24: Live Plugged Acoustic (Singer Pro) (AC-2 bypass for real acoustic + CP-1X + RV-6 Hall + Acoustic Singer Pro + FRFR)
+        {
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::AC2) },
+            { "slot_2_id", slotVal(PID::CP1X) }, { "slot_3_id", slotVal(PID::Empty) },
+            { "slot_4_id", slotVal(PID::Empty) }, { "slot_5_id", slotVal(PID::Empty) },
+            { "slot_6_id", slotVal(PID::Empty) }, { "slot_7_id", slotVal(PID::RV6) },
+            { "ac2_bypass", 1.0f }, { "ac2_mode", 0.0f }, { "ac2_level", 0.55f }, { "ac2_top", 0.55f }, { "ac2_body", 0.55f },
+            { "cp1xBypass", 0.0f }, { "cp1xLevel", 0.54f }, { "cp1xAttack", 0.52f }, { "cp1xRatio", 0.35f }, { "cp1xComp", 0.40f },
+            { "rv6_bypass", 0.0f }, { "rv6_mode", 1.0f }, { "rv6_e_level", 0.34f }, { "rv6_tone", 0.58f }, { "rv6_time", 0.46f },
+            { "amp_enabled", 1.0f }, { "amp_model", 3.0f }, { "amp_ac_resonance", 0.65f }, { "amp_anti_feedback", 0.0f },
+            { "amp_gain", 0.44f }, { "amp_volume", 0.72f }, { "amp_bass", 0.52f }, { "amp_mid", 0.50f }, { "amp_treble", 0.56f }, { "amp_master", 0.70f },
+            { "cab_enabled", 1.0f }, { "cab_model", 4.0f }, { "cab_low_cut", 45.0f }, { "cab_high_cut", 15500.0f }, { "fx_loop_mode", 0.0f }
+        },
+
+        // 25: Ambient Acoustic Shimmer (AC-2 Standard + CE-2w + RV-6 Shimmer + AC-22LX Air Feel Mid-Side + FRFR)
+        {
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::AC2) },
+            { "slot_2_id", slotVal(PID::CP1X) }, { "slot_3_id", slotVal(PID::Empty) },
+            { "slot_4_id", slotVal(PID::CE2W) }, { "slot_5_id", slotVal(PID::DM2W) },
+            { "slot_6_id", slotVal(PID::Empty) }, { "slot_7_id", slotVal(PID::RV6) },
+            { "ac2_bypass", 0.0f }, { "ac2_mode", 0.0f }, { "ac2_level", 0.58f }, { "ac2_top", 0.60f }, { "ac2_body", 0.60f },
+            { "ce2wBypass", 0.0f }, { "ce2wMode", 0.0f }, { "ce2wRate", 0.30f }, { "ce2wDepth", 0.48f },
+            { "rv6_bypass", 0.0f }, { "rv6_mode", 4.0f }, { "rv6_e_level", 0.52f }, { "rv6_tone", 0.60f }, { "rv6_time", 0.72f },
+            { "amp_enabled", 1.0f }, { "amp_model", 2.0f }, { "amp_air_feel", 4.0f },
+            { "amp_gain", 0.42f }, { "amp_volume", 0.72f }, { "amp_bass", 0.52f }, { "amp_mid", 0.50f }, { "amp_treble", 0.60f }, { "amp_master", 0.68f },
+            { "cab_enabled", 1.0f }, { "cab_model", 4.0f }, { "cab_low_cut", 45.0f }, { "cab_high_cut", 15500.0f }, { "fx_loop_mode", 0.0f }
         }
     }};
 
@@ -438,7 +505,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
         juce::StringArray{
             "TU-3W Only", "XS-1 Only", "CP-1X Only", "MO-2 Only", "BP-1W Only",
             "BD-2w Only", "PX-1 Only", "CE-2w Only", "DC-2W Only", "RT-2 Only",
-            "DM-2w Only", "RV-6 Only", "All (Chain)"
+            "DM-2w Only", "RV-6 Only", "AC-2 Only", "All (Chain)"
         },
         kAllChainIdx));
 
@@ -751,13 +818,43 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
         "RV-6 Bypass",
         true));
 
-    // AMP & CAB + FX LOOP parameters (Katana Artist Gen 3 + Roland JC-120)
+    // AC-2 Acoustic Simulator parameters
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "ac2_level", 1 },
+        "AC-2 LEVEL",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.55f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "ac2_top", 1 },
+        "AC-2 TOP",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.55f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "ac2_body", 1 },
+        "AC-2 BODY",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f),
+        0.55f));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "ac2_mode", 1 },
+        "AC-2 MODE",
+        juce::StringArray{ "Standard", "Jumbo", "Enhance", "Piezo" },
+        0));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "ac2_bypass", 1 },
+        "AC-2 Bypass",
+        true));
+
+    // AMP & CAB + FX LOOP parameters (Katana Artist Gen 3 + Roland JC-120 + AC-22LX + Acoustic Singer Pro)
     params.push_back(std::make_unique<juce::AudioParameterBool>(
         juce::ParameterID{ "amp_enabled", 1 }, "Amp Enabled", false));
 
     params.push_back(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{ "amp_model", 1 }, "Amp Model",
-        juce::StringArray{ "Boss Katana Artist Gen 3", "Roland JC-120" }, 0));
+        juce::StringArray{ "Boss Katana Artist Gen 3", "Roland JC-120", "Boss AC-22LX", "Boss Acoustic Singer Pro" }, 0));
 
     params.push_back(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{ "amp_voicing", 1 }, "Amp Voicing",
@@ -842,12 +939,24 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
         juce::ParameterID{ "amp_tone_setting", 1 }, "Amp Tone Setting",
         juce::StringArray{ "Panel", "A-CH1", "A-CH2", "A-CH3", "A-CH4", "B-CH1", "B-CH2", "B-CH3", "B-CH4" }, 0));
 
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "amp_air_feel", 1 }, "AC-22LX Air Feel",
+        juce::StringArray{ "Dry", "XY", "AB", "ORTF", "Mid-Side" }, 1));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "amp_ac_resonance", 1 }, "Acoustic Resonance",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.50f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "amp_anti_feedback", 1 }, "Anti-Feedback Notch",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.00f));
+
     params.push_back(std::make_unique<juce::AudioParameterBool>(
         juce::ParameterID{ "cab_enabled", 1 }, "Cab Enabled", false));
 
     params.push_back(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{ "cab_model", 1 }, "Cab Model",
-        juce::StringArray{ "1x12 Waza Open-Back", "2x12 JC-120 Bright", "4x12 Vintage V30", "User IR" }, 0));
+        juce::StringArray{ "1x12 Waza Open-Back", "2x12 JC-120 Bright", "4x12 Vintage V30", "User IR", "Acoustic Full-Range (FRFR)" }, 0));
 
     params.push_back(std::make_unique<juce::AudioParameterFloat>(
         juce::ParameterID{ "cab_low_cut", 1 }, "Cab Low Cut",
@@ -866,7 +975,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     // Modular 8-Slot Routing Parameters (slot_0_id .. slot_7_id)
     const juce::StringArray slotChoices {
         "Empty", "TU-3W", "XS-1", "CP-1X", "MO-2", "BP-1W",
-        "BD-2w", "PX-1", "CE-2w", "DC-2W", "RT-2", "DM-2w", "RV-6"
+        "BD-2w", "PX-1", "CE-2w", "DC-2W", "RT-2", "DM-2w", "RV-6", "AC-2"
     };
 
     for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
@@ -943,7 +1052,11 @@ void PresetManager::buildFactoryPresets()
         { "Katana Clean Studio",  "Complete Rigs (Amp On)", true, 18, {} },
         { "Katana Crunch FX Loop","Complete Rigs (Amp On)", true, 19, {} },
         { "Katana Brown Lead",    "Complete Rigs (Amp On)", true, 20, {} },
-        { "JC-120 80s Dimension", "Complete Rigs (Amp On)", true, 21, {} }
+        { "JC-120 80s Dimension", "Complete Rigs (Amp On)", true, 21, {} },
+        { "Guitar-to-Dreadnought (AC-22LX)",  "Acoustic Rigs", true, 22, {} },
+        { "Jumbo 12-String Studio",           "Acoustic Rigs", true, 23, {} },
+        { "Live Plugged Acoustic (Singer Pro)","Acoustic Rigs", true, 24, {} },
+        { "Ambient Acoustic Shimmer",         "Acoustic Rigs", true, 25, {} }
     };
 }
 

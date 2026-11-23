@@ -277,6 +277,13 @@ private:
     juce::Slider rv6ModeSlider;
     BossBD2Sim::UI::FootswitchButton rv6FootswitchButton;
 
+    // AC-2 Acoustic Simulator controls
+    juce::Slider ac2LevelSlider;
+    juce::Slider ac2TopSlider;
+    juce::Slider ac2BodySlider;
+    juce::Slider ac2ModeSlider;
+    BossBD2Sim::UI::FootswitchButton ac2FootswitchButton;
+
     // APVTS Attachments
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> tu3wBypassAttachment;
 
@@ -338,6 +345,12 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> rv6ModeAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> rv6BypassAttachment;
 
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ac2LevelAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ac2TopAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ac2BodyAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ac2ModeAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> ac2BypassAttachment;
+
     // Cached 2x Retina studio backgrounds + stepped pedal chassis
     juce::Image tu3wChassisCache;
     juce::Image xs1ChassisCache;
@@ -351,6 +364,7 @@ private:
     juce::Image rt2ChassisCache;
     juce::Image mo2ChassisCache;
     juce::Image rv6ChassisCache;
+    juce::Image ac2ChassisCache;
 
     int lastRoutingMode      = -1;
     bool lastTu3Bypassed     = true;
@@ -389,6 +403,9 @@ private:
     int lastRv6Mode          = -1;
     bool lastRv6Bypassed     = true;
     juce::String lastReadoutRv6;
+    int lastAc2Mode          = -1;
+    bool lastAc2Bypassed     = true;
+    juce::String lastReadoutAc2;
     bool lastPresetDirty       = false;
     juce::String lastPresetDisplayText;
     int saveFeedbackTicks      = 0;
