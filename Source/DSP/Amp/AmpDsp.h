@@ -57,6 +57,18 @@ struct Biquad
         set(1.0 + w.alpha * A, -2.0 * w.cs, 1.0 - w.alpha * A, 1.0 + w.alpha / A, -2.0 * w.cs, 1.0 - w.alpha / A);
     }
 
+    void setNotch(double sr, double f, double q) noexcept
+    {
+        const auto w = prep(sr, f, q);
+        set(1.0, -2.0 * w.cs, 1.0, 1.0 + w.alpha, -2.0 * w.cs, 1.0 - w.alpha);
+    }
+
+    void setBandPass(double sr, double f, double q) noexcept
+    {
+        const auto w = prep(sr, f, q);
+        set(w.alpha, 0.0, -w.alpha, 1.0 + w.alpha, -2.0 * w.cs, 1.0 - w.alpha);
+    }
+
     void setLowShelf(double sr, double f, double q, double gainDb) noexcept
     {
         const auto w   = prep(sr, f, q);

@@ -1,3 +1,4 @@
+#include "DSP/BossAC2.h"
 #include "DSP/BossTU3w.h"
 #include "DSP/BossXS1.h"
 #include "DSP/BossCP1X.h"
@@ -1666,17 +1667,17 @@ bool testPresetManagerV2()
     auto& apvts = proc.apvts;
     PresetManager pm(apvts, tempDir);
 
-    // 1. Verify exact 108-parameter count + full round-trip XML serialization
+    // 1. Verify exact 116-parameter count + full round-trip XML serialization
     std::vector<juce::String> allIds = PresetManager::getAllMusicalParameterIds();
     allIds.emplace_back("pedalRouting");
-    if (allIds.size() != 108)
+    if (allIds.size() != 116)
     {
-        std::cerr << "[FAIL] PresetManagerV2: expected 108 parameters, got " << allIds.size() << "\n";
+        std::cerr << "[FAIL] PresetManagerV2: expected 116 parameters, got " << allIds.size() << "\n";
         return false;
     }
 
     std::vector<std::pair<juce::String, float>> customValues;
-    customValues.reserve(108);
+    customValues.reserve(116);
     int distinctSlotChoice = 1;
     for (std::size_t i = 0; i < allIds.size(); ++i)
     {
@@ -1732,7 +1733,7 @@ bool testPresetManagerV2()
         customValues.emplace_back(id, actualSet);
     }
 
-    if (!pm.saveUserPreset("RoundTrip108"))
+    if (!pm.saveUserPreset("RoundTrip116"))
     {
         std::cerr << "[FAIL] PresetManagerV2: saveUserPreset failed\n";
         return false;
@@ -1748,7 +1749,7 @@ bool testPresetManagerV2()
     if (auto xml = juce::XmlDocument::parse(savedFile))
     {
         if (xml->getStringAttribute("schemaVersion") != "4"
-            || xml->getStringAttribute("presetName") != "RoundTrip108"
+            || xml->getStringAttribute("presetName") != "RoundTrip116"
             || xml->getStringAttribute("category") != "User Presets"
             || xml->getStringAttribute("isFactory") != "false")
         {
@@ -1820,9 +1821,9 @@ bool testPresetManagerV2()
     chain.prepare(kSampleRate, kBlockSize, 2);
 
     const int numFactory = pm.getNumFactoryPresets();
-    if (numFactory != 22)
+    if (numFactory != 26)
     {
-        std::cerr << "[FAIL] PresetManagerV2: expected 22 factory presets, got " << numFactory << "\n";
+        std::cerr << "[FAIL] PresetManagerV2: expected 26 factory presets, got " << numFactory << "\n";
         return false;
     }
 
@@ -1991,7 +1992,7 @@ bool testPresetManagerV2()
         return false;
     }
 
-    std::cout << "[PASS] PresetManagerV2 (108-param round-trip, 22 factory presets, isolation, dirty/revert/init, v1 compat)\n";
+    std::cout << "[PASS] PresetManagerV2 (116-param round-trip, 26 factory presets, isolation, dirty/revert/init, v1 compat)\n";
     return true;
 }
 
@@ -2549,7 +2550,8 @@ bool testAmpCabAndFxLoopSprint23()
             return std::sqrt(energy / static_cast<double>(std::max(1, count)));
         };
 
-        for (int m = 0; m < CabProcessor::kNumBuiltIn; ++m)
+        // Guitar cabinets (0..2) must roll off >8 kHz; model 4 (Acoustic FRFR, builtIn index 3) preserves highs up to 16 kHz
+        for (int m = 0; m < 3; ++m)
         {
             const double rms1k  = measureCabToneRms(m, 1000.0f);
             const double rms10k = measureCabToneRms(m, 10000.0f);
@@ -2561,6 +2563,14 @@ bool testAmpCabAndFxLoopSprint23()
             }
             if (m == 2)
                 cabRatio10kTo1k = rms10k / rms1k;
+        }
+        const double frfr1k  = measureCabToneRms(CabProcessor::kFrfrModel, 1000.0f);
+        const double frfr10k = measureCabToneRms(CabProcessor::kFrfrModel, 10000.0f);
+        if (frfr1k < 0.05 || frfr10k <= frfr1k * 0.70)
+        {
+            std::cerr << "[FAIL] AmpCabSprint23: Acoustic FRFR model did not preserve 10 kHz highs (1k="
+                      << frfr1k << ", 10k=" << frfr10k << ")\n";
+            return false;
         }
     }
 
@@ -2875,6 +2885,436 @@ bool testAmpCabAndFxLoopSprint23()
     return true;
 }
 
+bool testAcousticPackSprint31()
+{
+    using namespace BossBD2Sim;
+    using namespace BossBD2Sim::DSP;
+    using namespace BossBD2Sim::Presets;
+
+    // a) BossAC2: stability across 4 modes, 0 latency, transparent bypass, spectral difference (Jumbo vs Piezo & TOP)
+    double ac2JumboVsPiezoRatio = 0.0;
+    double ac2TopHighRatio      = 0.0;
+    {
+        BossAC2 ac2;
+        ac2.prepare(kSampleRate, kBlockSize, 2);
+        if (ac2.getLatencySamples() != 0)
+        {
+            std::cerr << "[FAIL] AcousticSprint31: BossAC2 latency must be 0\n";
+            return false;
+        }
+
+        // Transparent bypass check
+        ac2.setBypassed(true);
+        ac2.reset();
+        juce::AudioBuffer<float> bypBuf(2, kBlockSize);
+        for (int i = 0; i < kBlockSize; ++i)
+        {
+            const float x = 0.25f * std::sin(2.0f * std::numbers::pi_v<float> * 330.0f
+                                             * static_cast<float>(i) / static_cast<float>(kSampleRate));
+            bypBuf.setSample(0, i, x);
+            bypBuf.setSample(1, i, x);
+        }
+        juce::AudioBuffer<float> refBuf;
+        refBuf.makeCopyOf(bypBuf);
+        ac2.process(bypBuf);
+        for (int i = 0; i < kBlockSize; ++i)
+        {
+            if (std::abs(bypBuf.getSample(0, i) - refBuf.getSample(0, i)) > 1e-6f)
+            {
+                std::cerr << "[FAIL] AcousticSprint31: BossAC2 bypass not transparent\n";
+                return false;
+            }
+        }
+
+        // Stability across all 4 modes + silence check
+        for (int m = 0; m < 4; ++m)
+        {
+            ac2.setMode(static_cast<BossAC2::Mode>(m));
+            ac2.setLevel(0.75f);
+            ac2.setTop(0.70f);
+            ac2.setBody(0.75f);
+            ac2.setBypassed(false);
+            ac2.reset();
+
+            juce::AudioBuffer<float> zeroBuf(2, kBlockSize);
+            zeroBuf.clear();
+            ac2.process(zeroBuf);
+            for (int i = 0; i < kBlockSize; ++i)
+            {
+                if (!std::isfinite(zeroBuf.getSample(0, i)) || std::abs(zeroBuf.getSample(0, i)) > 1e-6f)
+                {
+                    std::cerr << "[FAIL] AcousticSprint31: BossAC2 non-zero output on silence in mode " << m << "\n";
+                    return false;
+                }
+            }
+
+            ac2.reset();
+            juce::AudioBuffer<float> buf(2, kBlockSize);
+            for (int blk = 0; blk < 20; ++blk)
+            {
+                for (int i = 0; i < kBlockSize; ++i)
+                {
+                    const int idx = blk * kBlockSize + i;
+                    const float x = 0.22f * std::sin(2.0f * std::numbers::pi_v<float> * 110.0f * static_cast<float>(idx) / static_cast<float>(kSampleRate))
+                                  + 0.18f * std::sin(2.0f * std::numbers::pi_v<float> * 3300.0f * static_cast<float>(idx) / static_cast<float>(kSampleRate));
+                    buf.setSample(0, i, x);
+                    buf.setSample(1, i, x);
+                }
+                ac2.process(buf);
+                for (int i = 0; i < kBlockSize; ++i)
+                {
+                    const float l = buf.getSample(0, i);
+                    const float r = buf.getSample(1, i);
+                    if (!std::isfinite(l) || !std::isfinite(r) || std::abs(l) > 2.0f || std::abs(r) > 2.0f)
+                    {
+                        std::cerr << "[FAIL] AcousticSprint31: BossAC2 unstable in mode " << m << "\n";
+                        return false;
+                    }
+                }
+            }
+        }
+
+        // Spectral comparison: Jumbo vs Piezo (100 Hz low-body vs 3.1 kHz piezo presence) & TOP 0.0 vs 1.0 at 5 kHz
+        auto measureAc2FreqRms = [&](BossAC2::Mode mode, float topVal, float bodyVal, float freqHz) -> double
+        {
+            ac2.setMode(mode);
+            ac2.setLevel(0.60f);
+            ac2.setTop(topVal);
+            ac2.setBody(bodyVal);
+            ac2.setBypassed(false);
+            ac2.reset();
+
+            double sumSq = 0.0;
+            int count    = 0;
+            juce::AudioBuffer<float> b(2, kBlockSize);
+            for (int blk = 0; blk < 16; ++blk)
+            {
+                for (int i = 0; i < kBlockSize; ++i)
+                {
+                    const int idx = blk * kBlockSize + i;
+                    const float x = 0.25f * std::sin(2.0f * std::numbers::pi_v<float> * freqHz
+                                                     * static_cast<float>(idx) / static_cast<float>(kSampleRate));
+                    b.setSample(0, i, x);
+                    b.setSample(1, i, x);
+                }
+                ac2.process(b);
+                if (blk >= 4)
+                {
+                    for (int i = 0; i < kBlockSize; ++i)
+                    {
+                        const double y = b.getSample(0, i);
+                        sumSq += y * y;
+                        ++count;
+                    }
+                }
+            }
+            return std::sqrt(sumSq / static_cast<double>(std::max(1, count)));
+        };
+
+        const double jumboLow   = measureAc2FreqRms(BossAC2::Mode::Jumbo, 0.55f, 0.75f, 98.0f);
+        const double piezoLow   = measureAc2FreqRms(BossAC2::Mode::Piezo, 0.55f, 0.75f, 98.0f);
+        const double jumbo3k    = measureAc2FreqRms(BossAC2::Mode::Jumbo, 0.55f, 0.55f, 3100.0f);
+        const double piezo3k    = measureAc2FreqRms(BossAC2::Mode::Piezo, 0.55f, 0.55f, 3100.0f);
+        const double top0At5k   = measureAc2FreqRms(BossAC2::Mode::Standard, 0.0f, 0.55f, 5200.0f);
+        const double top1At5k   = measureAc2FreqRms(BossAC2::Mode::Standard, 1.0f, 0.55f, 5200.0f);
+
+        ac2JumboVsPiezoRatio = (jumboLow / std::max(1e-6, piezoLow));
+        ac2TopHighRatio      = (top1At5k / std::max(1e-6, top0At5k));
+
+        if (jumboLow <= piezoLow * 1.40 || piezo3k <= jumbo3k * 1.25 || top1At5k <= top0At5k * 2.0)
+        {
+            std::cerr << "[FAIL] AcousticSprint31: BossAC2 spectral shaping failed (jumboLow=" << jumboLow
+                      << ", piezoLow=" << piezoLow << ", top0=" << top0At5k << ", top1=" << top1At5k << ")\n";
+            return false;
+        }
+    }
+
+    // b) BossAC22LXAmp: stability across all 5 Air Feel modes & real stereo spread in AB/Mid-Side vs Dry (no mono cancellation)
+    double ac22AbSpread  = 0.0;
+    double ac22MsSpread  = 0.0;
+    double ac22MsMonoRms = 0.0;
+    {
+        BossAC22LXAmp ac22;
+        ac22.prepare(kSampleRate, kBlockSize, 2);
+        if (ac22.getLatencySamples() != 0)
+        {
+            std::cerr << "[FAIL] AcousticSprint31: BossAC22LXAmp latency must be 0\n";
+            return false;
+        }
+
+        auto measureAirFeel = [&](int airMode) -> std::tuple<double, double, double>
+        {
+            AmpParams p;
+            p.airFeel = airMode;
+            p.gain    = 0.50f;
+            p.volume  = 0.72f;
+            p.bass    = 0.52f;
+            p.mid     = 0.50f;
+            p.treble  = 0.58f;
+            p.master  = 0.70f;
+            ac22.setParams(p);
+            ac22.reset();
+
+            double sumDiffSq = 0.0;
+            double sumMonoSq = 0.0;
+            double sumChanSq = 0.0;
+            int count        = 0;
+
+            juce::AudioBuffer<float> buf(2, kBlockSize);
+            for (int blk = 0; blk < 24; ++blk)
+            {
+                for (int i = 0; i < kBlockSize; ++i)
+                {
+                    const int idx = blk * kBlockSize + i;
+                    const float x = 0.22f * std::sin(2.0f * std::numbers::pi_v<float> * 220.0f * static_cast<float>(idx) / static_cast<float>(kSampleRate))
+                                  + 0.16f * std::sin(2.0f * std::numbers::pi_v<float> * 1760.0f * static_cast<float>(idx) / static_cast<float>(kSampleRate));
+                    buf.setSample(0, i, x);
+                    buf.setSample(1, i, x);
+                }
+                ac22.processPreamp(buf);
+                ac22.processPowerAmp(buf);
+
+                for (int i = 0; i < kBlockSize; ++i)
+                {
+                    const float l = buf.getSample(0, i);
+                    const float r = buf.getSample(1, i);
+                    if (!std::isfinite(l) || !std::isfinite(r) || std::abs(l) > 2.0f || std::abs(r) > 2.0f)
+                        return { -1.0, -1.0, -1.0 };
+
+                    if (blk >= 6)
+                    {
+                        const double dl = l;
+                        const double dr = r;
+                        const double dm = 0.5 * (dl + dr);
+                        sumDiffSq += (dl - dr) * (dl - dr);
+                        sumMonoSq += dm * dm;
+                        sumChanSq += 0.5 * (dl * dl + dr * dr);
+                        ++count;
+                    }
+                }
+            }
+            return {
+                std::sqrt(sumDiffSq / std::max(1, count)),
+                std::sqrt(sumMonoSq / std::max(1, count)),
+                std::sqrt(sumChanSq / std::max(1, count))
+            };
+        };
+
+        for (int af = 0; af < BossAC22LXAmp::kNumAirFeelModes; ++af)
+        {
+            const auto [diffRms, monoRms, chanRms] = measureAirFeel(af);
+            if (diffRms < 0.0 || chanRms < 0.05 || monoRms < chanRms * 0.65)
+            {
+                std::cerr << "[FAIL] AcousticSprint31: BossAC22LXAmp AirFeel " << af
+                          << " failed stability/mono check (diff=" << diffRms << ", mono=" << monoRms << ", chan=" << chanRms << ")\n";
+                return false;
+            }
+            if (af == 0 && diffRms > 1e-6)
+            {
+                std::cerr << "[FAIL] AcousticSprint31: BossAC22LXAmp Dry mode should have 0 stereo difference\n";
+                return false;
+            }
+            if (af == 2)
+                ac22AbSpread = diffRms;
+            if (af == 4)
+            {
+                ac22MsSpread  = diffRms;
+                ac22MsMonoRms = monoRms;
+            }
+        }
+
+        if (ac22AbSpread < 0.015 || ac22MsSpread < 0.015)
+        {
+            std::cerr << "[FAIL] AcousticSprint31: BossAC22LXAmp insufficient stereo spread (AB="
+                      << ac22AbSpread << ", MS=" << ac22MsSpread << ")\n";
+            return false;
+        }
+    }
+
+    // c) BossAcousticSingerAmp: Anti-Feedback Notch attenuation at target freq & Acoustic Resonance stability
+    double notchAttenRatio = 0.0;
+    {
+        BossAcousticSingerAmp singer;
+        singer.prepare(kSampleRate, kBlockSize, 2);
+        if (singer.getLatencySamples() != 0)
+        {
+            std::cerr << "[FAIL] AcousticSprint31: BossAcousticSingerAmp latency must be 0\n";
+            return false;
+        }
+
+        const float targetNorm   = 0.45f;
+        const double notchFreqHz = BossAcousticSingerAmp::mapAntiFeedbackFreqHz(targetNorm);
+
+        auto measureSingerFreqRms = [&](float antiFbVal, float acResVal, double testFreqHz) -> double
+        {
+            AmpParams p;
+            p.gain         = 0.45f;
+            p.volume       = 0.70f;
+            p.bass         = 0.50f;
+            p.mid          = 0.50f;
+            p.treble       = 0.50f;
+            p.master       = 0.70f;
+            p.acResonance  = acResVal;
+            p.antiFeedback = antiFbVal;
+            singer.setParams(p);
+            singer.reset();
+
+            double sumSq = 0.0;
+            int count    = 0;
+            juce::AudioBuffer<float> buf(2, kBlockSize);
+            for (int blk = 0; blk < 20; ++blk)
+            {
+                for (int i = 0; i < kBlockSize; ++i)
+                {
+                    const int idx = blk * kBlockSize + i;
+                    const float x = 0.25f * std::sin(2.0f * std::numbers::pi_v<float> * static_cast<float>(testFreqHz)
+                                                     * static_cast<float>(idx) / static_cast<float>(kSampleRate));
+                    buf.setSample(0, i, x);
+                    buf.setSample(1, i, x);
+                }
+                singer.processPreamp(buf);
+                singer.processPowerAmp(buf);
+
+                for (int i = 0; i < kBlockSize; ++i)
+                {
+                    const float l = buf.getSample(0, i);
+                    const float r = buf.getSample(1, i);
+                    if (!std::isfinite(l) || !std::isfinite(r) || std::abs(l) > 2.0f || std::abs(r) > 2.0f)
+                        return -1.0;
+
+                    if (blk >= 6)
+                    {
+                        sumSq += static_cast<double>(l) * l;
+                        ++count;
+                    }
+                }
+            }
+            return std::sqrt(sumSq / static_cast<double>(std::max(1, count)));
+        };
+
+        const double rmsNotchOff = measureSingerFreqRms(0.0f,       0.65f, notchFreqHz);
+        const double rmsNotchOn  = measureSingerFreqRms(targetNorm, 0.65f, notchFreqHz);
+        const double rmsPassband = measureSingerFreqRms(targetNorm, 0.65f, notchFreqHz * 2.2);
+
+        if (rmsNotchOff <= 0.05 || rmsNotchOn < 0.0 || rmsNotchOn >= rmsNotchOff * 0.25 || rmsPassband <= rmsNotchOn * 2.5)
+        {
+            std::cerr << "[FAIL] AcousticSprint31: Anti-Feedback Notch check failed at " << notchFreqHz
+                      << " Hz (off=" << rmsNotchOff << ", on=" << rmsNotchOn << ", passband=" << rmsPassband << ")\n";
+            return false;
+        }
+        notchAttenRatio = rmsNotchOn / rmsNotchOff;
+    }
+
+    // d) Full ModularPedalboard processing across all 4 new Acoustic Rigs factory presets (22..25)
+    {
+        const juce::File tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                       .getChildFile("BossWazaAcousticSprint31_" + juce::Uuid().toString());
+        struct TempCleanup
+        {
+            juce::File dir;
+            ~TempCleanup() { dir.deleteRecursively(); }
+        } cleanup { tempDir };
+
+        DummyAPVTSProcessor proc;
+        auto& apvts = proc.apvts;
+        PresetManager pm(apvts, tempDir);
+
+        ModularPedalboard board;
+        board.prepare(kSampleRate, kBlockSize, 2);
+
+        for (int pIdx = 22; pIdx < 26; ++pIdx)
+        {
+            if (!pm.loadFactoryPreset(pIdx, true))
+            {
+                std::cerr << "[FAIL] AcousticSprint31: failed to load acoustic preset " << pIdx << "\n";
+                return false;
+            }
+
+            const auto slots = pm.getCurrentSlots();
+            AmpCabSettings ac;
+            ac.ampEnabled   = apvts.getRawParameterValue("amp_enabled")->load() >= 0.5f;
+            ac.ampModel     = juce::roundToInt(apvts.getRawParameterValue("amp_model")->load());
+            ac.gain         = apvts.getRawParameterValue("amp_gain")->load();
+            ac.volume       = apvts.getRawParameterValue("amp_volume")->load();
+            ac.bass         = apvts.getRawParameterValue("amp_bass")->load();
+            ac.mid          = apvts.getRawParameterValue("amp_mid")->load();
+            ac.treble       = apvts.getRawParameterValue("amp_treble")->load();
+            ac.master       = apvts.getRawParameterValue("amp_master")->load();
+            ac.airFeel      = juce::roundToInt(apvts.getRawParameterValue("amp_air_feel")->load());
+            ac.acResonance  = apvts.getRawParameterValue("amp_ac_resonance")->load();
+            ac.antiFeedback = apvts.getRawParameterValue("amp_anti_feedback")->load();
+            ac.cabEnabled   = apvts.getRawParameterValue("cab_enabled")->load() >= 0.5f;
+            ac.cabModel     = juce::roundToInt(apvts.getRawParameterValue("cab_model")->load());
+            ac.lowCutHz     = apvts.getRawParameterValue("cab_low_cut")->load();
+            ac.highCutHz    = apvts.getRawParameterValue("cab_high_cut")->load();
+            ac.fxLoopMode   = juce::roundToInt(apvts.getRawParameterValue("fx_loop_mode")->load());
+
+            board.setAmpCabSettings(ac);
+            board.setInitialSlots(slots);
+            board.getAC2()->setBypassed(apvts.getRawParameterValue("ac2_bypass")->load() >= 0.5f);
+            board.getAC2()->setMode(static_cast<BossAC2::Mode>(juce::roundToInt(apvts.getRawParameterValue("ac2_mode")->load())));
+            board.getAC2()->setLevel(apvts.getRawParameterValue("ac2_level")->load());
+            board.getAC2()->setTop(apvts.getRawParameterValue("ac2_top")->load());
+            board.getAC2()->setBody(apvts.getRawParameterValue("ac2_body")->load());
+
+            juce::AudioBuffer<float> buf(2, kBlockSize);
+            double sumSq = 0.0;
+            for (int blk = 0; blk < 12; ++blk)
+            {
+                for (int i = 0; i < kBlockSize; ++i)
+                {
+                    const int idx = blk * kBlockSize + i;
+                    const float x = 0.25f * std::sin(2.0f * std::numbers::pi_v<float> * 196.0f
+                                                     * static_cast<float>(idx) / static_cast<float>(kSampleRate));
+                    buf.setSample(0, i, x);
+                    buf.setSample(1, i, x);
+                }
+                board.process(buf, slots);
+                for (int i = 0; i < kBlockSize; ++i)
+                {
+                    const float l = buf.getSample(0, i);
+                    const float r = buf.getSample(1, i);
+                    if (!std::isfinite(l) || !std::isfinite(r) || std::abs(l) > 4.0f || std::abs(r) > 4.0f)
+                    {
+                        std::cerr << "[FAIL] AcousticSprint31: unstable output in acoustic preset " << pIdx << "\n";
+                        return false;
+                    }
+                    if (blk >= 4)
+                        sumSq += 0.5 * (static_cast<double>(l) * l + static_cast<double>(r) * r);
+                }
+            }
+            if (sumSq <= 1e-4)
+            {
+                std::cerr << "[FAIL] AcousticSprint31: silent output in acoustic preset " << pIdx << "\n";
+                return false;
+            }
+        }
+
+        // Round-trip save/load in PresetManager preserving AC-2 + Acoustic Amp parameters
+        pm.loadFactoryPreset(22, true);
+        if (!pm.saveUserPreset("Sprint31AcousticRT"))
+        {
+            std::cerr << "[FAIL] AcousticSprint31: failed to save user preset\n";
+            return false;
+        }
+        const int rtIdx = static_cast<int>(pm.getAllPresets().size()) - 1;
+        pm.loadFactoryPreset(0, true);
+        if (!pm.loadPresetByCombinedIndex(rtIdx, true)
+            || juce::roundToInt(apvts.getRawParameterValue("amp_model")->load()) != 2
+            || juce::roundToInt(apvts.getRawParameterValue("cab_model")->load()) != 4
+            || apvts.getRawParameterValue("ac2_bypass")->load() >= 0.5f)
+        {
+            std::cerr << "[FAIL] AcousticSprint31: PresetManager round-trip mismatch\n";
+            return false;
+        }
+    }
+
+    std::cout << "[PASS] AcousticPackSprint31 (AC-2 Jumbo/Piezo=" << ac2JumboVsPiezoRatio
+              << "x, TOP=" << ac2TopHighRatio << "x, AC-22LX AB/MS=" << ac22AbSpread << "/" << ac22MsSpread
+              << ", MonoRMS=" << ac22MsMonoRms << ", SingerNotch=" << notchAttenRatio << ")\n";
+    return true;
+}
+
 } // namespace
 
 int main()
@@ -2901,6 +3341,7 @@ int main()
     allPassed &= testModularBoardSprint21();
     allPassed &= testBossRV6Reverb();
     allPassed &= testAmpCabAndFxLoopSprint23();
+    allPassed &= testAcousticPackSprint31();
 
     return allPassed ? 0 : 1;
 }

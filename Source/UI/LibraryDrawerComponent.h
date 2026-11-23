@@ -253,8 +253,9 @@ private:
 
     void layoutContent(int width)
     {
-        static constexpr const char* kCategories[5] = {
+        static constexpr const char* kCategories[6] = {
             "UTILITY & PITCH",
+            "ACOUSTIC",
             "DYNAMICS",
             "DRIVE",
             "MODULATION",

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "DSP/BossAC2.h"
 #include "DSP/BossTU3w.h"
 #include "DSP/BossXS1.h"
 #include "DSP/BossCP1X.h"
@@ -36,8 +37,9 @@ enum class PedalRoute : int
     RT2       = 9,
     DM2w      = 10,
     RV6       = 11,
-    AllChain  = 12,
-    NumPedals = 12
+    AC2       = 12,
+    AllChain  = 13,
+    NumPedals = 13
 };
 } // namespace BossBD2Sim
 
@@ -123,6 +125,7 @@ private:
     BossBD2Sim::DSP::BossRT2*  rt2Pedal  = nullptr;
     BossBD2Sim::DSP::BossDM2w* dm2wPedal = nullptr;
     BossBD2Sim::DSP::BossRV6*  rv6Pedal  = nullptr;
+    BossBD2Sim::DSP::BossAC2*  ac2Pedal  = nullptr;
 
     std::array<std::atomic<float>*, BossBD2Sim::kNumModularSlots> slotIdParams {};
 
@@ -196,6 +199,12 @@ private:
     std::atomic<float>* rv6ModeParam   = nullptr;
     std::atomic<float>* rv6BypassParam = nullptr;
 
+    std::atomic<float>* ac2LevelParam  = nullptr;
+    std::atomic<float>* ac2TopParam    = nullptr;
+    std::atomic<float>* ac2BodyParam   = nullptr;
+    std::atomic<float>* ac2ModeParam   = nullptr;
+    std::atomic<float>* ac2BypassParam = nullptr;
+
     std::atomic<float>* ampEnabledParam        = nullptr;
     std::atomic<float>* ampModelParam          = nullptr;
     std::atomic<float>* ampVoicingParam        = nullptr;
@@ -231,6 +240,9 @@ private:
     std::atomic<float>* ampLineOutOnParam      = nullptr;
     std::atomic<float>* ampLineOutAirFeelParam = nullptr;
     std::atomic<float>* ampGlobalEqOnParam     = nullptr;
+    std::atomic<float>* ampAirFeelParam        = nullptr;
+    std::atomic<float>* ampAcResonanceParam    = nullptr;
+    std::atomic<float>* ampAntiFeedbackParam   = nullptr;
     std::atomic<float>* cabEnabledParam        = nullptr;
     std::atomic<float>* cabModelParam          = nullptr;
     std::atomic<float>* cabLowCutParam         = nullptr;

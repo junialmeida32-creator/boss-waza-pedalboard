@@ -45,6 +45,14 @@ void CabProcessor::designModel(int builtInModel, double sr, Cascade& out, int& c
             out[static_cast<std::size_t>(n++)].setLowPass(sr, 5000.0, 0.75);
             break;
 
+        case 3: // Acoustic Full-Range (FRFR): extended flat response + coaxial dome tweeter up to ~16 kHz
+            out[static_cast<std::size_t>(n++)].setHighPass(sr, 42.0, 0.707);
+            out[static_cast<std::size_t>(n++)].setLowShelf(sr, 105.0, 0.72, 1.2);
+            out[static_cast<std::size_t>(n++)].setPeaking(sr, 380.0, 1.10, -0.8);
+            out[static_cast<std::size_t>(n++)].setHighShelf(sr, 8500.0, 0.72, 1.4);
+            out[static_cast<std::size_t>(n++)].setLowPass(sr, std::min(16000.0, sr * 0.44), 0.707);
+            break;
+
         case 0:
         default: // 1x12 Waza Open-Back: open mids, soft highs
             out[static_cast<std::size_t>(n++)].setHighPass(sr, 90.0, 0.707);
@@ -228,7 +236,7 @@ void CabProcessor::processChunk(juce::AudioBuffer<float>& sub) noexcept
     }
 
     const bool useUser = (model == kUserIrModel) && userIrLoaded.load(std::memory_order_acquire);
-    const int builtIn  = (model >= kNumBuiltIn) ? 0 : model;
+    const int builtIn  = (model == kFrfrModel) ? 3 : ((model >= 3) ? 0 : std::max(0, model));
     const auto mIdx    = static_cast<std::size_t>(builtIn);
     const int stageCnt = counts[mIdx];
     const float gain   = norm[mIdx];

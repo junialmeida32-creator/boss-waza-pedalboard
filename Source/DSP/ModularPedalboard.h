@@ -1,5 +1,6 @@
 #pragma once
 
+#include "BossAC2.h"
 #include "BossBD2.h"
 #include "BossBP1w.h"
 #include "BossCE2w.h"
@@ -64,11 +65,13 @@ public:
     [[nodiscard]] BossRT2*  getRT2()  noexcept { return rt2Pedal; }
     [[nodiscard]] BossDM2w* getDM2w() noexcept { return dm2wPedal; }
     [[nodiscard]] BossRV6*  getRV6()  noexcept { return rv6Pedal; }
+    [[nodiscard]] BossAC2*  getAC2()  noexcept { return ac2Pedal; }
 
     [[nodiscard]] const BossTU3w* getTU3w() const noexcept { return tu3wPedal; }
     [[nodiscard]] const BossCP1X* getCP1X() const noexcept { return cp1xPedal; }
     [[nodiscard]] const BossRT2*  getRT2()  const noexcept { return rt2Pedal; }
     [[nodiscard]] const BossRV6*  getRV6()  const noexcept { return rv6Pedal; }
+    [[nodiscard]] const BossAC2*  getAC2()  const noexcept { return ac2Pedal; }
 
 private:
     enum class FadePhase
@@ -99,6 +102,7 @@ private:
     BossRT2*  rt2Pedal  = nullptr;
     BossDM2w* dm2wPedal = nullptr;
     BossRV6*  rv6Pedal  = nullptr;
+    BossAC2*  ac2Pedal  = nullptr;
 
     std::array<PedalID, kNumModularSlots> activeSlots  = kDefaultModularSlots;
     std::array<PedalID, kNumModularSlots> pendingSlots = kDefaultModularSlots;
