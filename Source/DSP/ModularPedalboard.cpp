@@ -37,6 +37,10 @@ ModularPedalboard::ModularPedalboard()
     oc2Pedal  = create.template operator()<BossOC2>(PedalID::OC2);
     geb7Pedal = create.template operator()<BossGEB7>(PedalID::GEB7);
     ceb3Pedal = create.template operator()<BossCEB3>(PedalID::CEB3);
+    ns1xPedal = create.template operator()<BossNS1X>(PedalID::NS1X);
+    ge7Pedal  = create.template operator()<BossGE7>(PedalID::GE7);
+    if (ns1xPedal != nullptr)
+        ns1xPedal->setExternalKey(&keyInputBuffer);
 }
 
 void ModularPedalboard::prepare(double sampleRate, int maxBlockSize, int numChannels)
@@ -51,6 +55,9 @@ void ModularPedalboard::prepare(double sampleRate, int maxBlockSize, int numChan
         if (pedal != nullptr)
             pedal->prepare(safeRate, maxBlockSize, std::max(1, numChannels));
     }
+
+    keyInputBuffer.setSize(2, std::max(1, maxBlockSize), false, true, false);
+    keyInputBuffer.clear();
 
     ampStage.setSettings(ampSettings);
     ampStage.prepare(safeRate, maxBlockSize, std::max(1, numChannels));
@@ -176,9 +183,20 @@ void ModularPedalboard::resetNewlyMountedPedals(
     }
 }
 
+void ModularPedalboard::captureKeyInput(const juce::AudioBuffer<float>& input) noexcept
+{
+    const int n  = std::min(input.getNumSamples(), keyInputBuffer.getNumSamples());
+    const int nc = std::min(input.getNumChannels(), keyInputBuffer.getNumChannels());
+    for (int c = 0; c < nc; ++c)
+        keyInputBuffer.copyFrom(c, 0, input, c, 0, n);
+    if (nc == 1 && keyInputBuffer.getNumChannels() > 1)
+        keyInputBuffer.copyFrom(1, 0, input, 0, 0, n);
+}
+
 void ModularPedalboard::process(juce::AudioBuffer<float>& buffer,
                                 const std::array<PedalID, kNumModularSlots>& targetSlots)
 {
+    captureKeyInput(buffer);
     const auto cleanTarget = sanitizeSlots(targetSlots);
     const int targetLoop   = std::clamp(ampSettings.fxLoopMode, 0, 1);
 

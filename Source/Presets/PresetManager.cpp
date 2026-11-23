@@ -10,7 +10,7 @@ namespace BossBD2Sim::Presets
 namespace
 {
 
-constexpr int kAllChainIdx = 18;
+constexpr int kAllChainIdx = 20;
 
 struct DefaultParamEntry
 {
@@ -18,7 +18,7 @@ struct DefaultParamEntry
     float neutralValue;
 };
 
-constexpr std::array<DefaultParamEntry, 149> kAllParamDefaults {{
+constexpr std::array<DefaultParamEntry, 164> kAllParamDefaults {{
     // BD-2w + Global (8)
     { "gain",             0.5f },
     { "tone",             0.5f },
@@ -141,6 +141,23 @@ constexpr std::array<DefaultParamEntry, 149> kAllParamDefaults {{
     { "geb7_level",       0.50f },
     { "geb7_bypass",      1.0f },
 
+    // NS-1X (6) + GE-7 (9)
+    { "ns1x_threshold",   -45.0f },
+    { "ns1x_decay",       200.0f },
+    { "ns1x_damp",        -30.0f },
+    { "ns1x_mode",        0.0f },
+    { "ns1x_key_source",  1.0f },
+    { "ns1x_bypass",      1.0f },
+    { "ge7_b100",         0.50f },
+    { "ge7_b200",         0.50f },
+    { "ge7_b400",         0.50f },
+    { "ge7_b800",         0.50f },
+    { "ge7_b1600",        0.50f },
+    { "ge7_b3200",        0.50f },
+    { "ge7_b6400",        0.50f },
+    { "ge7_level",        0.50f },
+    { "ge7_bypass",       1.0f },
+
     // CEB-3 (5)
     { "ceb3_e_level",     0.55f },
     { "ceb3_low_filter",  0.35f },
@@ -216,7 +233,7 @@ const std::vector<std::pair<const char*, float>>& getFactoryPresetOverrides(int 
 
     auto slotVal = [](PID id) noexcept -> float { return static_cast<float>(static_cast<int>(id)); };
 
-    static const std::array<std::vector<Pair>, 30> kPresets {{
+    static const std::array<std::vector<Pair>, 33> kPresets {{
         // 0: Init (Clean Board) — Classic 8 slots (no XS-1 -> <0.2 ms), all bypassed
         {},
 
@@ -549,6 +566,55 @@ const std::vector<std::pair<const char*, float>>& getFactoryPresetOverrides(int 
             { "amp_bass_blend", 0.30f }, { "amp_gain", 0.56f }, { "amp_bass", 0.55f }, { "amp_mid", 0.54f },
             { "amp_bass_hi_mid", 0.60f }, { "amp_treble", 0.58f }, { "amp_master", 0.72f },
             { "cab_enabled", 1.0f }, { "cab_model", 6.0f }, { "cab_low_cut", 35.0f }, { "cab_high_cut", 11000.0f }, { "fx_loop_mode", 0.0f }
+        },
+
+        // 30: Tight High-Gain (NS-1X + GE-7 + BD-2w boost + Katana Brown + 4x12 V30)
+        {
+            { "slot_0_id", slotVal(PID::NS1X) }, { "slot_1_id", slotVal(PID::BD2W) },
+            { "slot_2_id", slotVal(PID::GE7) },  { "slot_3_id", slotVal(PID::Empty) },
+            { "slot_4_id", slotVal(PID::Empty) }, { "slot_5_id", slotVal(PID::Empty) },
+            { "slot_6_id", slotVal(PID::Empty) }, { "slot_7_id", slotVal(PID::Empty) },
+            { "ns1x_bypass", 0.0f }, { "ns1x_threshold", -48.0f }, { "ns1x_decay", 90.0f }, { "ns1x_damp", -60.0f },
+            { "ns1x_mode", 1.0f }, { "ns1x_key_source", 1.0f },
+            { "bypass", 0.0f }, { "gain", 0.20f }, { "tone", 0.58f }, { "level", 0.70f },
+            { "ge7_bypass", 0.0f }, { "ge7_b100", 0.40f }, { "ge7_b200", 0.46f }, { "ge7_b400", 0.50f }, { "ge7_b800", 0.58f },
+            { "ge7_b1600", 0.56f }, { "ge7_b3200", 0.54f }, { "ge7_b6400", 0.46f }, { "ge7_level", 0.50f },
+            { "amp_enabled", 1.0f }, { "amp_model", 0.0f }, { "amp_voicing", 4.0f },
+            { "amp_gain", 0.72f }, { "amp_bass", 0.45f }, { "amp_mid", 0.60f }, { "amp_treble", 0.55f }, { "amp_presence", 0.52f }, { "amp_master", 0.48f },
+            { "cab_enabled", 1.0f }, { "cab_model", 2.0f }, { "fx_loop_mode", 0.0f }
+        },
+
+        // 31: Mid-Boost Lead Solo (GE-7 mid boost + DM-2w + RV-6 Hall + Katana)
+        {
+            { "slot_0_id", slotVal(PID::GE7) },  { "slot_1_id", slotVal(PID::BD2W) },
+            { "slot_2_id", slotVal(PID::Empty) }, { "slot_3_id", slotVal(PID::Empty) },
+            { "slot_4_id", slotVal(PID::DM2W) }, { "slot_5_id", slotVal(PID::RV6) },
+            { "slot_6_id", slotVal(PID::Empty) }, { "slot_7_id", slotVal(PID::Empty) },
+            { "ge7_bypass", 0.0f }, { "ge7_b100", 0.46f }, { "ge7_b200", 0.50f }, { "ge7_b400", 0.60f }, { "ge7_b800", 0.74f },
+            { "ge7_b1600", 0.68f }, { "ge7_b3200", 0.56f }, { "ge7_b6400", 0.50f }, { "ge7_level", 0.52f },
+            { "bypass", 0.0f }, { "gain", 0.30f }, { "tone", 0.58f }, { "level", 0.70f },
+            { "dm2wBypass", 0.0f }, { "dm2wMode", 1.0f }, { "dm2wRepeatRate", 0.48f }, { "dm2wEcho", 0.34f }, { "dm2wIntensity", 0.36f },
+            { "rv6_bypass", 0.0f }, { "rv6_mode", 1.0f }, { "rv6_e_level", 0.34f }, { "rv6_tone", 0.52f }, { "rv6_time", 0.55f },
+            { "amp_enabled", 1.0f }, { "amp_model", 0.0f }, { "amp_voicing", 4.0f },
+            { "amp_gain", 0.55f }, { "amp_bass", 0.46f }, { "amp_mid", 0.58f }, { "amp_treble", 0.52f }, { "amp_presence", 0.50f }, { "amp_master", 0.50f },
+            { "cab_enabled", 1.0f }, { "cab_model", 2.0f }, { "fx_loop_mode", 1.0f }
+        },
+
+        // 32: Whisper-Quiet Studio Clean (NS-1X Reduction + CP-1X + GE-7 gentle air + RV-6 Room)
+        {
+            { "slot_0_id", slotVal(PID::NS1X) }, { "slot_1_id", slotVal(PID::CP1X) },
+            { "slot_2_id", slotVal(PID::GE7) },  { "slot_3_id", slotVal(PID::Empty) },
+            { "slot_4_id", slotVal(PID::RV6) },  { "slot_5_id", slotVal(PID::Empty) },
+            { "slot_6_id", slotVal(PID::Empty) }, { "slot_7_id", slotVal(PID::Empty) },
+            { "ns1x_bypass", 0.0f }, { "ns1x_threshold", -62.0f }, { "ns1x_decay", 320.0f }, { "ns1x_damp", -24.0f },
+            { "ns1x_mode", 0.0f }, { "ns1x_key_source", 1.0f },
+            { "cp1xBypass", 0.0f }, { "cp1xLevel", 0.52f }, { "cp1xAttack", 0.45f }, { "cp1xRatio", 0.38f }, { "cp1xComp", 0.44f },
+            { "ge7_bypass", 0.0f }, { "ge7_b100", 0.48f }, { "ge7_b200", 0.50f }, { "ge7_b400", 0.50f }, { "ge7_b800", 0.50f },
+            { "ge7_b1600", 0.52f }, { "ge7_b3200", 0.56f }, { "ge7_b6400", 0.60f }, { "ge7_level", 0.50f },
+            { "rv6_bypass", 0.0f }, { "rv6_mode", 0.0f }, { "rv6_e_level", 0.28f }, { "rv6_tone", 0.55f }, { "rv6_time", 0.35f },
+            { "amp_enabled", 1.0f }, { "amp_model", 1.0f }, { "amp_voicing", 0.0f }, { "amp_bright", 1.0f },
+            { "amp_gain", 0.30f }, { "amp_bass", 0.50f }, { "amp_mid", 0.48f }, { "amp_treble", 0.58f }, { "amp_presence", 0.45f }, { "amp_master", 0.52f },
+            { "cab_enabled", 1.0f }, { "cab_model", 1.0f }, { "fx_loop_mode", 1.0f }
         }
     }};
 
@@ -611,7 +677,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
             "TU-3W Only", "XS-1 Only", "CP-1X Only", "MO-2 Only", "BP-1W Only",
             "BD-2w Only", "PX-1 Only", "CE-2w Only", "DC-2W Only", "RT-2 Only",
             "DM-2w Only", "RV-6 Only", "AC-2 Only", "BC-1X Only", "BB-1X Only",
-            "OC-2 Only", "GEB-7 Only", "CEB-3 Only", "All (Chain)"
+            "OC-2 Only", "GEB-7 Only", "CEB-3 Only", "NS-1X Only", "GE-7 Only", "All (Chain)"
         },
         kAllChainIdx));
 
@@ -1052,6 +1118,44 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     params.push_back(std::make_unique<juce::AudioParameterBool>(
         juce::ParameterID{ "geb7_bypass", 1 }, "GEB-7 Bypass", true));
 
+    // NS-1X Noise Suppressor parameters
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "ns1x_threshold", 1 }, "NS-1X THRESHOLD",
+        juce::NormalisableRange<float>(-75.0f, -15.0f, 0.1f), -45.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "ns1x_decay", 1 }, "NS-1X DECAY",
+        juce::NormalisableRange<float>(20.0f, 800.0f, 1.0f, 0.5f), 200.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "ns1x_damp", 1 }, "NS-1X DAMP",
+        juce::NormalisableRange<float>(-60.0f, 0.0f, 0.1f), -30.0f));
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "ns1x_mode", 1 }, "NS-1X MODE",
+        juce::StringArray{ "Reduction", "Gate", "Mute" }, 0));
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "ns1x_key_source", 1 }, "NS-1X KEY SOURCE",
+        juce::StringArray{ "Inline", "Guitar Input 4CM" }, 1));
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "ns1x_bypass", 1 }, "NS-1X Bypass", true));
+
+    // GE-7 Guitar Equalizer parameters
+    static constexpr std::array<const char*, 7> kGe7ParamIds {{
+        "ge7_b100", "ge7_b200", "ge7_b400", "ge7_b800", "ge7_b1600", "ge7_b3200", "ge7_b6400"
+    }};
+    static constexpr std::array<const char*, 7> kGe7ParamNames {{
+        "GE-7 100 Hz", "GE-7 200 Hz", "GE-7 400 Hz", "GE-7 800 Hz", "GE-7 1.6 kHz", "GE-7 3.2 kHz", "GE-7 6.4 kHz"
+    }};
+    for (std::size_t b = 0; b < 7; ++b)
+    {
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID{ kGe7ParamIds[b], 1 }, kGe7ParamNames[b],
+            juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.50f));
+    }
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "ge7_level", 1 }, "GE-7 LEVEL",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.50f));
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "ge7_bypass", 1 }, "GE-7 Bypass", true));
+
     // CEB-3 Bass Chorus parameters
     params.push_back(std::make_unique<juce::AudioParameterFloat>(
         juce::ParameterID{ "ceb3_e_level", 1 }, "CEB-3 E.LEVEL",
@@ -1220,7 +1324,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     const juce::StringArray slotChoices {
         "Empty", "TU-3W", "XS-1", "CP-1X", "MO-2", "BP-1W",
         "BD-2w", "PX-1", "CE-2w", "DC-2W", "RT-2", "DM-2w", "RV-6", "AC-2",
-        "BC-1X", "BB-1X", "OC-2", "GEB-7", "CEB-3"
+        "BC-1X", "BB-1X", "OC-2", "GEB-7", "CEB-3", "NS-1X", "GE-7"
     };
 
     for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
@@ -1305,7 +1409,10 @@ void PresetManager::buildFactoryPresets()
         { "Vintage Motown P-Bass",            "Bass Rigs",     true, 26, {} },
         { "Modern Slap & Punch",              "Bass Rigs",     true, 27, {} },
         { "Analog Sub-Synth (OC-2)",          "Bass Rigs",     true, 28, {} },
-        { "Rock Grind Bass",                  "Bass Rigs",     true, 29, {} }
+        { "Rock Grind Bass",                  "Bass Rigs",     true, 29, {} },
+        { "Tight High-Gain (NS-1X + GE-7)",   "Studio Utilities", true, 30, {} },
+        { "Mid-Boost Lead Solo (GE-7)",       "Studio Utilities", true, 31, {} },
+        { "Whisper-Quiet Studio Clean",       "Studio Utilities", true, 32, {} }
     };
 }
 

@@ -309,6 +309,15 @@ private:
     // GEB-7 Bass Equalizer controls (7-band + LEVEL reusable fader bank)
     BossBD2Sim::UI::GraphicEQSliderBank geb7SliderBank;
     BossBD2Sim::UI::FootswitchButton geb7FootswitchButton;
+    BossBD2Sim::UI::GraphicEQSliderBank ge7SliderBank;
+    BossBD2Sim::UI::FootswitchButton ge7FootswitchButton;
+
+    juce::Slider ns1xThresholdSlider;
+    juce::Slider ns1xDecaySlider;
+    juce::Slider ns1xDampSlider;
+    juce::Slider ns1xModeSlider;
+    juce::TextButton ns1xKeyButton;
+    BossBD2Sim::UI::FootswitchButton ns1xFootswitchButton;
 
     // CEB-3 Bass Chorus controls (4 knobs: E.LEVEL, LOW FILTER, RATE, DEPTH)
     juce::Slider ceb3ELevelSlider;
@@ -403,6 +412,13 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> oc2BypassAttachment;
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> geb7BypassAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> ge7BypassAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ns1xThresholdAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ns1xDecayAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ns1xDampAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ns1xModeAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> ns1xKeyAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> ns1xBypassAttachment;
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ceb3ELevelAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ceb3LowFilterAttachment;
@@ -429,6 +445,8 @@ private:
     juce::Image oc2ChassisCache;
     juce::Image geb7ChassisCache;
     juce::Image ceb3ChassisCache;
+    juce::Image ns1xChassisCache;
+    juce::Image ge7ChassisCache;
 
     int lastRoutingMode      = -1;
     bool lastTu3Bypassed     = true;
@@ -481,6 +499,11 @@ private:
     juce::String lastReadoutGeb7;
     bool lastCeb3Bypassed    = true;
     juce::String lastReadoutCeb3;
+    bool lastNs1xBypassed    = true;
+    float lastNs1xRedDb      = 0.0f;
+    juce::String lastReadoutNs1x;
+    bool lastGe7Bypassed     = true;
+    juce::String lastReadoutGe7;
     bool lastPresetDirty       = false;
     juce::String lastPresetDisplayText;
     int saveFeedbackTicks      = 0;

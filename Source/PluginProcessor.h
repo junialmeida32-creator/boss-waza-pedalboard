@@ -3,6 +3,7 @@
 #include "DSP/BossAC2.h"
 #include "DSP/BossBassDynamics.h"
 #include "DSP/BossCEB3.h"
+#include "DSP/BossNS1X.h"
 #include "DSP/BossGraphicEQ.h"
 #include "DSP/BossOC2.h"
 #include "DSP/BossTU3w.h"
@@ -47,8 +48,10 @@ enum class PedalRoute : int
     OC2       = 15,
     GEB7      = 16,
     CEB3      = 17,
-    AllChain  = 18,
-    NumPedals = 18
+    NS1X      = 18,
+    GE7       = 19,
+    AllChain  = 20,
+    NumPedals = 20
 };
 } // namespace BossBD2Sim
 
@@ -91,6 +94,10 @@ public:
     [[nodiscard]] float getCp1xGainReductionDb() const noexcept
     {
         return cp1xPedal != nullptr ? cp1xPedal->getGainReductionDb() : 0.0f;
+    }
+    [[nodiscard]] float getNs1xReductionDb() const noexcept
+    {
+        return (ns1xPedal != nullptr) ? ns1xPedal->getReductionDb() : 0.0f;
     }
     [[nodiscard]] float getBc1xGainReductionDb() const noexcept
     {
@@ -144,6 +151,8 @@ private:
     BossBD2Sim::DSP::BossOC2*  oc2Pedal  = nullptr;
     BossBD2Sim::DSP::BossGEB7* geb7Pedal = nullptr;
     BossBD2Sim::DSP::BossCEB3* ceb3Pedal = nullptr;
+    BossBD2Sim::DSP::BossNS1X* ns1xPedal = nullptr;
+    BossBD2Sim::DSP::BossGE7*  ge7Pedal  = nullptr;
 
     std::array<std::atomic<float>*, BossBD2Sim::kNumModularSlots> slotIdParams {};
 
@@ -250,6 +259,17 @@ private:
     std::atomic<float>* ceb3RateParam      = nullptr;
     std::atomic<float>* ceb3DepthParam     = nullptr;
     std::atomic<float>* ceb3BypassParam    = nullptr;
+
+    std::atomic<float>* ns1xThresholdParam = nullptr;
+    std::atomic<float>* ns1xDecayParam     = nullptr;
+    std::atomic<float>* ns1xDampParam      = nullptr;
+    std::atomic<float>* ns1xModeParam      = nullptr;
+    std::atomic<float>* ns1xKeySourceParam = nullptr;
+    std::atomic<float>* ns1xBypassParam    = nullptr;
+
+    std::array<std::atomic<float>*, 7> ge7BandParams {};
+    std::atomic<float>* ge7LevelParam  = nullptr;
+    std::atomic<float>* ge7BypassParam = nullptr;
 
     std::atomic<float>* ampEnabledParam        = nullptr;
     std::atomic<float>* ampModelParam          = nullptr;

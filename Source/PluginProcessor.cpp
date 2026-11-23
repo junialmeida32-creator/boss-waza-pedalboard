@@ -116,6 +116,21 @@ BossBD2SimAudioProcessor::BossBD2SimAudioProcessor()
     ceb3DepthParam     = apvts.getRawParameterValue("ceb3_depth");
     ceb3BypassParam    = apvts.getRawParameterValue("ceb3_bypass");
 
+    ns1xThresholdParam = apvts.getRawParameterValue("ns1x_threshold");
+    ns1xDecayParam     = apvts.getRawParameterValue("ns1x_decay");
+    ns1xDampParam      = apvts.getRawParameterValue("ns1x_damp");
+    ns1xModeParam      = apvts.getRawParameterValue("ns1x_mode");
+    ns1xKeySourceParam = apvts.getRawParameterValue("ns1x_key_source");
+    ns1xBypassParam    = apvts.getRawParameterValue("ns1x_bypass");
+
+    static constexpr std::array<const char*, 7> kGe7Ids {{
+        "ge7_b100", "ge7_b200", "ge7_b400", "ge7_b800", "ge7_b1600", "ge7_b3200", "ge7_b6400"
+    }};
+    for (std::size_t b = 0; b < 7; ++b)
+        ge7BandParams[b] = apvts.getRawParameterValue(kGe7Ids[b]);
+    ge7LevelParam  = apvts.getRawParameterValue("ge7_level");
+    ge7BypassParam = apvts.getRawParameterValue("ge7_bypass");
+
     ampEnabledParam        = apvts.getRawParameterValue("amp_enabled");
     ampModelParam          = apvts.getRawParameterValue("amp_model");
     ampVoicingParam        = apvts.getRawParameterValue("amp_voicing");
@@ -188,6 +203,8 @@ BossBD2SimAudioProcessor::BossBD2SimAudioProcessor()
     oc2Pedal  = modularBoard.getOC2();
     geb7Pedal = modularBoard.getGEB7();
     ceb3Pedal = modularBoard.getCEB3();
+    ns1xPedal = modularBoard.getNS1X();
+    ge7Pedal  = modularBoard.getGE7();
 
     presetManager.onUserIrPathChanged = [this](const juce::File& f)
     {
@@ -560,6 +577,24 @@ void BossBD2SimAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         ceb3Pedal->setBypassed(ceb3BypassParam->load(std::memory_order_relaxed) >= 0.5f);
     }
 
+    if (ns1xPedal != nullptr)
+    {
+        ns1xPedal->setThresholdDb(ns1xThresholdParam->load(std::memory_order_relaxed));
+        ns1xPedal->setDecayMs(ns1xDecayParam->load(std::memory_order_relaxed));
+        ns1xPedal->setDampDb(ns1xDampParam->load(std::memory_order_relaxed));
+        ns1xPedal->setMode(juce::roundToInt(ns1xModeParam->load(std::memory_order_relaxed)));
+        ns1xPedal->setKeySource(juce::roundToInt(ns1xKeySourceParam->load(std::memory_order_relaxed)));
+        ns1xPedal->setBypassed(ns1xBypassParam->load(std::memory_order_relaxed) >= 0.5f);
+    }
+
+    if (ge7Pedal != nullptr)
+    {
+        for (int b = 0; b < 7; ++b)
+            ge7Pedal->setBandNormalized(b, ge7BandParams[static_cast<std::size_t>(b)]->load(std::memory_order_relaxed));
+        ge7Pedal->setLevelNormalized(ge7LevelParam->load(std::memory_order_relaxed));
+        ge7Pedal->setBypassed(ge7BypassParam->load(std::memory_order_relaxed) >= 0.5f);
+    }
+
     const int routing = juce::jlimit(0,
                                      static_cast<int>(BossBD2Sim::PedalRoute::AllChain),
                                      juce::roundToInt(pedalRoutingParam->load(std::memory_order_relaxed)));
@@ -594,6 +629,8 @@ void BossBD2SimAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         case BossBD2Sim::PedalRoute::OC2:  processSolo(oc2Pedal);  break;
         case BossBD2Sim::PedalRoute::GEB7: processSolo(geb7Pedal); break;
         case BossBD2Sim::PedalRoute::CEB3: processSolo(ceb3Pedal); break;
+        case BossBD2Sim::PedalRoute::NS1X: modularBoard.captureKeyInput(buffer); processSolo(ns1xPedal); break;
+        case BossBD2Sim::PedalRoute::GE7:  processSolo(ge7Pedal);  break;
         case BossBD2Sim::PedalRoute::AllChain:
         default:
         {

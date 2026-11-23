@@ -28,11 +28,13 @@ enum class PedalID : int
     OC2   = 16,
     GEB7  = 17,
     CEB3  = 18,
-    Count = 19
+    NS1X  = 19,
+    GE7   = 20,
+    Count = 21
 };
 
 constexpr int kNumModularSlots = 8;
-constexpr int kNumPedalModels  = 18;
+constexpr int kNumPedalModels  = 20;
 
 constexpr std::array<const char*, kNumModularSlots> kSlotParamIds {{
     "slot_0_id",
@@ -87,7 +89,9 @@ constexpr std::array<PedalMetadata, kNumPedalModels> kPedalCatalog {{
     { PedalID::BB1X, "BB-1X", "BB-1X Bass Driver",      "BASS",             "MDP Multiband Bass Preamp/Driver",  "bb1x_bypass", 0xff8c96a4u, 0xff2e343cu },
     { PedalID::OC2,  "OC-2",  "OC-2 Octave",            "BASS",             "Analog Monophonic Sub-Octave",      "oc2_bypass",  0xff9e633du, 0xff52311du },
     { PedalID::GEB7, "GEB-7", "GEB-7 Bass Equalizer",   "BASS",             "7-Band Bass Graphic Equalizer",     "geb7_bypass", 0xff8d949eu, 0xff4a4f56u },
-    { PedalID::CEB3, "CEB-3", "CEB-3 Bass Chorus",      "BASS",             "Crossover Stereo Bass Chorus",      "ceb3_bypass", 0xff7da4c4u, 0xff3b556bu }
+    { PedalID::CEB3, "CEB-3", "CEB-3 Bass Chorus",      "BASS",             "Crossover Stereo Bass Chorus",      "ceb3_bypass", 0xff7da4c4u, 0xff3b556bu },
+    { PedalID::NS1X, "NS-1X", "NS-1X Noise Suppressor", "DYNAMICS",         "Studio Noise Gate & Suppressor",    "ns1x_bypass", 0xffc9ccd2u, 0xff5b5f66u },
+    { PedalID::GE7,  "GE-7",  "GE-7 Equalizer",         "DYNAMICS",         "7-Band Guitar Graphic Equalizer",   "ge7_bypass",  0xffd0cdc4u, 0xff4a4843u }
 }};
 
 inline constexpr const PedalMetadata* getPedalMetadata(PedalID id) noexcept

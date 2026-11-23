@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(BossBD2Sim VERSION 2.2.0 LANGUAGES C CXX)
+project(BossBD2Sim VERSION 2.3.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -79,6 +79,10 @@ target_sources(BossBD2Sim
         Source/DSP/BossBassDynamics.h
         Source/DSP/BossCEB3.cpp
         Source/DSP/BossCEB3.h
+    Source/DSP/BossNS1X.cpp
+    Source/DSP/BossNS1X.h
+        Source/DSP/BossNS1X.cpp
+        Source/DSP/BossNS1X.h
         Source/DSP/BossGraphicEQ.cpp
         Source/DSP/BossGraphicEQ.h
         Source/DSP/BossOC2.cpp
@@ -124,7 +128,7 @@ target_compile_definitions(BossBD2Sim
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0
         JUCE_DISPLAY_SPLASH_SCREEN=0
-        BOSS_BUILD_CODENAME="Bass Pack • 5 Bass Pedals • Katana-Bass"
+        BOSS_BUILD_CODENAME="Complete Studio • NS-1X • GE-7 • 20 Pedals"
 )
 
 target_link_libraries(BossBD2Sim
@@ -171,6 +175,8 @@ add_executable(BossBD2Tests
     Source/DSP/BossBassDynamics.h
     Source/DSP/BossCEB3.cpp
     Source/DSP/BossCEB3.h
+    Source/DSP/BossNS1X.cpp
+    Source/DSP/BossNS1X.h
     Source/DSP/BossGraphicEQ.cpp
     Source/DSP/BossGraphicEQ.h
     Source/DSP/BossOC2.cpp

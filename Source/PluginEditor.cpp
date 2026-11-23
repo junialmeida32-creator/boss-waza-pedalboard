@@ -2064,7 +2064,9 @@ enum class PedalVisualType
     BB1X,
     OC2,
     GEB7,
-    CEB3
+    CEB3,
+    NS1X,
+    GE7
 };
 
 struct ChassisTheme
@@ -3073,6 +3075,67 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         drawBossGeometricText(g, "Bass Comp", 78.0f,  366.0f + yOff, 23.0f, 4.4f, theme.silkscreen);
         drawBossGeometricText(g, "BC-1X",     220.0f, 405.0f + yOff, 17.5f, 3.5f, theme.silkscreen, juce::Justification::centredRight, 138.0f);
     }
+    else if (theme.type == PedalVisualType::NS1X)
+    {
+        // NS-1X Noise Suppressor: pearl-white chassis + brushed silver plate (4 knobs + LED reduction bar + IN/4CM key toggle)
+        const juce::Rectangle<float> chromePlate(64.0f, 62.0f + yOff, 312.0f, 212.0f);
+        juce::ColourGradient chromeGrad(
+            juce::Colour(0xffd8dce2), chromePlate.getX(), chromePlate.getY(),
+            juce::Colour(0xff9aa1ab), chromePlate.getRight(), chromePlate.getBottom(),
+            false);
+        chromeGrad.addColour(0.35, juce::Colour(0xffb6bcc5));
+        chromeGrad.addColour(0.65, juce::Colour(0xffcdd2d9));
+        g.setGradientFill(chromeGrad);
+        g.fillRoundedRectangle(chromePlate, 10.0f);
+        g.setColour(juce::Colour(0x99262a30));
+        g.drawRoundedRectangle(chromePlate, 10.0f, 1.4f);
+
+        const juce::Colour plateInk(0xff101418);
+        g.setColour(plateInk);
+        g.setFont(juce::Font(juce::FontOptions(11.0f).withStyle("Bold")));
+        g.drawText("CHECK", 180, 65 + static_cast<int>(yOff), 80, 14, juce::Justification::centred, false);
+
+        g.setFont(juce::Font(juce::FontOptions(10.2f).withStyle("Bold")));
+        g.drawFittedText("THRESHOLD", 62,  102 + static_cast<int>(yOff), 78, 14, juce::Justification::centred, 1, 0.80f);
+        g.drawFittedText("DECAY",     143, 102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.85f);
+        g.drawFittedText("DAMP",      220, 102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.85f);
+        g.drawFittedText("MODE",      297, 102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.85f);
+
+        for (float kx : { 101.0f, 178.0f, 255.0f, 332.0f })
+        {
+            const float ky = 154.0f + yOff;
+            for (float angle : { -2.35619f, 2.35619f })
+            {
+                const float dx = kx + std::sin(angle) * 35.0f;
+                const float dy = ky - std::cos(angle) * 35.0f;
+                g.fillEllipse(dx - 2.0f, dy - 2.0f, 4.0f, 4.0f);
+            }
+        }
+        g.setFont(juce::Font(juce::FontOptions(8.6f).withStyle("Bold")));
+        g.drawText("REDUC", 332 - 22, 188 + static_cast<int>(yOff), 44, 10, juce::Justification::centred, false);
+        g.drawText("GATE",  332 + 18, 214 + static_cast<int>(yOff), 30, 10, juce::Justification::centredLeft, false);
+
+        const juce::Rectangle<float> meterBezel(122.0f, 222.0f + yOff, 196.0f, 22.0f);
+        g.setColour(juce::Colour(0xff0d1015));
+        g.fillRoundedRectangle(meterBezel, 11.0f);
+        g.setColour(juce::Colour(0x99ffffff));
+        g.drawRoundedRectangle(meterBezel, 11.0f, 1.0f);
+
+        g.setColour(plateInk);
+        g.setFont(juce::Font(juce::FontOptions(9.5f).withStyle("Bold")));
+        g.drawText("KEY", 66, 252 + static_cast<int>(yOff), 40, 14, juce::Justification::centredLeft, false);
+        g.drawText("REDUCTION", 122, 247 + static_cast<int>(yOff), 196, 12, juce::Justification::centred, false);
+
+        g.setColour(theme.silkscreen);
+        g.setFont(juce::Font(juce::FontOptions(12.0f).withStyle("Bold")));
+        drawRoundedLeftArrow(g, 66.0f, 83.0f, 333.0f + yOff);
+        g.drawText("OUTPUT", 87, 326 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, false);
+        g.drawText("INPUT", 296, 326 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, false);
+        drawRoundedLeftArrow(g, 354.0f, 371.0f, 333.0f + yOff);
+
+        drawBossGeometricText(g, "Noise Suppressor", 78.0f,  366.0f + yOff, 20.5f, 4.0f, theme.silkscreen, juce::Justification::centredLeft, 284.0f);
+        drawBossGeometricText(g, "NS-1X",            220.0f, 405.0f + yOff, 17.5f, 3.5f, theme.silkscreen, juce::Justification::centredRight, 138.0f);
+    }
     else if (theme.type == PedalVisualType::BB1X)
     {
         // X-Series brushed metallic chrome/silver control plate (4 knobs: LEVEL, BLEND, LOW/HIGH concentric, DRIVE)
@@ -3173,6 +3236,33 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
 
         drawBossGeometricText(g, "Bass Equalizer", 78.0f,  366.0f + yOff, 20.5f, 4.1f, theme.silkscreen, juce::Justification::centredLeft, 284.0f);
         drawBossGeometricText(g, "GEB-7",          220.0f, 405.0f + yOff, 17.5f, 3.5f, theme.silkscreen, juce::Justification::centredRight, 138.0f);
+    }
+    else if (theme.type == PedalVisualType::GE7)
+    {
+        // GE-7 Equalizer: off-white chassis with recessed matte-black fader panel
+        const juce::Rectangle<float> eqPlate(72.0f, 66.0f + yOff, 296.0f, 220.0f);
+        g.setColour(juce::Colour(0xff15171b));
+        g.fillRoundedRectangle(eqPlate, 6.0f);
+        g.setColour(juce::Colour(0x88000000));
+        g.drawRoundedRectangle(eqPlate, 6.0f, 1.4f);
+
+        g.setColour(juce::Colour(0xfff0f4fa));
+        g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
+        g.drawText("CHECK", 180, 68 + static_cast<int>(yOff), 80, 13, juce::Justification::centred, false);
+        g.setFont(juce::Font(juce::FontOptions(8.4f).withStyle("Bold")));
+        g.drawText("+15", 75, 102 + static_cast<int>(yOff), 24, 11, juce::Justification::centredLeft, false);
+        g.drawText("0",   75, 178 + static_cast<int>(yOff), 24, 11, juce::Justification::centredLeft, false);
+        g.drawText("-15", 75, 250 + static_cast<int>(yOff), 24, 11, juce::Justification::centredLeft, false);
+
+        g.setColour(theme.silkscreen);
+        g.setFont(juce::Font(juce::FontOptions(12.0f).withStyle("Bold")));
+        drawRoundedLeftArrow(g, 66.0f, 83.0f, 333.0f + yOff);
+        g.drawText("OUTPUT", 87, 326 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, false);
+        g.drawText("INPUT", 296, 326 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, false);
+        drawRoundedLeftArrow(g, 354.0f, 371.0f, 333.0f + yOff);
+
+        drawBossGeometricText(g, "Equalizer", 78.0f,  366.0f + yOff, 23.0f, 4.4f, theme.silkscreen, juce::Justification::centredLeft, 284.0f);
+        drawBossGeometricText(g, "GE-7",      220.0f, 405.0f + yOff, 17.5f, 3.5f, theme.silkscreen, juce::Justification::centredRight, 138.0f);
     }
     else if (theme.type == PedalVisualType::CEB3)
     {
@@ -3287,6 +3377,9 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
       geb7SliderBank(p.getAPVTS(),
                      { "geb7_b50", "geb7_b120", "geb7_b400", "geb7_b500", "geb7_b800", "geb7_b4500", "geb7_b10000", "geb7_level" },
                      { "50", "120", "400", "500", "800", "4.5k", "10k", "LVL" }),
+      ge7SliderBank(p.getAPVTS(),
+                    { "ge7_b100", "ge7_b200", "ge7_b400", "ge7_b800", "ge7_b1600", "ge7_b3200", "ge7_b6400", "ge7_level" },
+                    { "100", "200", "400", "800", "1.6k", "3.2k", "6.4k", "LVL" }),
       ampCabPanel(p, lookAndFeel)
 {
     setLookAndFeel(&lookAndFeel);
@@ -3375,7 +3468,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         static constexpr const char* kBypassParamIds[static_cast<int>(BossBD2Sim::PedalRoute::NumPedals)] = {
             "tu3wBypass", "xs1_bypass", "cp1xBypass", "mo2_bypass", "bp1wBypass",
             "bypass", "px1_bypass", "ce2wBypass", "dc2w_bypass", "rt2_bypass", "dm2wBypass", "rv6_bypass", "ac2_bypass",
-            "bc1x_bypass", "bb1x_bypass", "oc2_bypass", "geb7_bypass", "ceb3_bypass"
+            "bc1x_bypass", "bb1x_bypass", "oc2_bypass", "geb7_bypass", "ceb3_bypass", "ns1x_bypass", "ge7_bypass"
         };
         const int r = juce::jlimit(0, static_cast<int>(BossBD2Sim::PedalRoute::NumPedals) - 1, lastRoutingMode);
         if (auto* param = audioProcessor.getAPVTS().getParameter(kBypassParamIds[r]))
@@ -3944,6 +4037,29 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     ceb3FootswitchButton.setShowWazaBadge(false);
     addAndMakeVisible(ceb3FootswitchButton);
 
+    // --- GE-7 Equalizer Controls (reuses GraphicEQSliderBank) ---
+    addAndMakeVisible(ge7SliderBank);
+    ge7FootswitchButton.setShowWazaBadge(false);
+    addAndMakeVisible(ge7FootswitchButton);
+
+    // --- NS-1X Noise Suppressor Controls ---
+    configureKnob(ns1xThresholdSlider, 0.5);
+    configureKnob(ns1xDecaySlider,     0.5);
+    configureKnob(ns1xDampSlider,      0.5);
+    configureKnob(ns1xModeSlider,      0.0);
+    for (auto* ks : { &ns1xThresholdSlider, &ns1xDecaySlider, &ns1xDampSlider, &ns1xModeSlider })
+    {
+        BossBD2Sim::UI::BD2LookAndFeel::setKnobStyle(*ks, BossBD2Sim::UI::BD2LookAndFeel::KnobStyle::BossBlackSilverCap);
+        addAndMakeVisible(*ks);
+    }
+    ns1xKeyButton.setClickingTogglesState(true);
+    ns1xKeyButton.setButtonText("IN");
+    ns1xKeyButton.onStateChange = [this] { ns1xKeyButton.setButtonText(ns1xKeyButton.getToggleState() ? "4CM" : "IN"); };
+    styleUtilityButton(ns1xKeyButton, juce::Colour(0xff22262e), juce::Colour(0xffe8ecf2));
+    addAndMakeVisible(ns1xKeyButton);
+    ns1xFootswitchButton.setShowWazaBadge(false);
+    addAndMakeVisible(ns1xFootswitchButton);
+
     auto& apvts = audioProcessor.getAPVTS();
     tu3wBypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "tu3wBypass", tu3wFootswitchButton);
 
@@ -4037,6 +4153,14 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     ceb3DepthAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ceb3_depth", ceb3DepthSlider);
     ceb3BypassAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "ceb3_bypass", ceb3FootswitchButton);
 
+    ge7BypassAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "ge7_bypass", ge7FootswitchButton);
+    ns1xThresholdAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ns1x_threshold", ns1xThresholdSlider);
+    ns1xDecayAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ns1x_decay", ns1xDecaySlider);
+    ns1xDampAttachment       = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ns1x_damp", ns1xDampSlider);
+    ns1xModeAttachment       = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ns1x_mode", ns1xModeSlider);
+    ns1xKeyAttachment        = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "ns1x_key_source", ns1xKeyButton);
+    ns1xBypassAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "ns1x_bypass", ns1xFootswitchButton);
+
     buildChassisCaches();
     setWantsKeyboardFocus(true);
     addMouseListener(this, true);
@@ -4125,6 +4249,13 @@ BossBD2AudioProcessorEditor::~BossBD2AudioProcessorEditor()
     ceb3RateSlider.setLookAndFeel(nullptr);
     ceb3DepthSlider.setLookAndFeel(nullptr);
     ceb3FootswitchButton.setLookAndFeel(nullptr);
+    ge7FootswitchButton.setLookAndFeel(nullptr);
+    ns1xThresholdSlider.setLookAndFeel(nullptr);
+    ns1xDecaySlider.setLookAndFeel(nullptr);
+    ns1xDampSlider.setLookAndFeel(nullptr);
+    ns1xModeSlider.setLookAndFeel(nullptr);
+    ns1xKeyButton.setLookAndFeel(nullptr);
+    ns1xFootswitchButton.setLookAndFeel(nullptr);
 
     setLookAndFeel(nullptr);
 }
@@ -4202,6 +4333,8 @@ const juce::Image& BossBD2AudioProcessorEditor::getChassisCacheForPedal(BossBD2S
         case BossBD2Sim::PedalID::OC2:  return oc2ChassisCache;
         case BossBD2Sim::PedalID::GEB7: return geb7ChassisCache;
         case BossBD2Sim::PedalID::CEB3: return ceb3ChassisCache;
+        case BossBD2Sim::PedalID::NS1X: return ns1xChassisCache;
+        case BossBD2Sim::PedalID::GE7:  return ge7ChassisCache;
         case BossBD2Sim::PedalID::Empty:
         case BossBD2Sim::PedalID::Count:
         default:
@@ -4517,6 +4650,8 @@ void BossBD2AudioProcessorEditor::updatePedalLayoutAndVisibility()
     const bool showBb1x = !ampViewOpen && ((isChain && isMounted(PID::BB1X)) || (routing == static_cast<int>(PR::BB1X)));
     const bool showOc2  = !ampViewOpen && ((isChain && isMounted(PID::OC2))  || (routing == static_cast<int>(PR::OC2)));
     const bool showGeb7 = !ampViewOpen && ((isChain && isMounted(PID::GEB7)) || (routing == static_cast<int>(PR::GEB7)));
+    const bool showNs1x = !ampViewOpen && ((isChain && isMounted(PID::NS1X)) || (routing == static_cast<int>(PR::NS1X)));
+    const bool showGe7  = !ampViewOpen && ((isChain && isMounted(PID::GE7)) || (routing == static_cast<int>(PR::GE7)));
     const bool showCeb3 = !ampViewOpen && ((isChain && isMounted(PID::CEB3)) || (routing == static_cast<int>(PR::CEB3)));
 
     if (getWidth() != 980 || getHeight() != 720)
@@ -4656,6 +4791,14 @@ void BossBD2AudioProcessorEditor::updatePedalLayoutAndVisibility()
     ceb3RateSlider.setVisible(showCeb3);
     ceb3DepthSlider.setVisible(showCeb3);
     ceb3FootswitchButton.setVisible(showCeb3);
+    ge7SliderBank.setVisible(showGe7);
+    ge7FootswitchButton.setVisible(showGe7);
+    ns1xThresholdSlider.setVisible(showNs1x);
+    ns1xDecaySlider.setVisible(showNs1x);
+    ns1xDampSlider.setVisible(showNs1x);
+    ns1xModeSlider.setVisible(showNs1x);
+    ns1xKeyButton.setVisible(showNs1x);
+    ns1xFootswitchButton.setVisible(showNs1x);
 
     // Persistent Row 1 & Row 2 header controls (always visible)
     routeChainBtn.setVisible(true);
@@ -4771,6 +4914,8 @@ void BossBD2AudioProcessorEditor::showPedalSelectorMenu()
     addPedalEntry(menu, BossBD2Sim::PedalID::OC2);
     addPedalEntry(menu, BossBD2Sim::PedalID::GEB7);
     addPedalEntry(menu, BossBD2Sim::PedalID::CEB3);
+    addPedalEntry(menu, BossBD2Sim::PedalID::NS1X);
+    addPedalEntry(menu, BossBD2Sim::PedalID::GE7);
 
     menu.addSectionHeader("DYNAMICS & DRIVE");
     addPedalEntry(menu, BossBD2Sim::PedalID::CP1X);
@@ -4869,7 +5014,8 @@ void BossBD2AudioProcessorEditor::showPresetSelectorMenu()
         }
     }
 
-    static constexpr const char* kFactorySections[8][2] = {
+    static constexpr const char* kFactorySections[9][2] = {
+        { "Studio Utilities",      "STUDIO UTILITIES" },
         { "Bass Rigs",              "BASS RIGS" },
         { "Acoustic Rigs",          "ACOUSTIC RIGS" },
         { "Complete Rigs (Amp On)", "COMPLETE RIGS (AMP ON)" },
@@ -5135,7 +5281,9 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
                 "Solo: BB-1X Bass Driver",
                 "Solo: OC-2 Octave",
                 "Solo: GEB-7 Bass EQ",
-                "Solo: CEB-3 Bass Chorus"
+                "Solo: CEB-3 Bass Chorus",
+                "Solo: NS-1X Suppressor",
+                "Solo: GE-7 Equalizer"
             };
             pedalSelectBtn.setButtonText(isChain ? "Select Pedal..."
                                                  : kSoloLabels[juce::jlimit(0, static_cast<int>(PR::NumPedals) - 1, r)]);
@@ -5353,6 +5501,8 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
     const auto* oc2BypP  = apvts.getRawParameterValue("oc2_bypass");
     const auto* geb7BypP = apvts.getRawParameterValue("geb7_bypass");
     const auto* ceb3BypP = apvts.getRawParameterValue("ceb3_bypass");
+    const auto* ns1xBypP = apvts.getRawParameterValue("ns1x_bypass");
+    const auto* ge7BypP  = apvts.getRawParameterValue("ge7_bypass");
     const bool tu3Byp    = (tu3BypP  != nullptr) && (tu3BypP->load(std::memory_order_relaxed) >= 0.5f);
     const bool xs1Byp    = (xs1BypP  != nullptr) && (xs1BypP->load(std::memory_order_relaxed) >= 0.5f);
     const bool cp1Byp    = (cp1BypP  != nullptr) && (cp1BypP->load(std::memory_order_relaxed) >= 0.5f);
@@ -5368,6 +5518,8 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
     const bool oc2Byp    = (oc2BypP  != nullptr) && (oc2BypP->load(std::memory_order_relaxed) >= 0.5f);
     const bool geb7Byp   = (geb7BypP != nullptr) && (geb7BypP->load(std::memory_order_relaxed) >= 0.5f);
     const bool ceb3Byp   = (ceb3BypP != nullptr) && (ceb3BypP->load(std::memory_order_relaxed) >= 0.5f);
+    const bool ns1xByp   = (ns1xBypP != nullptr) && (ns1xBypP->load(std::memory_order_relaxed) >= 0.5f);
+    const bool ge7Byp    = (ge7BypP != nullptr) && (ge7BypP->load(std::memory_order_relaxed) >= 0.5f);
 
     if (tu3Byp != lastTu3Bypassed || xs1Byp != lastXs1Bypassed
         || cp1Byp != lastCp1Bypassed || bp1Byp != lastBp1Bypassed
@@ -5375,7 +5527,8 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
         || ce2Byp != lastCe2Bypassed || dm2Byp != lastDm2Bypassed
         || rv6Byp != lastRv6Bypassed || ac2Byp != lastAc2Bypassed
         || bc1xByp != lastBc1xBypassed || bb1xByp != lastBb1xBypassed
-        || oc2Byp != lastOc2Bypassed || geb7Byp != lastGeb7Bypassed || ceb3Byp != lastCeb3Bypassed)
+        || oc2Byp != lastOc2Bypassed || geb7Byp != lastGeb7Bypassed || ceb3Byp != lastCeb3Bypassed
+        || ns1xByp != lastNs1xBypassed || ge7Byp != lastGe7Bypassed)
     {
         lastTu3Bypassed  = tu3Byp;
         lastXs1Bypassed  = xs1Byp;
@@ -5392,6 +5545,8 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
         lastOc2Bypassed  = oc2Byp;
         lastGeb7Bypassed = geb7Byp;
         lastCeb3Bypassed = ceb3Byp;
+        lastNs1xBypassed = ns1xByp;
+        lastGe7Bypassed  = ge7Byp;
         repaint();
     }
 
@@ -5480,6 +5635,8 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
                               : (lastRoutingMode == static_cast<int>(PR::OC2))  ? oc2Byp
                               : (lastRoutingMode == static_cast<int>(PR::GEB7)) ? geb7Byp
                               : (lastRoutingMode == static_cast<int>(PR::CEB3)) ? ceb3Byp
+                              : (lastRoutingMode == static_cast<int>(PR::NS1X)) ? ns1xByp
+                              : (lastRoutingMode == static_cast<int>(PR::GE7))  ? ge7Byp
                                                                                 : bd2Byp;
     styleUtilityButton(topBypassBtn,
                        viewedBypassed ? juce::Colour(0xff6b2222) : juce::Colour(0xff262b33),
@@ -5678,6 +5835,28 @@ void BossBD2AudioProcessorEditor::timerCallback()
     if (ceb3Changed)
         lastReadoutCeb3 = rCeb3;
 
+    juce::String rNs1x;
+    if (ns1xThresholdSlider.isMouseOverOrDragging())
+        rNs1x = "THRESHOLD: " + juce::String(ns1xThresholdSlider.getValue(), 1) + " dB";
+    else if (ns1xDecaySlider.isMouseOverOrDragging())
+        rNs1x = "DECAY: " + juce::String(juce::roundToInt(ns1xDecaySlider.getValue())) + " ms";
+    else if (ns1xDampSlider.isMouseOverOrDragging())
+        rNs1x = "DAMP: " + juce::String(ns1xDampSlider.getValue(), 1) + " dB";
+    else if (ns1xModeSlider.isMouseOverOrDragging())
+    {
+        static constexpr const char* kNs1xModes[3] = { "REDUCTION", "GATE", "MUTE" };
+        rNs1x = juce::String("MODE: ") + kNs1xModes[juce::jlimit(0, 2, juce::roundToInt(ns1xModeSlider.getValue()))];
+    }
+    const bool ns1xChanged = (rNs1x != lastReadoutNs1x);
+    if (ns1xChanged)
+        lastReadoutNs1x = rNs1x;
+    const float ns1xRawRed = (audioProcessor.getNs1xReductionDb());
+
+    const juce::String rGe7 = ge7SliderBank.getActiveReadout();
+    const bool ge7Changed   = (rGe7 != lastReadoutGe7);
+    if (ge7Changed)
+        lastReadoutGe7 = rGe7;
+
     const bool meterActive  = (grDb > 0.02f || lastCp1GrDb > 0.02f || bc1xGrDb > 0.02f || lastBc1xGrDb > 0.02f);
     const bool tunerChanged = (tuNote != lastTu3Note || tuSig != lastTu3HasSignal || std::abs(tuCents - lastTu3Cents) > 0.5f);
     const bool rt2Animating = ((lastRoutingMode == static_cast<int>(BossBD2Sim::PedalRoute::RT2)
@@ -5686,13 +5865,17 @@ void BossBD2AudioProcessorEditor::timerCallback()
                                && (std::abs(hornP - lastRt2HornPhase) > 0.002f || std::abs(drumP - lastRt2DrumPhase) > 0.002f));
 
     if (meterActive || tunerChanged || rt2Animating || rRt2 != lastReadoutRt2 || mo2Changed || rv6Changed || ac2Changed
-        || bc1xChanged || bb1xChanged || oc2Changed || geb7Changed || ceb3Changed
+        || bc1xChanged || bb1xChanged || oc2Changed || geb7Changed || ceb3Changed || ns1xChanged || ge7Changed
+        || ns1xRawRed > 0.05f || lastNs1xRedDb > 0.05f
         || r0 != lastReadoutTu3 || rXs1 != lastReadoutXs1 || r1 != lastReadoutCp1 || r2 != lastReadoutBp1
         || r3 != lastReadoutBd2 || r4 != lastReadoutPx1 || r5 != lastReadoutCe2 || r6 != lastReadoutDm2)
     {
         lastCp1GrDb    = lastCp1GrDb * 0.35f + grDb * 0.65f;
         if (lastCp1GrDb < 0.02f && grDb < 0.02f)
             lastCp1GrDb = 0.0f;
+        lastNs1xRedDb  = lastNs1xRedDb * 0.35f + ns1xRawRed * 0.65f;
+        if (lastNs1xRedDb < 0.05f && ns1xRawRed < 0.05f)
+            lastNs1xRedDb = 0.0f;
         lastBc1xGrDb   = lastBc1xGrDb * 0.35f + bc1xGrDb * 0.65f;
         if (lastBc1xGrDb < 0.02f && bc1xGrDb < 0.02f)
             lastBc1xGrDb = 0.0f;
@@ -5894,6 +6077,26 @@ void BossBD2AudioProcessorEditor::buildChassisCaches()
         .upperBot     = juce::Colour(0xff374f63),
         .silkscreen   = juce::Colour(0xfff4f8fc),
         .type         = PedalVisualType::CEB3
+    });
+
+    ns1xChassisCache = renderSteppedPedalImage({
+        .topHighlight = juce::Colour(0xffF0EFEA),
+        .midBody      = juce::Colour(0xffE6E5DF),
+        .bottomShadow = juce::Colour(0xffD9D8D2),
+        .upperTop     = juce::Colour(0xffEDECE6),
+        .upperBot     = juce::Colour(0xffD9D8D2),
+        .silkscreen   = juce::Colour(0xff1b1e23),
+        .type         = PedalVisualType::NS1X
+    });
+
+    ge7ChassisCache = renderSteppedPedalImage({
+        .topHighlight = juce::Colour(0xffE8E5DD),
+        .midBody      = juce::Colour(0xffDCD9D0),
+        .bottomShadow = juce::Colour(0xffD0CDC4),
+        .upperTop     = juce::Colour(0xffE3E0D8),
+        .upperBot     = juce::Colour(0xffD0CDC4),
+        .silkscreen   = juce::Colour(0xff1b1e23),
+        .type         = PedalVisualType::GE7
     });
 }
 
@@ -6433,6 +6636,13 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
             case PID::CEB3:
                 drawPedalSlot(ceb3ChassisCache, px, py, lastCeb3Bypassed, 104.0f);
                 break;
+            case PID::NS1X:
+                drawPedalSlot(ns1xChassisCache, px, py, lastNs1xBypassed, 104.0f);
+                drawCp1xGainMeter(px, py, std::min(lastNs1xRedDb, 60.0f) / 4.3f, lastNs1xBypassed);
+                break;
+            case PID::GE7:
+                drawPedalSlot(ge7ChassisCache, px, py, lastGe7Bypassed, 100.0f);
+                break;
             case PID::Empty:
             case PID::Count:
             default:
@@ -6481,6 +6691,8 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                 case PID::OC2:  soloReadout = lastReadoutOc2;  soloBorder = juce::Colour(0xff9e633d); break;
                 case PID::GEB7: soloReadout = lastReadoutGeb7; soloBorder = juce::Colour(0xff8d949e); break;
                 case PID::CEB3: soloReadout = lastReadoutCeb3; soloBorder = juce::Colour(0xff7da4c4); break;
+                case PID::NS1X: soloReadout = lastReadoutNs1x; soloBorder = juce::Colour(0xffc9ccd2); break;
+                case PID::GE7:  soloReadout = lastReadoutGe7;  soloBorder = juce::Colour(0xffd0cdc4); break;
                 case PID::Empty:
                 case PID::Count:
                 default:
@@ -6724,6 +6936,8 @@ void BossBD2AudioProcessorEditor::resized()
     const auto oc2Orig  = originFor(BossBD2Sim::PedalID::OC2);
     const auto geb7Orig = originFor(BossBD2Sim::PedalID::GEB7);
     const auto ceb3Orig = originFor(BossBD2Sim::PedalID::CEB3);
+    const auto ns1xOrig = originFor(BossBD2Sim::PedalID::NS1X);
+    const auto ge7Orig  = originFor(BossBD2Sim::PedalID::GE7);
 
     const float tu3X  = tu3Orig.x,  tu3Y  = tu3Orig.y;
     const float xs1X  = xs1Orig.x,  xs1Y  = xs1Orig.y;
@@ -6743,6 +6957,8 @@ void BossBD2AudioProcessorEditor::resized()
     const float oc2X  = oc2Orig.x,  oc2Y  = oc2Orig.y;
     const float geb7X = geb7Orig.x, geb7Y = geb7Orig.y;
     const float ceb3X = ceb3Orig.x, ceb3Y = ceb3Orig.y;
+    const float ns1xX = ns1xOrig.x, ns1xY = ns1xOrig.y;
+    const float ge7X  = ge7Orig.x,  ge7Y  = ge7Orig.y;
 
     // XS-1 Poly Shifter Pedal Controls
     placeScaled(xs1BalanceSlider,     xs1X, xs1Y, 91.0f,  95.0f,  102.0f, 102.0f);
@@ -6877,4 +7093,14 @@ void BossBD2AudioProcessorEditor::resized()
     placeScaled(ceb3RateSlider,       ceb3X, ceb3Y, 221.0f, 142.0f,  68.0f,  68.0f);
     placeScaled(ceb3DepthSlider,      ceb3X, ceb3Y, 298.0f, 142.0f,  68.0f,  68.0f);
     placeScaled(ceb3FootswitchButton, ceb3X, ceb3Y,  74.0f, 434.0f, 292.0f, 238.0f);
+
+    placeScaled(ge7SliderBank,        ge7X, ge7Y,    88.0f,  84.0f, 274.0f, 196.0f);
+    placeScaled(ge7FootswitchButton,  ge7X, ge7Y,    74.0f, 434.0f, 292.0f, 238.0f);
+
+    placeScaled(ns1xThresholdSlider,  ns1xX, ns1xY,  67.0f, 120.0f,  68.0f,  68.0f);
+    placeScaled(ns1xDecaySlider,      ns1xX, ns1xY, 144.0f, 120.0f,  68.0f,  68.0f);
+    placeScaled(ns1xDampSlider,       ns1xX, ns1xY, 221.0f, 120.0f,  68.0f,  68.0f);
+    placeScaled(ns1xModeSlider,       ns1xX, ns1xY, 298.0f, 120.0f,  68.0f,  68.0f);
+    placeScaled(ns1xKeyButton,        ns1xX, ns1xY, 104.0f, 250.0f,  58.0f,  18.0f);
+    placeScaled(ns1xFootswitchButton, ns1xX, ns1xY,  74.0f, 434.0f, 292.0f, 238.0f);
 }

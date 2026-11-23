@@ -2,6 +2,7 @@
 #include "DSP/BossBassDynamics.h"
 #include "DSP/BossCEB3.h"
 #include "DSP/BossGraphicEQ.h"
+#include "DSP/BossNS1X.h"
 #include "DSP/BossOC2.h"
 #include "DSP/BossTU3w.h"
 #include "DSP/BossXS1.h"
@@ -1671,12 +1672,12 @@ bool testPresetManagerV2()
     auto& apvts = proc.apvts;
     PresetManager pm(apvts, tempDir);
 
-    // 1. Verify exact 149-parameter count + full round-trip XML serialization
+    // 1. Verify exact 164-parameter count + full round-trip XML serialization
     std::vector<juce::String> allIds = PresetManager::getAllMusicalParameterIds();
     allIds.emplace_back("pedalRouting");
-    if (allIds.size() != 149)
+    if (allIds.size() != 164)
     {
-        std::cerr << "[FAIL] PresetManagerV2: expected 149 parameters, got " << allIds.size() << "\n";
+        std::cerr << "[FAIL] PresetManagerV2: expected 164 parameters, got " << allIds.size() << "\n";
         return false;
     }
 
@@ -1825,7 +1826,7 @@ bool testPresetManagerV2()
     chain.prepare(kSampleRate, kBlockSize, 2);
 
     const int numFactory = pm.getNumFactoryPresets();
-    if (numFactory != 30)
+    if (numFactory != 33)
     {
         std::cerr << "[FAIL] PresetManagerV2: expected 30 factory presets, got " << numFactory << "\n";
         return false;
@@ -3794,6 +3795,243 @@ bool testBassPackPartB()
     return true;
 }
 
+bool testStudioUtilitiesSprint33()
+{
+    using namespace BossBD2Sim::DSP;
+    constexpr double sr = 48000.0;
+    constexpr int bs    = 512;
+
+    // ---- NS-1X ----
+    auto runNs1x = [&](BossNS1X& ns, float keyAmp, float mainAmp, int blocks, const juce::AudioBuffer<float>* key) -> double
+    {
+        ns.setExternalKey(key);
+        ns.reset();
+        double peak = 0.0;
+        juce::AudioBuffer<float> buf(2, bs);
+        for (int blk = 0; blk < blocks; ++blk)
+        {
+            for (int i = 0; i < bs; ++i)
+            {
+                const int idx = blk * bs + i;
+                const float x = mainAmp * std::sin(2.0f * std::numbers::pi_v<float> * 1000.0f
+                                                   * static_cast<float>(idx) / static_cast<float>(sr));
+                buf.setSample(0, i, x);
+                buf.setSample(1, i, x);
+            }
+            (void) keyAmp;
+            ns.process(buf);
+            if (blk >= blocks - 8)
+                for (int i = 0; i < bs; ++i)
+                {
+                    const float y = buf.getSample(0, i);
+                    if (!std::isfinite(y)) return -1.0;
+                    peak = std::max(peak, static_cast<double>(std::abs(y)));
+                }
+        }
+        return peak;
+    };
+
+    auto makeKey = [&](float amp)
+    {
+        juce::AudioBuffer<float> k(2, bs);
+        for (int i = 0; i < bs; ++i)
+        {
+            const float x = amp * std::sin(2.0f * std::numbers::pi_v<float> * 1000.0f
+                                           * static_cast<float>(i) / static_cast<float>(sr));
+            k.setSample(0, i, x);
+            k.setSample(1, i, x);
+        }
+        return k;
+    };
+
+    double redDb = 0.0, gateDb = 0.0, muteDb = 0.0;
+    {
+        BossNS1X ns;
+        ns.prepare(sr, bs, 2);
+        if (ns.getLatencySamples() != 0)
+        {
+            std::cerr << "[FAIL] StudioUtilitiesSprint33: NS-1X latency must be 0\n";
+            return false;
+        }
+        ns.setBypassed(false);
+        ns.setThresholdDb(-45.0f);
+        ns.setDecayMs(60.0f);
+        ns.setDampDb(-30.0f);
+        ns.setKeySource(0);
+
+        const float quiet = 0.002f; // ~-54 dBFS
+        ns.setMode(0);
+        const double rPeak = runNs1x(ns, 0.0f, quiet, 120, nullptr);
+        redDb = 20.0 * std::log10(std::max(1e-12, rPeak / quiet));
+        const double loud = runNs1x(ns, 0.0f, 0.3f, 60, nullptr);
+        if (redDb > -24.0 || redDb < -36.0 || loud < 0.28)
+        {
+            std::cerr << "[FAIL] StudioUtilitiesSprint33: NS-1X Reduction mode (red=" << redDb << " dB, loud=" << loud << ")\n";
+            return false;
+        }
+        if (ns.getReductionDb() > 1.0f)
+        {
+            // loud pass: reduction readout must be ~0
+            std::cerr << "[FAIL] StudioUtilitiesSprint33: NS-1X reduction meter stuck\n";
+            return false;
+        }
+
+        ns.setMode(1);
+        const double gPeak = runNs1x(ns, 0.0f, quiet, 120, nullptr);
+        gateDb = 20.0 * std::log10(std::max(1e-12, gPeak / quiet));
+        if (gateDb > -55.0)
+        {
+            std::cerr << "[FAIL] StudioUtilitiesSprint33: NS-1X Gate mode (" << gateDb << " dB)\n";
+            return false;
+        }
+
+        ns.setMode(2);
+        const double mPeak = runNs1x(ns, 0.0f, quiet, 200, nullptr);
+        muteDb = 20.0 * std::log10(std::max(1e-12, mPeak));
+        if (muteDb > -90.0)
+        {
+            std::cerr << "[FAIL] StudioUtilitiesSprint33: NS-1X Mute mode (" << muteDb << " dBFS)\n";
+            return false;
+        }
+
+        // 4CM: key from external pre-board buffer
+        ns.setMode(1);
+        ns.setKeySource(1);
+        const auto loudKey  = makeKey(0.3f);
+        const auto quietKey = makeKey(0.002f);
+        const double openByKey   = runNs1x(ns, 0.0f, quiet, 120, &loudKey);  // quiet main, loud key -> open
+        const double closedByKey = runNs1x(ns, 0.0f, 0.3f, 120, &quietKey);  // loud main, quiet key -> closed
+        if (openByKey < quiet * 0.9 || closedByKey > 0.3 * 0.05)
+        {
+            std::cerr << "[FAIL] StudioUtilitiesSprint33: NS-1X 4CM key (open=" << openByKey << ", closed=" << closedByKey << ")\n";
+            return false;
+        }
+    }
+
+    // ---- GE-7 ----
+    double ge7Boost100 = 0.0, ge7Cut800 = 0.0, ge7Boost6400 = 0.0, ge7FlatErr = 0.0;
+    {
+        BossGE7 ge7;
+        ge7.prepare(sr, bs, 2);
+        if (ge7.getLatencySamples() != 0)
+        {
+            std::cerr << "[FAIL] StudioUtilitiesSprint33: GE-7 latency must be 0\n";
+            return false;
+        }
+        ge7.setBypassed(false);
+        ge7.setLevelNormalized(0.5f);
+
+        auto measure = [&](int bandIdx, float norm, float freqHz) -> double
+        {
+            for (int b = 0; b < BossGraphicEQ::kNumBands; ++b)
+                ge7.setBandNormalized(b, (b == bandIdx) ? norm : 0.5f);
+            ge7.reset();
+            double sumSq = 0.0;
+            int count    = 0;
+            juce::AudioBuffer<float> buf(2, bs);
+            for (int blk = 0; blk < 20; ++blk)
+            {
+                for (int i = 0; i < bs; ++i)
+                {
+                    const int idx = blk * bs + i;
+                    const float x = 0.20f * std::sin(2.0f * std::numbers::pi_v<float> * freqHz
+                                                     * static_cast<float>(idx) / static_cast<float>(sr));
+                    buf.setSample(0, i, x);
+                    buf.setSample(1, i, x);
+                }
+                ge7.process(buf);
+                for (int i = 0; i < bs; ++i)
+                {
+                    const float y = buf.getSample(0, i);
+                    if (!std::isfinite(y)) return -1.0;
+                    if (blk >= 6) { sumSq += static_cast<double>(y) * y; ++count; }
+                }
+            }
+            return std::sqrt(sumSq / std::max(1, count));
+        };
+
+        const double inRms = 0.20 / std::sqrt(2.0);
+        const double flat100 = measure(0, 0.5f, 100.0f);
+        const double flat800 = measure(3, 0.5f, 800.0f);
+        const double flat6k4 = measure(6, 0.5f, 6400.0f);
+        ge7FlatErr = std::max({ std::abs(20.0 * std::log10(flat100 / inRms)),
+                                std::abs(20.0 * std::log10(flat800 / inRms)),
+                                std::abs(20.0 * std::log10(flat6k4 / inRms)) });
+        ge7Boost100  = measure(0, 1.0f, 100.0f) / std::max(1e-6, flat100);
+        ge7Cut800    = measure(3, 0.0f, 800.0f) / std::max(1e-6, flat800);
+        ge7Boost6400 = measure(6, 1.0f, 6400.0f) / std::max(1e-6, flat6k4);
+
+        if (ge7FlatErr > 0.5 || ge7Boost100 < 2.0 || ge7Cut800 > 0.5 || ge7Boost6400 < 2.0)
+        {
+            std::cerr << "[FAIL] StudioUtilitiesSprint33: GE-7 (flatErr=" << ge7FlatErr << " dB, 100Hz boost=" << ge7Boost100
+                      << "x, 800Hz cut=" << ge7Cut800 << "x, 6.4k boost=" << ge7Boost6400 << "x)\n";
+            return false;
+        }
+    }
+
+    // ---- Presets round-trip ----
+    {
+        const juce::File tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                       .getChildFile("BossWazaStudioUtils_" + juce::Uuid().toString());
+        struct TempCleanup
+        {
+            juce::File dir;
+            ~TempCleanup() { dir.deleteRecursively(); }
+        } cleanup { tempDir };
+
+        DummyAPVTSProcessor proc;
+        auto& apvts = proc.apvts;
+        BossBD2Sim::Presets::PresetManager pm(apvts, tempDir);
+
+        if (pm.getNumFactoryPresets() != 33)
+        {
+            std::cerr << "[FAIL] StudioUtilitiesSprint33: expected 33 factory presets\n";
+            return false;
+        }
+        if (!pm.loadFactoryPreset(30, true)
+            || juce::roundToInt(apvts.getRawParameterValue("slot_0_id")->load()) != static_cast<int>(BossBD2Sim::PedalID::NS1X)
+            || apvts.getRawParameterValue("ns1x_bypass")->load() >= 0.5f
+            || juce::roundToInt(apvts.getRawParameterValue("ns1x_mode")->load()) != 1
+            || apvts.getRawParameterValue("ge7_bypass")->load() >= 0.5f)
+        {
+            std::cerr << "[FAIL] StudioUtilitiesSprint33: preset 30 mismatch\n";
+            return false;
+        }
+        if (!pm.loadFactoryPreset(31, true) || apvts.getRawParameterValue("ge7_b800")->load() < 0.7f)
+        {
+            std::cerr << "[FAIL] StudioUtilitiesSprint33: preset 31 mismatch\n";
+            return false;
+        }
+        if (!pm.loadFactoryPreset(32, true)
+            || juce::roundToInt(apvts.getRawParameterValue("ns1x_mode")->load()) != 0
+            || std::abs(apvts.getRawParameterValue("ns1x_threshold")->load() + 62.0f) > 0.2f)
+        {
+            std::cerr << "[FAIL] StudioUtilitiesSprint33: preset 32 mismatch\n";
+            return false;
+        }
+        pm.loadFactoryPreset(30, true);
+        if (!pm.saveUserPreset("StudioUtilsRT"))
+        {
+            std::cerr << "[FAIL] StudioUtilitiesSprint33: failed to save user preset\n";
+            return false;
+        }
+        pm.loadFactoryPreset(0, true);
+        if (!pm.loadPresetByCombinedIndex(0, true)
+            || apvts.getRawParameterValue("ns1x_bypass")->load() >= 0.5f
+            || std::abs(apvts.getRawParameterValue("ns1x_threshold")->load() + 48.0f) > 0.2f
+            || std::abs(apvts.getRawParameterValue("ge7_b800")->load() - 0.58f) > 0.01f)
+        {
+            std::cerr << "[FAIL] StudioUtilitiesSprint33: PresetManager round-trip failed\n";
+            return false;
+        }
+    }
+
+    std::cout << "[PASS] StudioUtilitiesSprint33 (NS-1X red=" << redDb << "dB gate=" << gateDb << "dB mute=" << muteDb
+              << "dBFS, GE-7 flatErr=" << ge7FlatErr << "dB 100Hz+=" << ge7Boost100 << "x 800Hz-=" << ge7Cut800
+              << "x 6.4k+=" << ge7Boost6400 << "x)\n";
+    return true;
+}
+
 } // namespace
 
 int main()
@@ -3823,6 +4061,7 @@ int main()
     allPassed &= testAcousticPackSprint31();
     allPassed &= testBassPackPartA();
     allPassed &= testBassPackPartB();
+    allPassed &= testStudioUtilitiesSprint33();
 
     return allPassed ? 0 : 1;
 }

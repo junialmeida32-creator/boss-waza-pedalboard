@@ -91,4 +91,18 @@ public:
     [[nodiscard]] juce::String getName() const { return "GEB-7 Bass Equalizer"; }
 };
 
+/**
+ * @brief BOSS GE-7 Guitar Equalizer (100, 200, 400, 800, 1600, 3200, 6400 Hz) - reuses BossGraphicEQ.
+ */
+class BossGE7 final : public BossGraphicEQ
+{
+public:
+    BossGE7()
+        : BossGraphicEQ({ 100.0, 200.0, 400.0, 800.0, 1600.0, 3200.0, 6400.0 })
+    {
+    }
+
+    [[nodiscard]] juce::String getName() const { return "GE-7 Equalizer"; }
+};
+
 } // namespace BossBD2Sim::DSP
