@@ -3,9 +3,11 @@
 #include "PluginProcessor.h"
 #include "UI/AmpCabPanelComponent.h"
 #include "UI/BD2LookAndFeel.h"
+#include "UI/BossSoloHeaderBar.h"
 #include "UI/FootswitchButton.h"
 #include "UI/GraphicEQSliderBank.h"
 #include "UI/LibraryDrawerComponent.h"
+#include "UI/PedalSelectorComponent.h"
 #include "UI/ModularSlotComponents.h"
 #include "UI/PX1Components.h"
 
@@ -121,6 +123,44 @@ private:
 
 } // namespace BossBD2Sim::UI
 
+class ProEditBarComponent final : public juce::Component
+{
+public:
+    ProEditBarComponent()
+    {
+        setInterceptsMouseClicks(true, true);
+    }
+
+    void setBpm(double bpm) noexcept
+    {
+        if (std::abs(bpm - currentBpm) > 0.05)
+        {
+            currentBpm = bpm;
+            repaint();
+        }
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto r = getLocalBounds().toFloat().reduced(0.5f);
+        g.setColour(juce::Colour(0xf812161e));
+        g.fillRoundedRectangle(r, 9.0f);
+        g.setColour(juce::Colour(0xff4c78a8));
+        g.drawRoundedRectangle(r, 9.0f, 1.4f);
+
+        g.setColour(juce::Colour(0xff84b8ff));
+        g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
+        g.drawText("PRO EDIT", 12, 8, 74, 26, juce::Justification::centredLeft, false);
+
+        g.setColour(juce::Colour(0xffb4c2d4));
+        g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
+        g.drawText(juce::String(currentBpm, 1) + " BPM", 354, 8, 86, 26, juce::Justification::centredLeft, false);
+    }
+
+private:
+    double currentBpm = 120.0;
+};
+
 class BossBD2AudioProcessorEditor final : public juce::AudioProcessorEditor,
                                          public juce::DragAndDropContainer,
                                          public juce::DragAndDropTarget,
@@ -138,6 +178,7 @@ public:
     void mouseMove(const juce::MouseEvent& e) override;
     void mouseExit(const juce::MouseEvent& e) override;
     void mouseDown(const juce::MouseEvent& e) override;
+    void mouseUp(const juce::MouseEvent& e) override;
     void mouseDrag(const juce::MouseEvent& e) override;
     bool keyPressed(const juce::KeyPress& key) override;
 
@@ -156,25 +197,42 @@ private:
     void showPresetSelectorMenu();
     void showPresetActionsMenu();
     void showSlotMoveMenu(int srcSlotIdx);
+    void showIr200MemoryMenu();
+    void applyIr200Memory(int memIndex);
+    void showIr200AmpMenu();
+    void showIr200CabMenu();
+    void showNamPedalCaptureMenu();
+    void stepNamPedalCapture(int delta);
     void openSavePresetAsDialog();
     void setLibraryDrawerOpen(bool open, int targetSlot = -1, bool closeAfterSelect = false);
+    void setPedalSelectorOpen(bool open);
     [[nodiscard]] juce::Rectangle<int> getModularSlotRect(int slotIndex) const noexcept;
     [[nodiscard]] juce::Rectangle<int> getStartupBannerRect() const noexcept { return { 240, 616, 500, 64 }; }
     void syncTopLevelWindowTitle();
     [[nodiscard]] int findSlotAtPoint(juce::Point<int> pt) const noexcept;
     [[nodiscard]] const juce::Image& getChassisCacheForPedal(BossBD2Sim::PedalID id) const noexcept;
+    [[nodiscard]] const juce::Image& getPedalPreviewWithKnobs(BossBD2Sim::PedalID id) const;
+    mutable std::array<juce::Image, static_cast<std::size_t>(BossBD2Sim::PedalID::Count)> pedalPreviewWithKnobsCache {};
     [[nodiscard]] juce::String getActiveReadoutText(int pedalIdx) const;
 
     BossBD2SimAudioProcessor& audioProcessor;
     BossBD2Sim::UI::BD2LookAndFeel lookAndFeel;
 
     // Top header - Row 1 (36 px): Board Overview + AMP + Categorized Pedal Selector + Routing/Engine + Library
-    juce::TextButton routeChainBtn    { "BOARD (8 SLOTS)" };
-    juce::TextButton ampViewBtn       { "AMP" };
+    juce::TextButton routeChainBtn    { "BOARD" };
+    juce::TextButton ampViewBtn       { "AMPS" };
     juce::TextButton pedalPrevBtn     { "<" };
     juce::TextButton pedalSelectBtn   { "Select Pedal..." };
     juce::TextButton pedalNextBtn     { ">" };
     juce::TextButton topBypassBtn     { "ACTIVE" };
+    juce::TextButton namQuickBtn      { "NAM: OFF" };
+    juce::TextButton proEditToggleBtn { "PRO EDIT" };
+    ProEditBarComponent proEditBar;
+    juce::TextButton proEditStereoBtn { "STEREO" };
+    juce::TextButton proEditSyncBtn   { "SYNC: OFF" };
+    juce::TextButton proEditSubdivBtn { "1/4" };
+    juce::TextButton proEditAmpBtn    { "AMP / CAB" };
+    std::unique_ptr<juce::FileChooser> namFileChooser;
     juce::TextButton oversamplingBtn  { "OS: 4x" };
     juce::TextButton muteLoopbackBtn  { "IN: MUTED" };
     juce::TextButton libraryToggleBtn { "LIBRARY" };
@@ -182,6 +240,9 @@ private:
     // Side navigation arrows in single-pedal mode
     juce::TextButton navPrevPedalBtn { "<" };
     juce::TextButton navNextPedalBtn { ">" };
+
+    // Roland Cloud "BOSS Effects Pedals" Solo Control Header Bar
+    BossBD2Sim::UI::BossSoloHeaderBar soloHeaderBar;
 
     // Top header - Row 2 (40 px): Presets v2 + Quick AMP/CAB/FX LOOP pills + Trim
     juce::TextButton presetPrevBtn     { "<" };
@@ -193,11 +254,75 @@ private:
     juce::TextButton cabTogglePillBtn  { "CAB: OFF" };
     juce::TextButton fxLoopPillBtn     { "FX LOOP: OFF" };
     juce::Slider inputTrimSlider;
+    juce::Slider outputGainSlider;
     juce::TextButton trimDownBtn { "-" };
     juce::TextButton trimUpBtn   { "+" };
 
     // TU-3W Pedal controls
-    juce::TextButton tu3wStreamBtn { "STREAM" };
+    struct Tu3wTactileButton final : public juce::Button, private juce::Timer
+    {
+        explicit Tu3wTactileButton(bool isLeftButton)
+            : juce::Button(isLeftButton ? "STREAM/CENT" : "MODE"), leftSide(isLeftButton) {}
+
+        std::function<void()> onLongPress;
+
+        void mouseDown(const juce::MouseEvent& e) override
+        {
+            longPressFired = false;
+            if (onLongPress != nullptr)
+                startTimer(950);
+            juce::Button::mouseDown(e);
+        }
+
+        void mouseUp(const juce::MouseEvent& e) override
+        {
+            stopTimer();
+            if (longPressFired)
+            {
+                // Suppress normal click after press-and-hold
+                setState(buttonNormal);
+                return;
+            }
+            juce::Button::mouseUp(e);
+        }
+
+        void paintButton(juce::Graphics& g, bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override
+        {
+            const auto b = getLocalBounds().toFloat().reduced(1.0f);
+            const float tilt = leftSide ? -0.10f : 0.10f;
+            juce::Graphics::ScopedSaveState ss(g);
+            g.addTransform(juce::AffineTransform::rotation(tilt, b.getCentreX(), b.getCentreY()));
+
+            const auto pill = b.reduced(1.0f, 3.0f);
+            g.setColour(juce::Colour(0x88000000));
+            g.fillRoundedRectangle(pill.translated(0.0f, shouldDrawButtonAsDown ? 0.5f : 1.8f), pill.getHeight() * 0.45f);
+
+            const juce::Colour topCol(shouldDrawButtonAsDown ? 0xff1e2229 : (shouldDrawButtonAsHighlighted ? 0xff343a46 : 0xff282d36));
+            const juce::Colour botCol(shouldDrawButtonAsDown ? 0xff0f1116 : 0xff13161c);
+            juce::ColourGradient grad(topCol, pill.getX(), pill.getY(), botCol, pill.getX(), pill.getBottom(), false);
+            g.setGradientFill(grad);
+            g.fillRoundedRectangle(pill, pill.getHeight() * 0.45f);
+
+            g.setColour(juce::Colour(shouldDrawButtonAsHighlighted ? 0x66ffffff : 0x38ffffff));
+            g.drawRoundedRectangle(pill, pill.getHeight() * 0.45f, 1.0f);
+        }
+
+    private:
+        void timerCallback() override
+        {
+            stopTimer();
+            longPressFired = true;
+            if (onLongPress)
+                onLongPress();
+        }
+
+        bool leftSide       = true;
+        bool longPressFired = false;
+    };
+
+    Tu3wTactileButton tu3wStreamBtn { true };
+    Tu3wTactileButton tu3wModeBtn   { false };
+    juce::TextButton  tu3wPitchBtn  { "" };
     BossBD2Sim::UI::FootswitchButton tu3wFootswitchButton;
 
     // XS-1 Poly Shifter Pedal controls
@@ -326,6 +451,65 @@ private:
     juce::Slider ceb3DepthSlider;
     BossBD2Sim::UI::FootswitchButton ceb3FootswitchButton;
 
+    // IR-2 Amp & Cabinet controls (TYPE 11-pos + 3 concentric knobs: GAIN/LEVEL, AMBIENCE/BASS, MIDDLE/TREBLE + CH A/B)
+    juce::Slider ir2TypeSlider;
+    juce::Slider ir2LevelSlider;
+    juce::Slider ir2GainSlider;
+    juce::Slider ir2BassSlider;
+    juce::Slider ir2AmbienceSlider;
+    juce::Slider ir2TrebleSlider;
+    juce::Slider ir2MiddleSlider;
+    juce::TextButton ir2ChannelButton;
+    BossBD2Sim::UI::FootswitchButton ir2FootswitchButton;
+
+    // OD-1 OverDrive controls (LEVEL, OVER DRIVE)
+    juce::Slider od1LevelSlider;
+    juce::Slider od1DriveSlider;
+    BossBD2Sim::UI::FootswitchButton od1FootswitchButton;
+
+    // SD-1 Super OverDrive controls (LEVEL, TONE, DRIVE)
+    juce::Slider sd1LevelSlider;
+    juce::Slider sd1ToneSlider;
+    juce::Slider sd1DriveSlider;
+    BossBD2Sim::UI::FootswitchButton sd1FootswitchButton;
+
+    // SD-1W Super OverDrive Waza Craft controls (S/C switch + LEVEL, TONE, DRIVE)
+    BossBD2Sim::UI::WazaToggleSwitch sd1wModeSwitch;
+    juce::Slider sd1wLevelSlider;
+    juce::Slider sd1wToneSlider;
+    juce::Slider sd1wDriveSlider;
+    BossBD2Sim::UI::FootswitchButton sd1wFootswitchButton;
+
+    // IR-200 Amp & Dual IR Cabinet controls (8 Guitar + 3 Bass amps, Dual IR, 3-band EQ, Ambience)
+    juce::Slider ir200AmpSlider;
+    juce::Slider ir200CabSlider;
+    juce::TextButton ir200AmbButton;
+    juce::TextButton ir200MenuButton;
+    juce::TextButton ir200ExitButton;
+    BossBD2Sim::UI::FootswitchButton ir200MemSwitch;
+    juce::Slider ir200GainSlider;
+    juce::Slider ir200LevelSlider;
+    juce::Slider ir200BassSlider;
+    juce::Slider ir200MiddleSlider;
+    juce::Slider ir200TrebleSlider;
+    juce::Slider ir200AmbienceSlider;
+    juce::Slider ir200IrMixSlider;
+    BossBD2Sim::UI::FootswitchButton ir200FootswitchButton;
+    std::unique_ptr<juce::FileChooser> ir200FileChooser;
+
+    // NAM-1 Neural Amp Modeler dedicated pedal controls
+    juce::Slider namPedalInputSlider;
+    juce::Slider namPedalOutputSlider;
+    juce::Slider namPedalBassSlider;
+    juce::Slider namPedalMidSlider;
+    juce::Slider namPedalTrebleSlider;
+    juce::TextButton namPedalPrevBtn   { "<" };
+    juce::TextButton namPedalLoadBtn   { "LOAD .NAM" };
+    juce::TextButton namPedalNextBtn   { ">" };
+    juce::TextButton namPedalGateBtn   { "GATE" };
+    juce::TextButton namPedalEqBtn     { "EQ" };
+    BossBD2Sim::UI::FootswitchButton namPedalFootswitchButton;
+
     // APVTS Attachments
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> tu3wBypassAttachment;
 
@@ -348,6 +532,7 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> gainAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> toneAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> inputTrimAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> outputGainAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> wazaModeAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bypassAttachment;
 
@@ -426,6 +611,51 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ceb3DepthAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> ceb3BypassAttachment;
 
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ir2TypeAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ir2GainAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ir2LevelAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ir2BassAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ir2MiddleAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ir2TrebleAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ir2AmbienceAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> ir2ChannelAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> ir2BypassAttachment;
+
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> od1LevelAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> od1DriveAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> od1BypassAttachment;
+
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> sd1LevelAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> sd1ToneAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> sd1DriveAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> sd1BypassAttachment;
+
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> sd1wLevelAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> sd1wToneAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> sd1wDriveAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> sd1wModeAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> sd1wBypassAttachment;
+
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ir200AmpAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ir200CabAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ir200GainAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ir200LevelAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ir200BassAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ir200MiddleAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ir200TrebleAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ir200AmbienceAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ir200IrMixAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> ir200BypassAttachment;
+
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> namPedalInputAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> namPedalOutputAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> namPedalBassAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> namPedalMidAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> namPedalTrebleAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> namPedalGateAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> namPedalEqAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> namPedalEnableAttachment;
+
     // Cached 2x Retina studio backgrounds + stepped pedal chassis
     juce::Image tu3wChassisCache;
     juce::Image xs1ChassisCache;
@@ -447,6 +677,12 @@ private:
     juce::Image ceb3ChassisCache;
     juce::Image ns1xChassisCache;
     juce::Image ge7ChassisCache;
+    juce::Image ir2ChassisCache;
+    juce::Image od1ChassisCache;
+    juce::Image sd1ChassisCache;
+    juce::Image sd1wChassisCache;
+    juce::Image ir200ChassisCache;
+    juce::Image namChassisCache;
 
     int lastRoutingMode      = -1;
     bool lastTu3Bypassed     = true;
@@ -459,9 +695,16 @@ private:
     bool lastDm2Bypassed     = false;
     float lastCp1GrDb        = 0.0f;
     int lastTu3Note          = -1;
+    int lastTu3MidiNote      = -1;
     float lastTu3Cents       = 0.0f;
     bool lastTu3HasSignal    = false;
     int lastTu3DisplayMode   = 0;
+    int lastTu3TuningMode    = 0;
+    int lastTu3RefPitch      = 440;
+    bool lastTu3HighBright   = false;
+    float tu3wStreamPhase    = 0.0f;
+    int tu3wModeOverlayFrames = 0;
+    int tu3wPitchCalibFrames  = 0;
     int lastXs1Direction     = 0;
     int lastXs1SwitchMode    = 0;
     int lastBp1Mode          = -1;
@@ -504,14 +747,66 @@ private:
     juce::String lastReadoutNs1x;
     bool lastGe7Bypassed     = true;
     juce::String lastReadoutGe7;
+    int lastIr2Type          = 5;
+    bool lastIr2ChannelB     = false;
+    bool lastIr2Bypassed     = true;
+    juce::String lastReadoutIr2;
+    bool lastOd1Bypassed     = true;
+    juce::String lastReadoutOd1;
+    bool lastSd1Bypassed     = true;
+    juce::String lastReadoutSd1;
+    int lastSd1wMode         = 0;
+    bool lastSd1wBypassed    = true;
+    juce::String lastReadoutSd1w;
+    int ir200MemoryIndex     = 6; // 0..31 -> 001..032 (default 007 BRITISH STACK 1)
+    int lastIr200AmpType     = 6;
+    int lastIr200AmbType     = 0;
+    int lastIr200CabA        = 151;
+    int lastIr200CabB        = 151;
+    int ir200LcdPage         = 0; // 0=Play, 1=EQ Curve, 2=Dual IR, 3=Ambience
+    bool lastIr200Bypassed   = true;
+    juce::String lastReadoutIr200;
+    bool lastNamPedalBypassed = true;
+    bool lastNamGateOn        = false;
+    bool lastNamEqOn          = false;
+    float lastNamInMeter      = 0.0f;
+    float lastNamOutMeter     = 0.0f;
+    juce::String lastNamCaptureName;
+    juce::String lastReadoutNam;
     bool lastPresetDirty       = false;
     juce::String lastPresetDisplayText;
     int saveFeedbackTicks      = 0;
     int lastActivePedalCount   = -1;
     int lastOversamplingMode   = -1;
     float lastTrimDb           = 0.0f;
+    float lastOutputGainDb     = 0.0f;
+    float footerInLevel        = 0.0f;
+    float footerOutLevel       = 0.0f;
     bool lastStandaloneMuted   = true;
+    bool proEditOpen           = false;
+    bool lastStereoMono        = false;
+    bool lastTempoSync         = false;
+    int lastTempoSubdiv        = 0;
+    double lastDisplayedBpm    = 120.0;
     void updateMuteLoopbackButton(bool force = false);
+    void showIr2TypeMenu();
+    void selectCompareSlot(int slot);
+    void copyCompareSlot();
+    void captureUndoSnapshotIfChanged(bool forceImmediate = false);
+    void performUndo();
+    void performRedo();
+    void showSoloHeaderMenu();
+    void syncSoloHeaderBar();
+
+    // Solo A/B Compare + Undo/Redo snapshot history
+    int soloCompareSlot = 0;
+    std::array<juce::ValueTree, 2> compareSlots;
+    std::array<bool, 2> compareSlotValid { false, false };
+    std::vector<juce::ValueTree> undoHistory;
+    int undoHistoryIndex = -1;
+    juce::String lastUndoFingerprint;
+    bool suppressUndoCapture = false;
+    int undoIdleTicks = 0;
     juce::Component::SafePointer<juce::AlertWindow> activeSaveDialog;
     juce::String lastReadoutTu3;
     juce::String lastReadoutXs1;
@@ -526,7 +821,9 @@ private:
     std::array<std::unique_ptr<BossBD2Sim::UI::EmptySlotCard>, BossBD2Sim::kNumModularSlots> emptySlotCards;
     std::array<std::unique_ptr<BossBD2Sim::UI::SlotHoverBar>, BossBD2Sim::kNumModularSlots>  slotHoverBars;
     BossBD2Sim::UI::LibraryDrawerComponent libraryDrawer;
+    BossBD2Sim::UI::PedalSelectorComponent pedalSelector;
     BossBD2Sim::UI::AmpCabPanelComponent ampCabPanel;
+    juce::TooltipWindow tooltipWindow { this, 350 };
 
     std::array<BossBD2Sim::PedalID, BossBD2Sim::kNumModularSlots> lastSlotIds {};
     bool ampViewOpen          = false;
@@ -537,6 +834,13 @@ private:
     int lastFxLoopMode        = 0;
     bool libraryOpen          = false;
     bool closeLibraryOnSelect = false;
+    BossBD2Sim::PedalID hoveredLibraryPedal = BossBD2Sim::PedalID::Empty;
+    int hoveredLibraryCardY   = 0;
+    float libraryBalloonAnim  = 0.0f;
+    bool pedalSelectorOpen    = false;
+    BossBD2Sim::PedalID hoveredSelectorPedal = BossBD2Sim::PedalID::Empty;
+    int hoveredSelectorCardY  = 0;
+    float selectorBalloonAnim = 0.0f;
     int libraryTargetSlot     = -1;
     int hoveredSlot           = -1;
     int dragHoverSlot         = -1;

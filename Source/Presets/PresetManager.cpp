@@ -10,7 +10,7 @@ namespace BossBD2Sim::Presets
 namespace
 {
 
-constexpr int kAllChainIdx = 20;
+constexpr int kAllChainIdx = 26;
 
 struct DefaultParamEntry
 {
@@ -18,12 +18,13 @@ struct DefaultParamEntry
     float neutralValue;
 };
 
-constexpr std::array<DefaultParamEntry, 164> kAllParamDefaults {{
-    // BD-2w + Global (8)
+constexpr std::array<DefaultParamEntry, 199> kAllParamDefaults {{
+    // BD-2w + Global (9)
     { "gain",             0.5f },
     { "tone",             0.5f },
     { "level",            0.5f },
     { "inputTrim",        0.0f },
+    { "outputGain",       0.0f },
     { "bypass",           1.0f },
     { "wazaMode",         0.0f },
     { "oversamplingMode", 2.0f },
@@ -165,6 +166,46 @@ constexpr std::array<DefaultParamEntry, 164> kAllParamDefaults {{
     { "ceb3_depth",       0.55f },
     { "ceb3_bypass",      1.0f },
 
+    // IR-2 (9)
+    { "ir2_type",         5.0f },
+    { "ir2_gain",         0.50f },
+    { "ir2_level",        0.55f },
+    { "ir2_bass",         0.50f },
+    { "ir2_middle",       0.50f },
+    { "ir2_treble",       0.50f },
+    { "ir2_ambience",     0.25f },
+    { "ir2_channel",      0.0f },
+    { "ir2_bypass",       1.0f },
+
+    // OD-1 (3), SD-1 (4), SD-1W (5)
+    { "od1_level",        0.55f },
+    { "od1_drive",        0.50f },
+    { "od1_bypass",       1.0f },
+    { "sd1_level",        0.55f },
+    { "sd1_tone",         0.50f },
+    { "sd1_drive",        0.50f },
+    { "sd1_bypass",       1.0f },
+    { "sd1w_level",       0.55f },
+    { "sd1w_tone",        0.50f },
+    { "sd1w_drive",       0.50f },
+    { "sd1w_mode",        0.0f },
+    { "sd1w_bypass",      1.0f },
+
+    // IR-200 Amp & Dual IR Cabinet (12)
+    { "ir200_amp_type",   4.0f },
+    { "ir200_gain",       0.50f },
+    { "ir200_level",      0.55f },
+    { "ir200_bass",       0.50f },
+    { "ir200_middle",     0.50f },
+    { "ir200_treble",     0.50f },
+    { "ir200_ambience",   0.22f },
+    { "ir200_amb_type",   0.0f },
+    { "ir200_cab_a",      148.0f },
+    { "ir200_cab_b",      0.0f },
+    { "ir200_ir_mix",     0.35f },
+    { "ir200_out_mode",   0.0f },
+    { "ir200_bypass",     1.0f },
+
     // AMP & CAB + FX LOOP (44) - amp/cab OFF by default so legacy projects keep their sound
     { "amp_enabled",           0.0f },
     { "amp_model",             0.0f },
@@ -233,127 +274,190 @@ const std::vector<std::pair<const char*, float>>& getFactoryPresetOverrides(int 
 
     auto slotVal = [](PID id) noexcept -> float { return static_cast<float>(static_cast<int>(id)); };
 
-    static const std::array<std::vector<Pair>, 33> kPresets {{
+    static const std::array<std::vector<Pair>, 38> kPresets {{
         // 0: Init (Clean Board) — Classic 8 slots (no XS-1 -> <0.2 ms), all bypassed
         {},
 
-        // 1: Studio Clean Comp (CP-1X + BP-1W NAT + DC-2W Mode 1) -> mounts DC-2W in Slot 6
+        // 1: Studio Clean Comp (CP-1X + BP-1W NAT + DC-2W Mode 1 + IR-2 Twin at chain end)
         {
-            { "slot_6_id", slotVal(PID::DC2W) },
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::CP1X) },
+            { "slot_2_id", slotVal(PID::BP1W) }, { "slot_3_id", slotVal(PID::BD2W) },
+            { "slot_4_id", slotVal(PID::CE2W) }, { "slot_5_id", slotVal(PID::DC2W) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::IR2) },
             { "cp1xBypass", 0.0f }, { "cp1xLevel", 0.55f }, { "cp1xAttack", 0.45f }, { "cp1xRatio", 0.35f }, { "cp1xComp", 0.45f },
             { "bp1wBypass", 0.0f }, { "bp1wMode", 1.0f }, { "bp1wLevel", 0.58f }, { "bp1wGain", 0.32f },
-            { "dc2w_bypass", 0.0f }, { "dc2w_mode", 0.0f }, { "dc2w_button", 0.0f }
+            { "dc2w_bypass", 0.0f }, { "dc2w_mode", 0.0f }, { "dc2w_button", 0.0f },
+            { "ir2_bypass", 0.0f }, { "ir2_type", 1.0f }, { "ir2_gain", 0.28f }, { "ir2_level", 0.56f },
+            { "ir2_bass", 0.52f }, { "ir2_middle", 0.48f }, { "ir2_treble", 0.58f }, { "ir2_ambience", 0.24f }
         },
 
-        // 2: Boutique Edge (BP-1W RE + soft BD-2w) — Classic 8 slots (<0.2 ms)
+        // 2: Boutique Edge (BP-1W RE + soft BD-2w; OD-1 & IR-2 mounted ready to stomp; 2 active pedals)
         {
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::CP1X) },
+            { "slot_2_id", slotVal(PID::BP1W) }, { "slot_3_id", slotVal(PID::OD1) },
+            { "slot_4_id", slotVal(PID::BD2W) }, { "slot_5_id", slotVal(PID::CE2W) },
+            { "slot_6_id", slotVal(PID::DM2W) }, { "slot_7_id", slotVal(PID::IR2) },
             { "bp1wBypass", 0.0f }, { "bp1wMode", 0.0f }, { "bp1wLevel", 0.56f }, { "bp1wGain", 0.48f },
             { "bypass", 0.0f }, { "wazaMode", 0.0f }, { "gain", 0.28f }, { "tone", 0.54f }, { "level", 0.56f }
         },
 
-        // 3: Classic Blues (CP-1X + BD-2w + DM-2w) — Classic 8 slots (<0.2 ms)
+        // 3: Classic Blues (CP-1X + BD-2w + DM-2w + IR-2 Tweed at chain end; OD-1 mounted ready to stack)
         {
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::CP1X) },
+            { "slot_2_id", slotVal(PID::OD1) },  { "slot_3_id", slotVal(PID::BD2W) },
+            { "slot_4_id", slotVal(PID::GE7) },  { "slot_5_id", slotVal(PID::DM2W) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::IR2) },
             { "cp1xBypass", 0.0f }, { "cp1xLevel", 0.52f }, { "cp1xAttack", 0.50f }, { "cp1xRatio", 0.35f }, { "cp1xComp", 0.38f },
             { "bypass", 0.0f }, { "wazaMode", 0.0f }, { "gain", 0.48f }, { "tone", 0.52f }, { "level", 0.54f },
-            { "dm2wBypass", 0.0f }, { "dm2wMode", 0.0f }, { "dm2wRepeatRate", 0.42f }, { "dm2wEcho", 0.35f }, { "dm2wIntensity", 0.32f }
+            { "dm2wBypass", 0.0f }, { "dm2wMode", 0.0f }, { "dm2wRepeatRate", 0.42f }, { "dm2wEcho", 0.35f }, { "dm2wIntensity", 0.32f },
+            { "ir2_bypass", 0.0f }, { "ir2_type", 2.0f }, { "ir2_gain", 0.36f }, { "ir2_level", 0.55f },
+            { "ir2_bass", 0.52f }, { "ir2_middle", 0.54f }, { "ir2_treble", 0.54f }, { "ir2_ambience", 0.22f }
         },
 
-        // 4: Waza Lead Stack (BP-1W CE + PX-1 OD-1 PRE + BD-2w + DM-2w)
+        // 4: Waza Lead Stack (BP-1W CE + SD-1W Custom + BD-2w Custom + DM-2w + IR-200 Marshall 1959 at chain end)
         {
-            { "slot_3_id", slotVal(PID::PX1) }, { "slot_4_id", slotVal(PID::BD2W) },
-            { "bp1wBypass", 0.0f }, { "bp1wMode", 2.0f }, { "bp1wLevel", 0.58f }, { "bp1wGain", 0.52f },
-            { "bypass", 0.0f }, { "wazaMode", 1.0f }, { "gain", 0.68f }, { "tone", 0.54f }, { "level", 0.52f },
-            { "px1_bypass", 0.0f }, { "px1_model", 0.0f }, { "px1_position", 0.0f }, { "px1_p1", 0.60f }, { "px1_p2", 0.55f }, { "px1_p3", 0.50f },
-            { "dm2wBypass", 0.0f }, { "dm2wMode", 1.0f }, { "dm2wRepeatRate", 0.55f }, { "dm2wEcho", 0.42f }, { "dm2wIntensity", 0.40f }
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::NS1X) },
+            { "slot_2_id", slotVal(PID::BP1W) }, { "slot_3_id", slotVal(PID::SD1W) },
+            { "slot_4_id", slotVal(PID::BD2W) }, { "slot_5_id", slotVal(PID::DM2W) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::IR200) },
+            { "bp1wBypass", 0.0f }, { "bp1wMode", 2.0f }, { "bp1wLevel", 0.58f }, { "bp1wGain", 0.50f },
+            { "sd1w_bypass", 0.0f }, { "sd1w_mode", 1.0f }, { "sd1w_level", 0.62f }, { "sd1w_tone", 0.56f }, { "sd1w_drive", 0.48f },
+            { "bypass", 0.0f }, { "wazaMode", 1.0f }, { "gain", 0.54f }, { "tone", 0.54f }, { "level", 0.52f },
+            { "dm2wBypass", 0.0f }, { "dm2wMode", 1.0f }, { "dm2wRepeatRate", 0.55f }, { "dm2wEcho", 0.40f }, { "dm2wIntensity", 0.38f },
+            { "ir200_bypass", 0.0f }, { "ir200_amp_type", 6.0f }, { "ir200_gain", 0.56f }, { "ir200_level", 0.54f },
+            { "ir200_bass", 0.48f }, { "ir200_middle", 0.62f }, { "ir200_treble", 0.56f },
+            { "ir200_ambience", 0.22f }, { "ir200_cab_a", 151.0f }, { "ir200_cab_b", 151.0f }
         },
 
-        // 5: Vintage Tape Crunch (BP-1W RE + BD-2w Custom + DM-2w Custom)
+        // 5: Vintage '77 OD-1 Crunch (BP-1W RE + OD-1 + DM-2w Custom + IR-2 Brit at chain end)
         {
-            { "bp1wBypass", 0.0f }, { "bp1wMode", 0.0f }, { "bp1wLevel", 0.60f }, { "bp1wGain", 0.62f },
-            { "bypass", 0.0f }, { "wazaMode", 1.0f }, { "gain", 0.62f }, { "tone", 0.48f }, { "level", 0.52f },
-            { "dm2wBypass", 0.0f }, { "dm2wMode", 1.0f }, { "dm2wRepeatRate", 0.48f }, { "dm2wEcho", 0.40f }, { "dm2wIntensity", 0.38f }
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::CP1X) },
+            { "slot_2_id", slotVal(PID::BP1W) }, { "slot_3_id", slotVal(PID::OD1) },
+            { "slot_4_id", slotVal(PID::GE7) },  { "slot_5_id", slotVal(PID::DM2W) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::IR2) },
+            { "bp1wBypass", 0.0f }, { "bp1wMode", 0.0f }, { "bp1wLevel", 0.58f }, { "bp1wGain", 0.56f },
+            { "od1_bypass", 0.0f }, { "od1_level", 0.60f }, { "od1_drive", 0.62f },
+            { "dm2wBypass", 0.0f }, { "dm2wMode", 1.0f }, { "dm2wRepeatRate", 0.48f }, { "dm2wEcho", 0.36f }, { "dm2wIntensity", 0.34f },
+            { "ir2_bypass", 0.0f }, { "ir2_type", 5.0f }, { "ir2_gain", 0.48f }, { "ir2_level", 0.55f },
+            { "ir2_bass", 0.50f }, { "ir2_middle", 0.58f }, { "ir2_treble", 0.54f }, { "ir2_ambience", 0.20f }
         },
 
-        // 6: 80s Dimension Clean (CP-1X + DC-2W SDD-320 + DM-2w) -> mounts DC-2W in Slot 6
+        // 6: 80s Dimension Clean (CP-1X + DC-2W SDD-320 + DM-2w + IR-200 JC-120 at chain end)
         {
-            { "slot_6_id", slotVal(PID::DC2W) },
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::CP1X) },
+            { "slot_2_id", slotVal(PID::BP1W) }, { "slot_3_id", slotVal(PID::DC2W) },
+            { "slot_4_id", slotVal(PID::CE2W) }, { "slot_5_id", slotVal(PID::DM2W) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::IR200) },
             { "cp1xBypass", 0.0f }, { "cp1xLevel", 0.54f }, { "cp1xAttack", 0.45f }, { "cp1xRatio", 0.40f }, { "cp1xComp", 0.48f },
             { "dc2w_bypass", 0.0f }, { "dc2w_mode", 1.0f }, { "dc2w_button", 2.0f },
-            { "dm2wBypass", 0.0f }, { "dm2wMode", 1.0f }, { "dm2wRepeatRate", 0.52f }, { "dm2wEcho", 0.38f }, { "dm2wIntensity", 0.35f }
+            { "dm2wBypass", 0.0f }, { "dm2wMode", 1.0f }, { "dm2wRepeatRate", 0.52f }, { "dm2wEcho", 0.36f }, { "dm2wIntensity", 0.34f },
+            { "ir200_bypass", 0.0f }, { "ir200_amp_type", 1.0f }, { "ir200_gain", 0.34f }, { "ir200_level", 0.56f },
+            { "ir200_bass", 0.50f }, { "ir200_middle", 0.46f }, { "ir200_treble", 0.60f },
+            { "ir200_ambience", 0.24f }, { "ir200_cab_a", 18.0f }, { "ir200_cab_b", 18.0f }
         },
 
-        // 7: Classic CE-1 Chorus (CE-2w CE-1 + DM-2w)
+        // 7: Classic CE-1 Chorus (CE-2w CE-1 + DM-2w + IR-2 Clean at chain end)
         {
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::CP1X) },
+            { "slot_2_id", slotVal(PID::OD1) },  { "slot_3_id", slotVal(PID::CE2W) },
+            { "slot_4_id", slotVal(PID::DC2W) }, { "slot_5_id", slotVal(PID::DM2W) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::IR2) },
             { "ce2wBypass", 0.0f }, { "ce2wMode", 1.0f }, { "ce2wRate", 0.36f }, { "ce2wDepth", 0.64f },
-            { "dm2wBypass", 0.0f }, { "dm2wMode", 0.0f }, { "dm2wRepeatRate", 0.44f }, { "dm2wEcho", 0.34f }, { "dm2wIntensity", 0.30f }
+            { "dm2wBypass", 0.0f }, { "dm2wMode", 0.0f }, { "dm2wRepeatRate", 0.44f }, { "dm2wEcho", 0.34f }, { "dm2wIntensity", 0.30f },
+            { "ir2_bypass", 0.0f }, { "ir2_type", 0.0f }, { "ir2_gain", 0.30f }, { "ir2_level", 0.56f },
+            { "ir2_bass", 0.50f }, { "ir2_middle", 0.50f }, { "ir2_treble", 0.56f }, { "ir2_ambience", 0.22f }
         },
 
-        // 8: Leslie Slow Swirl (BP-1W + RT-2 Mode I Slow)
+        // 8: Leslie Slow Swirl (BP-1W + RT-2 Mode I Slow + IR-2 Tweed at chain end)
         {
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::CP1X) },
+            { "slot_2_id", slotVal(PID::BP1W) }, { "slot_3_id", slotVal(PID::OD1) },
+            { "slot_4_id", slotVal(PID::RT2) },  { "slot_5_id", slotVal(PID::DM2W) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::IR2) },
             { "bp1wBypass", 0.0f }, { "bp1wMode", 1.0f }, { "bp1wLevel", 0.56f }, { "bp1wGain", 0.38f },
-            { "rt2_bypass", 0.0f }, { "rt2_mode", 0.0f }, { "rt2_speed", 0.0f }, { "rt2_level", 0.58f }, { "rt2_drive", 0.28f }, { "rt2_slow", 0.38f }, { "rt2_fast", 0.65f }
+            { "rt2_bypass", 0.0f }, { "rt2_mode", 0.0f }, { "rt2_speed", 0.0f }, { "rt2_level", 0.58f }, { "rt2_drive", 0.28f }, { "rt2_slow", 0.38f }, { "rt2_fast", 0.65f },
+            { "ir2_bypass", 0.0f }, { "ir2_type", 2.0f }, { "ir2_gain", 0.34f }, { "ir2_level", 0.55f },
+            { "ir2_bass", 0.52f }, { "ir2_middle", 0.52f }, { "ir2_treble", 0.54f }, { "ir2_ambience", 0.22f }
         },
 
-        // 9: Rotary Drive Solo (BD-2w + RT-2 Mode II Fast + DM-2w)
+        // 9: Rotary Drive Solo (SD-1 + BD-2w + RT-2 Mode II Fast + DM-2w + IR-2 Crunch at chain end)
         {
-            { "bypass", 0.0f }, { "wazaMode", 1.0f }, { "gain", 0.58f }, { "tone", 0.52f }, { "level", 0.54f },
-            { "rt2_bypass", 0.0f }, { "rt2_mode", 1.0f }, { "rt2_speed", 1.0f }, { "rt2_level", 0.56f }, { "rt2_drive", 0.55f }, { "rt2_slow", 0.35f }, { "rt2_fast", 0.68f },
-            { "dm2wBypass", 0.0f }, { "dm2wMode", 1.0f }, { "dm2wRepeatRate", 0.48f }, { "dm2wEcho", 0.36f }, { "dm2wIntensity", 0.34f }
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::CP1X) },
+            { "slot_2_id", slotVal(PID::SD1) },  { "slot_3_id", slotVal(PID::BD2W) },
+            { "slot_4_id", slotVal(PID::RT2) },  { "slot_5_id", slotVal(PID::DM2W) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::IR2) },
+            { "sd1_bypass", 0.0f }, { "sd1_level", 0.58f }, { "sd1_tone", 0.54f }, { "sd1_drive", 0.44f },
+            { "bypass", 0.0f }, { "wazaMode", 1.0f }, { "gain", 0.48f }, { "tone", 0.52f }, { "level", 0.54f },
+            { "rt2_bypass", 0.0f }, { "rt2_mode", 1.0f }, { "rt2_speed", 1.0f }, { "rt2_level", 0.56f }, { "rt2_drive", 0.52f }, { "rt2_slow", 0.35f }, { "rt2_fast", 0.68f },
+            { "dm2wBypass", 0.0f }, { "dm2wMode", 1.0f }, { "dm2wRepeatRate", 0.48f }, { "dm2wEcho", 0.34f }, { "dm2wIntensity", 0.32f },
+            { "ir2_bypass", 0.0f }, { "ir2_type", 4.0f }, { "ir2_gain", 0.44f }, { "ir2_level", 0.54f },
+            { "ir2_bass", 0.50f }, { "ir2_middle", 0.56f }, { "ir2_treble", 0.54f }, { "ir2_ambience", 0.20f }
         },
 
-        // 10: Eb Half-Step Drop (XS-1 Down 1 ST + BD-2w) -> mounts XS-1 in Slot 1
+        // 10: Eb Half-Step Drop (XS-1 Down 1 ST + SD-1W + IR-200 Marshall 1959 at chain end)
         {
             { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::XS1) },
-            { "slot_2_id", slotVal(PID::CP1X) }, { "slot_3_id", slotVal(PID::BP1W) },
-            { "slot_4_id", slotVal(PID::BD2W) }, { "slot_5_id", slotVal(PID::CE2W) },
-            { "slot_6_id", slotVal(PID::RT2) },  { "slot_7_id", slotVal(PID::DM2W) },
+            { "slot_2_id", slotVal(PID::NS1X) }, { "slot_3_id", slotVal(PID::SD1W) },
+            { "slot_4_id", slotVal(PID::BD2W) }, { "slot_5_id", slotVal(PID::GE7) },
+            { "slot_6_id", slotVal(PID::DM2W) }, { "slot_7_id", slotVal(PID::IR200) },
             { "xs1_bypass", 0.0f }, { "xs1_balance", 1.0f }, { "xs1_shift", 0.0f }, { "xs1_direction", 0.0f }, { "xs1_switch_mode", 0.0f },
-            { "bypass", 0.0f }, { "wazaMode", 0.0f }, { "gain", 0.62f }, { "tone", 0.52f }, { "level", 0.54f }
+            { "sd1w_bypass", 0.0f }, { "sd1w_mode", 1.0f }, { "sd1w_level", 0.62f }, { "sd1w_tone", 0.56f }, { "sd1w_drive", 0.55f },
+            { "ir200_bypass", 0.0f }, { "ir200_amp_type", 6.0f }, { "ir200_gain", 0.58f }, { "ir200_level", 0.54f },
+            { "ir200_bass", 0.50f }, { "ir200_middle", 0.58f }, { "ir200_treble", 0.56f },
+            { "ir200_ambience", 0.18f }, { "ir200_cab_a", 151.0f }, { "ir200_cab_b", 151.0f }
         },
 
-        // 11: 12-String Shimmer (XS-1 Up 1 OCT + CP-1X + CE-2w) -> mounts XS-1 in Slot 1
+        // 11: 12-String Shimmer (XS-1 Up 1 OCT + CP-1X + CE-2w + IR-2 Diamond at chain end)
         {
             { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::XS1) },
             { "slot_2_id", slotVal(PID::CP1X) }, { "slot_3_id", slotVal(PID::BP1W) },
-            { "slot_4_id", slotVal(PID::BD2W) }, { "slot_5_id", slotVal(PID::CE2W) },
-            { "slot_6_id", slotVal(PID::RT2) },  { "slot_7_id", slotVal(PID::DM2W) },
+            { "slot_4_id", slotVal(PID::CE2W) }, { "slot_5_id", slotVal(PID::DM2W) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::IR2) },
             { "xs1_bypass", 0.0f }, { "xs1_balance", 0.42f }, { "xs1_shift", 7.0f }, { "xs1_direction", 2.0f }, { "xs1_switch_mode", 0.0f },
             { "cp1xBypass", 0.0f }, { "cp1xLevel", 0.54f }, { "cp1xAttack", 0.42f }, { "cp1xRatio", 0.38f }, { "cp1xComp", 0.45f },
-            { "ce2wBypass", 0.0f }, { "ce2wMode", 0.0f }, { "ce2wRate", 0.34f }, { "ce2wDepth", 0.56f }
+            { "ce2wBypass", 0.0f }, { "ce2wMode", 0.0f }, { "ce2wRate", 0.34f }, { "ce2wDepth", 0.56f },
+            { "ir2_bypass", 0.0f }, { "ir2_type", 3.0f }, { "ir2_gain", 0.30f }, { "ir2_level", 0.55f },
+            { "ir2_bass", 0.48f }, { "ir2_middle", 0.52f }, { "ir2_treble", 0.62f }, { "ir2_ambience", 0.26f }
         },
 
-        // 12: Sub-Octave Blues (XS-1 Down 1 OCT + BD-2w + DM-2w) -> mounts XS-1 in Slot 1
+        // 12: Sub-Octave Blues (XS-1 Down 1 OCT + BD-2w + DM-2w + IR-2 Tweed at chain end)
         {
             { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::XS1) },
-            { "slot_2_id", slotVal(PID::CP1X) }, { "slot_3_id", slotVal(PID::BP1W) },
-            { "slot_4_id", slotVal(PID::BD2W) }, { "slot_5_id", slotVal(PID::CE2W) },
-            { "slot_6_id", slotVal(PID::RT2) },  { "slot_7_id", slotVal(PID::DM2W) },
+            { "slot_2_id", slotVal(PID::CP1X) }, { "slot_3_id", slotVal(PID::OD1) },
+            { "slot_4_id", slotVal(PID::BD2W) }, { "slot_5_id", slotVal(PID::DM2W) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::IR2) },
             { "xs1_bypass", 0.0f }, { "xs1_balance", 0.48f }, { "xs1_shift", 7.0f }, { "xs1_direction", 0.0f }, { "xs1_switch_mode", 0.0f },
             { "bypass", 0.0f }, { "wazaMode", 0.0f }, { "gain", 0.54f }, { "tone", 0.50f }, { "level", 0.54f },
-            { "dm2wBypass", 0.0f }, { "dm2wMode", 0.0f }, { "dm2wRepeatRate", 0.40f }, { "dm2wEcho", 0.32f }, { "dm2wIntensity", 0.30f }
+            { "dm2wBypass", 0.0f }, { "dm2wMode", 0.0f }, { "dm2wRepeatRate", 0.40f }, { "dm2wEcho", 0.32f }, { "dm2wIntensity", 0.30f },
+            { "ir2_bypass", 0.0f }, { "ir2_type", 2.0f }, { "ir2_gain", 0.38f }, { "ir2_level", 0.54f },
+            { "ir2_bass", 0.54f }, { "ir2_middle", 0.52f }, { "ir2_treble", 0.52f }, { "ir2_ambience", 0.20f }
         },
 
-        // 13: Organ Overtone Pad (MO-2 Mode 3 + DC-2W + RT-2 + DM-2w) -> mounts MO-2 & DC-2W
+        // 13: Organ Overtone Pad (MO-2 Mode 3 + DC-2W + RT-2 + DM-2w + IR-2 Clean at chain end)
         {
             { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::MO2) },
             { "slot_2_id", slotVal(PID::CP1X) }, { "slot_3_id", slotVal(PID::BP1W) },
-            { "slot_4_id", slotVal(PID::BD2W) }, { "slot_5_id", slotVal(PID::DC2W) },
-            { "slot_6_id", slotVal(PID::RT2) },  { "slot_7_id", slotVal(PID::DM2W) },
+            { "slot_4_id", slotVal(PID::DC2W) }, { "slot_5_id", slotVal(PID::RT2) },
+            { "slot_6_id", slotVal(PID::DM2W) }, { "slot_7_id", slotVal(PID::IR2) },
             { "mo2_bypass", 0.0f }, { "mo2_mode", 2.0f }, { "mo2_balance", 0.62f }, { "mo2_tone", 0.56f }, { "mo2_detune", 0.58f },
             { "dc2w_bypass", 0.0f }, { "dc2w_mode", 1.0f }, { "dc2w_button", 3.0f },
             { "rt2_bypass", 0.0f }, { "rt2_mode", 0.0f }, { "rt2_speed", 0.0f }, { "rt2_level", 0.56f }, { "rt2_drive", 0.22f }, { "rt2_slow", 0.42f }, { "rt2_fast", 0.68f },
-            { "dm2wBypass", 0.0f }, { "dm2wMode", 1.0f }, { "dm2wRepeatRate", 0.58f }, { "dm2wEcho", 0.48f }, { "dm2wIntensity", 0.46f }
+            { "dm2wBypass", 0.0f }, { "dm2wMode", 1.0f }, { "dm2wRepeatRate", 0.58f }, { "dm2wEcho", 0.46f }, { "dm2wIntensity", 0.44f },
+            { "ir2_bypass", 0.0f }, { "ir2_type", 0.0f }, { "ir2_gain", 0.26f }, { "ir2_level", 0.55f },
+            { "ir2_bass", 0.50f }, { "ir2_middle", 0.50f }, { "ir2_treble", 0.54f }, { "ir2_ambience", 0.28f }
         },
 
-        // 14: Studio Room Blues (BP-1W NAT + BD-2w + RV-6 Room) -> mounts RV-6 in Slot 7
+        // 14: Studio Room Blues (BP-1W NAT + BD-2w + RV-6 Room + IR-2 Twin at chain end; SD-1 mounted)
         {
             { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::CP1X) },
-            { "slot_2_id", slotVal(PID::BP1W) }, { "slot_3_id", slotVal(PID::BD2W) },
-            { "slot_4_id", slotVal(PID::PX1) },  { "slot_5_id", slotVal(PID::CE2W) },
-            { "slot_6_id", slotVal(PID::DM2W) }, { "slot_7_id", slotVal(PID::RV6) },
+            { "slot_2_id", slotVal(PID::BP1W) }, { "slot_3_id", slotVal(PID::SD1) },
+            { "slot_4_id", slotVal(PID::BD2W) }, { "slot_5_id", slotVal(PID::DM2W) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::IR2) },
             { "bp1wBypass", 0.0f }, { "bp1wMode", 1.0f }, { "bp1wLevel", 0.54f }, { "bp1wGain", 0.36f },
             { "bypass", 0.0f }, { "wazaMode", 0.0f }, { "gain", 0.46f }, { "tone", 0.52f }, { "level", 0.54f },
-            { "rv6_bypass", 0.0f }, { "rv6_mode", 0.0f }, { "rv6_e_level", 0.34f }, { "rv6_tone", 0.58f }, { "rv6_time", 0.36f }
+            { "rv6_bypass", 0.0f }, { "rv6_mode", 0.0f }, { "rv6_e_level", 0.34f }, { "rv6_tone", 0.58f }, { "rv6_time", 0.36f },
+            { "ir2_bypass", 0.0f }, { "ir2_type", 1.0f }, { "ir2_gain", 0.32f }, { "ir2_level", 0.55f },
+            { "ir2_bass", 0.52f }, { "ir2_middle", 0.50f }, { "ir2_treble", 0.56f }, { "ir2_ambience", 0.16f }
         },
 
         // 15: Cathedral Hall Clean (CP-1X + DC-2W + RV-6 Hall, com MO-2 e RT-2 montados no board, sem XS-1)
@@ -367,49 +471,56 @@ const std::vector<std::pair<const char*, float>>& getFactoryPresetOverrides(int 
             { "rv6_bypass", 0.0f }, { "rv6_mode", 1.0f }, { "rv6_e_level", 0.46f }, { "rv6_tone", 0.60f }, { "rv6_time", 0.62f }
         },
 
-        // 16: Vintage Spring Surf (BP-1W RE + RV-6 Spring) -> mounts RV-6 in Slot 7
+        // 16: Vintage Spring Surf (BP-1W RE + RV-6 Spring + IR-2 Twin Reverb at chain end)
         {
             { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::CP1X) },
-            { "slot_2_id", slotVal(PID::BP1W) }, { "slot_3_id", slotVal(PID::BD2W) },
-            { "slot_4_id", slotVal(PID::PX1) },  { "slot_5_id", slotVal(PID::CE2W) },
-            { "slot_6_id", slotVal(PID::DM2W) }, { "slot_7_id", slotVal(PID::RV6) },
+            { "slot_2_id", slotVal(PID::BP1W) }, { "slot_3_id", slotVal(PID::OD1) },
+            { "slot_4_id", slotVal(PID::CE2W) }, { "slot_5_id", slotVal(PID::DM2W) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::IR2) },
             { "bp1wBypass", 0.0f }, { "bp1wMode", 0.0f }, { "bp1wLevel", 0.56f }, { "bp1wGain", 0.40f },
-            { "rv6_bypass", 0.0f }, { "rv6_mode", 3.0f }, { "rv6_e_level", 0.48f }, { "rv6_tone", 0.64f }, { "rv6_time", 0.45f }
+            { "rv6_bypass", 0.0f }, { "rv6_mode", 3.0f }, { "rv6_e_level", 0.48f }, { "rv6_tone", 0.64f }, { "rv6_time", 0.45f },
+            { "ir2_bypass", 0.0f }, { "ir2_type", 1.0f }, { "ir2_gain", 0.30f }, { "ir2_level", 0.56f },
+            { "ir2_bass", 0.48f }, { "ir2_middle", 0.46f }, { "ir2_treble", 0.64f }, { "ir2_ambience", 0.14f }
         },
 
-        // 17: Celestial Shimmer Pad (CP-1X + DC-2W SDD-320 + DM-2w Custom + RV-6 Shimmer)
+        // 17: Celestial Shimmer Pad (CP-1X + DC-2W + DM-2w Custom + RV-6 Shimmer + IR-200 Clean Nat at chain end)
         {
             { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::CP1X) },
-            { "slot_2_id", slotVal(PID::MO2) },  { "slot_3_id", slotVal(PID::BP1W) },
-            { "slot_4_id", slotVal(PID::BD2W) }, { "slot_5_id", slotVal(PID::DC2W) },
-            { "slot_6_id", slotVal(PID::DM2W) }, { "slot_7_id", slotVal(PID::RV6) },
+            { "slot_2_id", slotVal(PID::MO2) },  { "slot_3_id", slotVal(PID::DC2W) },
+            { "slot_4_id", slotVal(PID::DM2W) }, { "slot_5_id", slotVal(PID::RV6) },
+            { "slot_6_id", slotVal(PID::GE7) },  { "slot_7_id", slotVal(PID::IR200) },
             { "cp1xBypass", 0.0f }, { "cp1xLevel", 0.54f }, { "cp1xAttack", 0.46f }, { "cp1xRatio", 0.38f }, { "cp1xComp", 0.46f },
             { "dc2w_bypass", 0.0f }, { "dc2w_mode", 1.0f }, { "dc2w_button", 2.0f },
             { "dm2wBypass", 0.0f }, { "dm2wMode", 1.0f }, { "dm2wRepeatRate", 0.58f }, { "dm2wEcho", 0.42f }, { "dm2wIntensity", 0.44f },
-            { "rv6_bypass", 0.0f }, { "rv6_mode", 4.0f }, { "rv6_e_level", 0.52f }, { "rv6_tone", 0.58f }, { "rv6_time", 0.72f }
+            { "rv6_bypass", 0.0f }, { "rv6_mode", 4.0f }, { "rv6_e_level", 0.52f }, { "rv6_tone", 0.58f }, { "rv6_time", 0.72f },
+            { "ir200_bypass", 0.0f }, { "ir200_amp_type", 0.0f }, { "ir200_gain", 0.28f }, { "ir200_level", 0.55f },
+            { "ir200_bass", 0.50f }, { "ir200_middle", 0.50f }, { "ir200_treble", 0.58f },
+            { "ir200_ambience", 0.20f }, { "ir200_cab_a", 8.0f }, { "ir200_cab_b", 8.0f }
         },
 
-        // 18: Katana Clean Studio (Katana Clean + 1x12 Waza + CP-1X + BD-2w leve + RV-6 Room), FX LOOP Off
+        // 18: Studio Clean Twin (IR-200 Fender Twin + 2x12 Jensen C-12K at chain end + CP-1X + BD-2w leve + RV-6 Room)
         {
-            { "slot_0_id", slotVal(PID::CP1X) }, { "slot_1_id", slotVal(PID::BD2W) },
-            { "slot_2_id", slotVal(PID::Empty) }, { "slot_3_id", slotVal(PID::Empty) },
-            { "slot_4_id", slotVal(PID::Empty) }, { "slot_5_id", slotVal(PID::Empty) },
-            { "slot_6_id", slotVal(PID::Empty) }, { "slot_7_id", slotVal(PID::RV6) },
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::CP1X) },
+            { "slot_2_id", slotVal(PID::OD1) },  { "slot_3_id", slotVal(PID::BD2W) },
+            { "slot_4_id", slotVal(PID::CE2W) }, { "slot_5_id", slotVal(PID::DM2W) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::IR200) },
             { "cp1xBypass", 0.0f }, { "cp1xLevel", 0.52f }, { "cp1xAttack", 0.48f }, { "cp1xRatio", 0.35f }, { "cp1xComp", 0.40f },
             { "bypass", 0.0f }, { "wazaMode", 0.0f }, { "gain", 0.20f }, { "tone", 0.50f }, { "level", 0.52f },
             { "rv6_bypass", 0.0f }, { "rv6_mode", 0.0f }, { "rv6_e_level", 0.28f }, { "rv6_tone", 0.55f }, { "rv6_time", 0.30f },
-            { "amp_enabled", 1.0f }, { "amp_model", 0.0f }, { "amp_voicing", 0.0f },
-            { "amp_gain", 0.36f }, { "amp_bass", 0.55f }, { "amp_mid", 0.50f }, { "amp_treble", 0.58f }, { "amp_presence", 0.45f }, { "amp_master", 0.55f },
-            { "cab_enabled", 1.0f }, { "cab_model", 0.0f }, { "fx_loop_mode", 0.0f }
+            { "ir200_bypass", 0.0f }, { "ir200_amp_type", 2.0f }, { "ir200_gain", 0.34f }, { "ir200_level", 0.56f },
+            { "ir200_bass", 0.54f }, { "ir200_middle", 0.48f }, { "ir200_treble", 0.58f },
+            { "ir200_ambience", 0.22f }, { "ir200_cab_a", 34.0f }, { "ir200_cab_b", 34.0f },
+            { "amp_enabled", 0.0f }, { "cab_enabled", 0.0f }, { "fx_loop_mode", 0.0f }
         },
 
-        // 19: Katana Crunch FX Loop (Katana Artist Gen 3 Crunch + BLOOM + Vintage Cab Res + Max 100W + Row 2 FX LOOP)
+        // 19: Katana Crunch FX Loop (SD-1W + BP-1W in Row 1; CE-2w + DM-2w + RV-6 in Row 2 FX LOOP; Katana Crunch + BLOOM)
         {
             { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::BP1W) },
-            { "slot_2_id", slotVal(PID::Empty) }, { "slot_3_id", slotVal(PID::Empty) },
+            { "slot_2_id", slotVal(PID::SD1W) }, { "slot_3_id", slotVal(PID::GE7) },
             { "slot_4_id", slotVal(PID::CE2W) }, { "slot_5_id", slotVal(PID::DM2W) },
-            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::Empty) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::IR2) },
             { "bp1wBypass", 0.0f }, { "bp1wMode", 1.0f }, { "bp1wLevel", 0.58f }, { "bp1wGain", 0.42f },
+            { "sd1w_bypass", 0.0f }, { "sd1w_mode", 1.0f }, { "sd1w_level", 0.58f }, { "sd1w_tone", 0.54f }, { "sd1w_drive", 0.32f },
             { "ce2wBypass", 0.0f }, { "ce2wMode", 0.0f }, { "ce2wRate", 0.30f }, { "ce2wDepth", 0.45f },
             { "dm2wBypass", 0.0f }, { "dm2wMode", 0.0f }, { "dm2wRepeatRate", 0.42f }, { "dm2wEcho", 0.30f }, { "dm2wIntensity", 0.30f },
             { "rv6_bypass", 0.0f }, { "rv6_mode", 1.0f }, { "rv6_e_level", 0.30f }, { "rv6_tone", 0.55f }, { "rv6_time", 0.45f },
@@ -421,40 +532,43 @@ const std::vector<std::pair<const char*, float>>& getFactoryPresetOverrides(int 
             { "cab_enabled", 1.0f }, { "cab_model", 2.0f }, { "fx_loop_mode", 1.0f }
         },
 
-        // 20: Katana Brown Lead (BD-2w boost in Row 1; DM-2w + RV-6 Hall in Row 2 via FX LOOP; 4x12 V30)
+        // 20: Brown Sound Lead (NS-1X + SD-1W Custom + DM-2w + RV-6 Hall + IR-2 Brown at chain end)
         {
-            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::BD2W) },
-            { "slot_2_id", slotVal(PID::Empty) }, { "slot_3_id", slotVal(PID::Empty) },
-            { "slot_4_id", slotVal(PID::DM2W) }, { "slot_5_id", slotVal(PID::RV6) },
-            { "slot_6_id", slotVal(PID::Empty) }, { "slot_7_id", slotVal(PID::Empty) },
-            { "bypass", 0.0f }, { "wazaMode", 1.0f }, { "gain", 0.22f }, { "tone", 0.60f }, { "level", 0.72f },
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::NS1X) },
+            { "slot_2_id", slotVal(PID::SD1W) }, { "slot_3_id", slotVal(PID::GE7) },
+            { "slot_4_id", slotVal(PID::CE2W) }, { "slot_5_id", slotVal(PID::DM2W) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::IR2) },
+            { "ns1x_bypass", 0.0f }, { "ns1x_threshold", -52.0f }, { "ns1x_decay", 140.0f }, { "ns1x_damp", -48.0f },
+            { "ns1x_mode", 0.0f }, { "ns1x_key_source", 1.0f },
+            { "sd1w_bypass", 0.0f }, { "sd1w_mode", 1.0f }, { "sd1w_level", 0.68f }, { "sd1w_tone", 0.58f }, { "sd1w_drive", 0.28f },
             { "dm2wBypass", 0.0f }, { "dm2wMode", 1.0f }, { "dm2wRepeatRate", 0.50f }, { "dm2wEcho", 0.35f }, { "dm2wIntensity", 0.38f },
             { "rv6_bypass", 0.0f }, { "rv6_mode", 1.0f }, { "rv6_e_level", 0.36f }, { "rv6_tone", 0.52f }, { "rv6_time", 0.58f },
-            { "amp_enabled", 1.0f }, { "amp_model", 0.0f }, { "amp_voicing", 4.0f },
-            { "amp_gain", 0.58f }, { "amp_bass", 0.48f }, { "amp_mid", 0.62f }, { "amp_treble", 0.54f }, { "amp_presence", 0.52f }, { "amp_master", 0.50f },
-            { "cab_enabled", 1.0f }, { "cab_model", 2.0f }, { "fx_loop_mode", 1.0f }
+            { "ir2_bypass", 0.0f }, { "ir2_type", 8.0f }, { "ir2_gain", 0.64f }, { "ir2_level", 0.54f },
+            { "ir2_bass", 0.48f }, { "ir2_middle", 0.62f }, { "ir2_treble", 0.56f }, { "ir2_ambience", 0.22f },
+            { "amp_enabled", 0.0f }, { "cab_enabled", 0.0f }, { "fx_loop_mode", 0.0f }
         },
 
-        // 21: JC-120 80s Dimension (JC-120 Bright + 2x12 JC-120 + CP-1X + DC-2W + RV-6 Plate)
+        // 21: JC-120 80s Dimension (CP-1X + DC-2W + RV-6 Plate + IR-200 JC-120 2x12 at chain end)
         {
-            { "slot_0_id", slotVal(PID::CP1X) }, { "slot_1_id", slotVal(PID::Empty) },
-            { "slot_2_id", slotVal(PID::Empty) }, { "slot_3_id", slotVal(PID::Empty) },
-            { "slot_4_id", slotVal(PID::DC2W) }, { "slot_5_id", slotVal(PID::RV6) },
-            { "slot_6_id", slotVal(PID::Empty) }, { "slot_7_id", slotVal(PID::Empty) },
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::CP1X) },
+            { "slot_2_id", slotVal(PID::GE7) },  { "slot_3_id", slotVal(PID::DC2W) },
+            { "slot_4_id", slotVal(PID::CE2W) }, { "slot_5_id", slotVal(PID::DM2W) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::IR200) },
             { "cp1xBypass", 0.0f }, { "cp1xLevel", 0.54f }, { "cp1xAttack", 0.45f }, { "cp1xRatio", 0.40f }, { "cp1xComp", 0.46f },
             { "dc2w_bypass", 0.0f }, { "dc2w_mode", 1.0f }, { "dc2w_button", 2.0f },
             { "rv6_bypass", 0.0f }, { "rv6_mode", 2.0f }, { "rv6_e_level", 0.30f }, { "rv6_tone", 0.60f }, { "rv6_time", 0.40f },
-            { "amp_enabled", 1.0f }, { "amp_model", 1.0f }, { "amp_voicing", 0.0f }, { "amp_bright", 1.0f },
-            { "amp_gain", 0.42f }, { "amp_bass", 0.50f }, { "amp_mid", 0.45f }, { "amp_treble", 0.60f }, { "amp_presence", 0.45f }, { "amp_master", 0.55f },
-            { "cab_enabled", 1.0f }, { "cab_model", 1.0f }, { "fx_loop_mode", 1.0f }
+            { "ir200_bypass", 0.0f }, { "ir200_amp_type", 1.0f }, { "ir200_gain", 0.38f }, { "ir200_level", 0.56f },
+            { "ir200_bass", 0.50f }, { "ir200_middle", 0.45f }, { "ir200_treble", 0.60f },
+            { "ir200_ambience", 0.22f }, { "ir200_cab_a", 18.0f }, { "ir200_cab_b", 18.0f },
+            { "amp_enabled", 0.0f }, { "cab_enabled", 0.0f }, { "fx_loop_mode", 0.0f }
         },
 
-        // 22: Guitar-to-Dreadnought (AC-22LX) (TU-3W + AC-2 Standard + CP-1X + RV-6 Room + AC-22LX Air Feel XY + FRFR)
+        // 22: Guitar-to-Dreadnought (AC-22LX) (TU-3W + AC-2 Standard + CP-1X + GE-7 + RV-6 Room + AC-22LX Air Feel XY)
         {
             { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::AC2) },
-            { "slot_2_id", slotVal(PID::CP1X) }, { "slot_3_id", slotVal(PID::Empty) },
-            { "slot_4_id", slotVal(PID::Empty) }, { "slot_5_id", slotVal(PID::Empty) },
-            { "slot_6_id", slotVal(PID::Empty) }, { "slot_7_id", slotVal(PID::RV6) },
+            { "slot_2_id", slotVal(PID::CP1X) }, { "slot_3_id", slotVal(PID::GE7) },
+            { "slot_4_id", slotVal(PID::CE2W) }, { "slot_5_id", slotVal(PID::DM2W) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::IR2) },
             { "ac2_bypass", 0.0f }, { "ac2_mode", 0.0f }, { "ac2_level", 0.58f }, { "ac2_top", 0.58f }, { "ac2_body", 0.60f },
             { "cp1xBypass", 0.0f }, { "cp1xLevel", 0.54f }, { "cp1xAttack", 0.50f }, { "cp1xRatio", 0.35f }, { "cp1xComp", 0.42f },
             { "rv6_bypass", 0.0f }, { "rv6_mode", 0.0f }, { "rv6_e_level", 0.30f }, { "rv6_tone", 0.58f }, { "rv6_time", 0.36f },
@@ -463,12 +577,12 @@ const std::vector<std::pair<const char*, float>>& getFactoryPresetOverrides(int 
             { "cab_enabled", 1.0f }, { "cab_model", 4.0f }, { "cab_low_cut", 45.0f }, { "cab_high_cut", 15500.0f }, { "fx_loop_mode", 0.0f }
         },
 
-        // 23: Jumbo 12-String Studio (XS-1 +1 OCT + AC-2 Jumbo + CE-2w sutil + RV-6 Hall + AC-22LX Air Feel ORTF + FRFR)
+        // 23: Jumbo 12-String Studio (XS-1 +1 OCT + AC-2 Jumbo + CE-2w sutil + RV-6 Hall + AC-22LX Air Feel ORTF)
         {
             { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::XS1) },
             { "slot_2_id", slotVal(PID::AC2) },  { "slot_3_id", slotVal(PID::CP1X) },
-            { "slot_4_id", slotVal(PID::CE2W) }, { "slot_5_id", slotVal(PID::Empty) },
-            { "slot_6_id", slotVal(PID::Empty) }, { "slot_7_id", slotVal(PID::RV6) },
+            { "slot_4_id", slotVal(PID::GE7) },  { "slot_5_id", slotVal(PID::CE2W) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::IR2) },
             { "xs1_bypass", 0.0f }, { "xs1_balance", 0.38f }, { "xs1_shift", 7.0f }, { "xs1_direction", 2.0f }, { "xs1_switch_mode", 0.0f },
             { "ac2_bypass", 0.0f }, { "ac2_mode", 1.0f }, { "ac2_level", 0.58f }, { "ac2_top", 0.62f }, { "ac2_body", 0.65f },
             { "ce2wBypass", 0.0f }, { "ce2wMode", 0.0f }, { "ce2wRate", 0.28f }, { "ce2wDepth", 0.36f },
@@ -478,12 +592,12 @@ const std::vector<std::pair<const char*, float>>& getFactoryPresetOverrides(int 
             { "cab_enabled", 1.0f }, { "cab_model", 4.0f }, { "cab_low_cut", 45.0f }, { "cab_high_cut", 15500.0f }, { "fx_loop_mode", 0.0f }
         },
 
-        // 24: Live Plugged Acoustic (Singer Pro) (AC-2 bypass for real acoustic + CP-1X + RV-6 Hall + Acoustic Singer Pro + FRFR)
+        // 24: Live Plugged Acoustic (Singer Pro) (NS-1X + CP-1X + GE-7 + RV-6 Hall + Acoustic Singer Pro)
         {
-            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::AC2) },
-            { "slot_2_id", slotVal(PID::CP1X) }, { "slot_3_id", slotVal(PID::Empty) },
-            { "slot_4_id", slotVal(PID::Empty) }, { "slot_5_id", slotVal(PID::Empty) },
-            { "slot_6_id", slotVal(PID::Empty) }, { "slot_7_id", slotVal(PID::RV6) },
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::NS1X) },
+            { "slot_2_id", slotVal(PID::AC2) },  { "slot_3_id", slotVal(PID::CP1X) },
+            { "slot_4_id", slotVal(PID::GE7) },  { "slot_5_id", slotVal(PID::DM2W) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::IR2) },
             { "ac2_bypass", 1.0f }, { "ac2_mode", 0.0f }, { "ac2_level", 0.55f }, { "ac2_top", 0.55f }, { "ac2_body", 0.55f },
             { "cp1xBypass", 0.0f }, { "cp1xLevel", 0.54f }, { "cp1xAttack", 0.52f }, { "cp1xRatio", 0.35f }, { "cp1xComp", 0.40f },
             { "rv6_bypass", 0.0f }, { "rv6_mode", 1.0f }, { "rv6_e_level", 0.34f }, { "rv6_tone", 0.58f }, { "rv6_time", 0.46f },
@@ -492,12 +606,12 @@ const std::vector<std::pair<const char*, float>>& getFactoryPresetOverrides(int 
             { "cab_enabled", 1.0f }, { "cab_model", 4.0f }, { "cab_low_cut", 45.0f }, { "cab_high_cut", 15500.0f }, { "fx_loop_mode", 0.0f }
         },
 
-        // 25: Ambient Acoustic Shimmer (AC-2 Standard + CE-2w + RV-6 Shimmer + AC-22LX Air Feel Mid-Side + FRFR)
+        // 25: Ambient Acoustic Shimmer (AC-2 Standard + CE-2w + RV-6 Shimmer + AC-22LX Air Feel Mid-Side)
         {
             { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::AC2) },
-            { "slot_2_id", slotVal(PID::CP1X) }, { "slot_3_id", slotVal(PID::Empty) },
+            { "slot_2_id", slotVal(PID::CP1X) }, { "slot_3_id", slotVal(PID::DC2W) },
             { "slot_4_id", slotVal(PID::CE2W) }, { "slot_5_id", slotVal(PID::DM2W) },
-            { "slot_6_id", slotVal(PID::Empty) }, { "slot_7_id", slotVal(PID::RV6) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::IR2) },
             { "ac2_bypass", 0.0f }, { "ac2_mode", 0.0f }, { "ac2_level", 0.58f }, { "ac2_top", 0.60f }, { "ac2_body", 0.60f },
             { "ce2wBypass", 0.0f }, { "ce2wMode", 0.0f }, { "ce2wRate", 0.30f }, { "ce2wDepth", 0.48f },
             { "rv6_bypass", 0.0f }, { "rv6_mode", 4.0f }, { "rv6_e_level", 0.52f }, { "rv6_tone", 0.60f }, { "rv6_time", 0.72f },
@@ -506,115 +620,189 @@ const std::vector<std::pair<const char*, float>>& getFactoryPresetOverrides(int 
             { "cab_enabled", 1.0f }, { "cab_model", 4.0f }, { "cab_low_cut", 45.0f }, { "cab_high_cut", 15500.0f }, { "fx_loop_mode", 0.0f }
         },
 
-        // 26: Vintage Motown P-Bass (TU-3W + BC-1X + GEB-7 + Katana-Bass Vintage + 1x15 Vintage Bass + Low Cut 35 Hz)
+        // 26: Vintage Motown P-Bass (TU-3W + BC-1X + GEB-7 + IR-200 Clean Nat Bass + 2x15 Wide Bass at chain end)
         {
             { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::BC1X) },
-            { "slot_2_id", slotVal(PID::GEB7) }, { "slot_3_id", slotVal(PID::Empty) },
-            { "slot_4_id", slotVal(PID::Empty) }, { "slot_5_id", slotVal(PID::Empty) },
-            { "slot_6_id", slotVal(PID::Empty) }, { "slot_7_id", slotVal(PID::Empty) },
+            { "slot_2_id", slotVal(PID::GEB7) }, { "slot_3_id", slotVal(PID::OC2) },
+            { "slot_4_id", slotVal(PID::BB1X) }, { "slot_5_id", slotVal(PID::CEB3) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::IR200) },
             { "bc1x_bypass", 0.0f }, { "bc1x_level", 0.58f }, { "bc1x_release", 0.55f }, { "bc1x_ratio", 0.45f }, { "bc1x_threshold", 0.52f },
             { "geb7_bypass", 0.0f }, { "geb7_b50", 0.58f }, { "geb7_b120", 0.62f }, { "geb7_b400", 0.54f }, { "geb7_b500", 0.48f },
             { "geb7_b800", 0.44f }, { "geb7_b4500", 0.36f }, { "geb7_b10000", 0.32f }, { "geb7_level", 0.52f },
-            { "amp_enabled", 1.0f }, { "amp_model", 4.0f }, { "amp_bass_type", 0.0f }, { "amp_bass_shape", 0.0f },
-            { "amp_bass_blend", 0.30f }, { "amp_gain", 0.42f }, { "amp_bass", 0.58f }, { "amp_mid", 0.54f },
-            { "amp_bass_hi_mid", 0.44f }, { "amp_treble", 0.40f }, { "amp_master", 0.72f },
-            { "cab_enabled", 1.0f }, { "cab_model", 5.0f }, { "cab_low_cut", 35.0f }, { "cab_high_cut", 8500.0f }, { "fx_loop_mode", 0.0f }
+            { "ir200_bypass", 0.0f }, { "ir200_amp_type", 8.0f }, { "ir200_gain", 0.38f }, { "ir200_level", 0.58f },
+            { "ir200_bass", 0.58f }, { "ir200_middle", 0.54f }, { "ir200_treble", 0.42f },
+            { "ir200_ambience", 0.14f }, { "ir200_cab_a", 118.0f }, { "ir200_cab_b", 118.0f },
+            { "amp_enabled", 0.0f }, { "amp_model", 4.0f }, { "cab_enabled", 0.0f }, { "cab_low_cut", 35.0f }, { "fx_loop_mode", 0.0f }
         },
 
-        // 27: Modern Slap & Punch (TU-3W + BC-1X + GEB-7 + CEB-3 + Katana-Bass Modern + Mid Scoop + 4x10 Modern Bass)
+        // 27: Modern Slap & Punch (TU-3W + NS-1X + BC-1X + GEB-7 + CEB-3 + IR-200 X-Drive Bass at chain end)
         {
-            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::BC1X) },
-            { "slot_2_id", slotVal(PID::GEB7) }, { "slot_3_id", slotVal(PID::Empty) },
-            { "slot_4_id", slotVal(PID::CEB3) }, { "slot_5_id", slotVal(PID::Empty) },
-            { "slot_6_id", slotVal(PID::Empty) }, { "slot_7_id", slotVal(PID::Empty) },
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::NS1X) },
+            { "slot_2_id", slotVal(PID::BC1X) }, { "slot_3_id", slotVal(PID::GEB7) },
+            { "slot_4_id", slotVal(PID::CEB3) }, { "slot_5_id", slotVal(PID::BB1X) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::IR200) },
             { "bc1x_bypass", 0.0f }, { "bc1x_level", 0.56f }, { "bc1x_release", 0.32f }, { "bc1x_ratio", 0.58f }, { "bc1x_threshold", 0.56f },
             { "geb7_bypass", 0.0f }, { "geb7_b50", 0.62f }, { "geb7_b120", 0.56f }, { "geb7_b400", 0.36f }, { "geb7_b500", 0.38f },
             { "geb7_b800", 0.46f }, { "geb7_b4500", 0.66f }, { "geb7_b10000", 0.62f }, { "geb7_level", 0.50f },
             { "ceb3_bypass", 0.0f }, { "ceb3_e_level", 0.42f }, { "ceb3_low_filter", 0.48f }, { "ceb3_rate", 0.32f }, { "ceb3_depth", 0.48f },
-            { "amp_enabled", 1.0f }, { "amp_model", 4.0f }, { "amp_bass_type", 2.0f }, { "amp_bass_shape", 1.0f },
-            { "amp_bass_blend", 0.35f }, { "amp_gain", 0.45f }, { "amp_bass", 0.56f }, { "amp_mid", 0.42f },
-            { "amp_bass_hi_mid", 0.58f }, { "amp_treble", 0.64f }, { "amp_master", 0.72f },
-            { "cab_enabled", 1.0f }, { "cab_model", 6.0f }, { "cab_low_cut", 35.0f }, { "cab_high_cut", 11500.0f }, { "fx_loop_mode", 0.0f }
+            { "ir200_bypass", 0.0f }, { "ir200_amp_type", 9.0f }, { "ir200_gain", 0.42f }, { "ir200_level", 0.58f },
+            { "ir200_bass", 0.56f }, { "ir200_middle", 0.44f }, { "ir200_treble", 0.62f },
+            { "ir200_ambience", 0.16f }, { "ir200_cab_a", 118.0f }, { "ir200_cab_b", 118.0f },
+            { "amp_enabled", 0.0f }, { "amp_model", 4.0f }, { "cab_enabled", 0.0f }, { "cab_low_cut", 35.0f }, { "fx_loop_mode", 0.0f }
         },
 
-        // 28: Analog Sub-Synth (OC-2) (TU-3W + OC-2 + BC-1X + BB-1X + Katana-Bass Flat + 4x10 Modern Bass)
+        // 28: Analog Sub-Synth (OC-2 + BC-1X + BB-1X + IR-200 Nat Bass at chain end)
         {
             { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::OC2) },
             { "slot_2_id", slotVal(PID::BC1X) }, { "slot_3_id", slotVal(PID::BB1X) },
-            { "slot_4_id", slotVal(PID::Empty) }, { "slot_5_id", slotVal(PID::Empty) },
-            { "slot_6_id", slotVal(PID::Empty) }, { "slot_7_id", slotVal(PID::Empty) },
+            { "slot_4_id", slotVal(PID::GEB7) }, { "slot_5_id", slotVal(PID::CEB3) },
+            { "slot_6_id", slotVal(PID::DM2W) }, { "slot_7_id", slotVal(PID::IR200) },
             { "oc2_bypass", 0.0f }, { "oc2_direct_level", 0.32f }, { "oc2_oct1_level", 0.82f }, { "oc2_oct2_level", 0.25f },
             { "bc1x_bypass", 0.0f }, { "bc1x_level", 0.56f }, { "bc1x_release", 0.45f }, { "bc1x_ratio", 0.50f }, { "bc1x_threshold", 0.52f },
             { "bb1x_bypass", 0.0f }, { "bb1x_level", 0.54f }, { "bb1x_blend", 0.45f }, { "bb1x_low", 0.56f }, { "bb1x_high", 0.46f }, { "bb1x_drive", 0.38f },
-            { "amp_enabled", 1.0f }, { "amp_model", 4.0f }, { "amp_bass_type", 1.0f }, { "amp_bass_shape", 3.0f },
-            { "amp_bass_blend", 0.25f }, { "amp_gain", 0.40f }, { "amp_bass", 0.56f }, { "amp_mid", 0.50f },
-            { "amp_bass_hi_mid", 0.48f }, { "amp_treble", 0.50f }, { "amp_master", 0.70f },
-            { "cab_enabled", 1.0f }, { "cab_model", 6.0f }, { "cab_low_cut", 35.0f }, { "cab_high_cut", 10000.0f }, { "fx_loop_mode", 0.0f }
+            { "ir200_bypass", 0.0f }, { "ir200_amp_type", 8.0f }, { "ir200_gain", 0.36f }, { "ir200_level", 0.56f },
+            { "ir200_bass", 0.58f }, { "ir200_middle", 0.50f }, { "ir200_treble", 0.48f },
+            { "ir200_ambience", 0.14f }, { "ir200_cab_a", 110.0f }, { "ir200_cab_b", 110.0f },
+            { "amp_enabled", 0.0f }, { "amp_model", 4.0f }, { "cab_enabled", 0.0f }, { "cab_low_cut", 35.0f }, { "fx_loop_mode", 0.0f }
         },
 
-        // 29: Rock Grind Bass (TU-3W + BC-1X + BB-1X + GEB-7 + Katana-Bass Modern + 4x10 Modern Bass)
+        // 29: Rock Grind Bass (TU-3W + NS-1X + BC-1X + BB-1X + GEB-7 + IR-200 Ampeg SVT 8x10 at chain end)
         {
-            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::BC1X) },
-            { "slot_2_id", slotVal(PID::BB1X) }, { "slot_3_id", slotVal(PID::GEB7) },
-            { "slot_4_id", slotVal(PID::Empty) }, { "slot_5_id", slotVal(PID::Empty) },
-            { "slot_6_id", slotVal(PID::Empty) }, { "slot_7_id", slotVal(PID::Empty) },
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::NS1X) },
+            { "slot_2_id", slotVal(PID::BC1X) }, { "slot_3_id", slotVal(PID::BB1X) },
+            { "slot_4_id", slotVal(PID::GEB7) }, { "slot_5_id", slotVal(PID::CEB3) },
+            { "slot_6_id", slotVal(PID::DM2W) }, { "slot_7_id", slotVal(PID::IR200) },
             { "bc1x_bypass", 0.0f }, { "bc1x_level", 0.55f }, { "bc1x_release", 0.40f }, { "bc1x_ratio", 0.50f }, { "bc1x_threshold", 0.50f },
             { "bb1x_bypass", 0.0f }, { "bb1x_level", 0.56f }, { "bb1x_blend", 0.62f }, { "bb1x_low", 0.56f }, { "bb1x_high", 0.58f }, { "bb1x_drive", 0.68f },
             { "geb7_bypass", 0.0f }, { "geb7_b50", 0.54f }, { "geb7_b120", 0.56f }, { "geb7_b400", 0.52f }, { "geb7_b500", 0.54f },
             { "geb7_b800", 0.62f }, { "geb7_b4500", 0.58f }, { "geb7_b10000", 0.50f }, { "geb7_level", 0.52f },
-            { "amp_enabled", 1.0f }, { "amp_model", 4.0f }, { "amp_bass_type", 2.0f }, { "amp_bass_shape", 2.0f },
-            { "amp_bass_blend", 0.30f }, { "amp_gain", 0.56f }, { "amp_bass", 0.55f }, { "amp_mid", 0.54f },
-            { "amp_bass_hi_mid", 0.60f }, { "amp_treble", 0.58f }, { "amp_master", 0.72f },
-            { "cab_enabled", 1.0f }, { "cab_model", 6.0f }, { "cab_low_cut", 35.0f }, { "cab_high_cut", 11000.0f }, { "fx_loop_mode", 0.0f }
+            { "ir200_bypass", 0.0f }, { "ir200_amp_type", 10.0f }, { "ir200_gain", 0.54f }, { "ir200_level", 0.58f },
+            { "ir200_bass", 0.56f }, { "ir200_middle", 0.58f }, { "ir200_treble", 0.56f },
+            { "ir200_ambience", 0.14f }, { "ir200_cab_a", 133.0f }, { "ir200_cab_b", 133.0f },
+            { "amp_enabled", 0.0f }, { "amp_model", 4.0f }, { "cab_enabled", 0.0f }, { "cab_low_cut", 35.0f }, { "fx_loop_mode", 0.0f }
         },
 
-        // 30: Tight High-Gain (NS-1X + GE-7 + BD-2w boost + Katana Brown + 4x12 V30)
+        // 30: Tight High-Gain (NS-1X Gate + SD-1 Boost + GE-7 + IR-200 Bogner Uberschall 4x12 V30 at chain end)
         {
-            { "slot_0_id", slotVal(PID::NS1X) }, { "slot_1_id", slotVal(PID::BD2W) },
-            { "slot_2_id", slotVal(PID::GE7) },  { "slot_3_id", slotVal(PID::Empty) },
-            { "slot_4_id", slotVal(PID::Empty) }, { "slot_5_id", slotVal(PID::Empty) },
-            { "slot_6_id", slotVal(PID::Empty) }, { "slot_7_id", slotVal(PID::Empty) },
+            { "slot_0_id", slotVal(PID::NS1X) }, { "slot_1_id", slotVal(PID::SD1) },
+            { "slot_2_id", slotVal(PID::GE7) },  { "slot_3_id", slotVal(PID::BD2W) },
+            { "slot_4_id", slotVal(PID::CE2W) }, { "slot_5_id", slotVal(PID::DM2W) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::IR200) },
             { "ns1x_bypass", 0.0f }, { "ns1x_threshold", -48.0f }, { "ns1x_decay", 90.0f }, { "ns1x_damp", -60.0f },
             { "ns1x_mode", 1.0f }, { "ns1x_key_source", 1.0f },
-            { "bypass", 0.0f }, { "gain", 0.20f }, { "tone", 0.58f }, { "level", 0.70f },
+            { "sd1_bypass", 0.0f }, { "sd1_level", 0.72f }, { "sd1_tone", 0.58f }, { "sd1_drive", 0.18f },
             { "ge7_bypass", 0.0f }, { "ge7_b100", 0.40f }, { "ge7_b200", 0.46f }, { "ge7_b400", 0.50f }, { "ge7_b800", 0.58f },
             { "ge7_b1600", 0.56f }, { "ge7_b3200", 0.54f }, { "ge7_b6400", 0.46f }, { "ge7_level", 0.50f },
-            { "amp_enabled", 1.0f }, { "amp_model", 0.0f }, { "amp_voicing", 4.0f },
-            { "amp_gain", 0.72f }, { "amp_bass", 0.45f }, { "amp_mid", 0.60f }, { "amp_treble", 0.55f }, { "amp_presence", 0.52f }, { "amp_master", 0.48f },
-            { "cab_enabled", 1.0f }, { "cab_model", 2.0f }, { "fx_loop_mode", 0.0f }
+            { "ir200_bypass", 0.0f }, { "ir200_amp_type", 7.0f }, { "ir200_gain", 0.68f }, { "ir200_level", 0.54f },
+            { "ir200_bass", 0.46f }, { "ir200_middle", 0.58f }, { "ir200_treble", 0.56f },
+            { "ir200_ambience", 0.16f }, { "ir200_cab_a", 153.0f }, { "ir200_cab_b", 153.0f },
+            { "amp_enabled", 0.0f }, { "cab_enabled", 0.0f }, { "fx_loop_mode", 0.0f }
         },
 
-        // 31: Mid-Boost Lead Solo (GE-7 mid boost + DM-2w + RV-6 Hall + Katana)
+        // 31: Mid-Boost Lead Solo (GE-7 mid boost + SD-1W Custom + DM-2w + RV-6 Hall + IR-2 SLDN at chain end)
         {
-            { "slot_0_id", slotVal(PID::GE7) },  { "slot_1_id", slotVal(PID::BD2W) },
-            { "slot_2_id", slotVal(PID::Empty) }, { "slot_3_id", slotVal(PID::Empty) },
-            { "slot_4_id", slotVal(PID::DM2W) }, { "slot_5_id", slotVal(PID::RV6) },
-            { "slot_6_id", slotVal(PID::Empty) }, { "slot_7_id", slotVal(PID::Empty) },
+            { "slot_0_id", slotVal(PID::GE7) },  { "slot_1_id", slotVal(PID::SD1W) },
+            { "slot_2_id", slotVal(PID::BD2W) }, { "slot_3_id", slotVal(PID::NS1X) },
+            { "slot_4_id", slotVal(PID::CE2W) }, { "slot_5_id", slotVal(PID::DM2W) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::IR2) },
             { "ge7_bypass", 0.0f }, { "ge7_b100", 0.46f }, { "ge7_b200", 0.50f }, { "ge7_b400", 0.60f }, { "ge7_b800", 0.74f },
             { "ge7_b1600", 0.68f }, { "ge7_b3200", 0.56f }, { "ge7_b6400", 0.50f }, { "ge7_level", 0.52f },
-            { "bypass", 0.0f }, { "gain", 0.30f }, { "tone", 0.58f }, { "level", 0.70f },
+            { "sd1w_bypass", 0.0f }, { "sd1w_mode", 1.0f }, { "sd1w_level", 0.68f }, { "sd1w_tone", 0.56f }, { "sd1w_drive", 0.34f },
             { "dm2wBypass", 0.0f }, { "dm2wMode", 1.0f }, { "dm2wRepeatRate", 0.48f }, { "dm2wEcho", 0.34f }, { "dm2wIntensity", 0.36f },
             { "rv6_bypass", 0.0f }, { "rv6_mode", 1.0f }, { "rv6_e_level", 0.34f }, { "rv6_tone", 0.52f }, { "rv6_time", 0.55f },
-            { "amp_enabled", 1.0f }, { "amp_model", 0.0f }, { "amp_voicing", 4.0f },
-            { "amp_gain", 0.55f }, { "amp_bass", 0.46f }, { "amp_mid", 0.58f }, { "amp_treble", 0.52f }, { "amp_presence", 0.50f }, { "amp_master", 0.50f },
-            { "cab_enabled", 1.0f }, { "cab_model", 2.0f }, { "fx_loop_mode", 1.0f }
+            { "ir2_bypass", 0.0f }, { "ir2_type", 7.0f }, { "ir2_gain", 0.60f }, { "ir2_level", 0.54f },
+            { "ir2_bass", 0.46f }, { "ir2_middle", 0.60f }, { "ir2_treble", 0.54f }, { "ir2_ambience", 0.22f },
+            { "amp_enabled", 0.0f }, { "cab_enabled", 0.0f }, { "fx_loop_mode", 0.0f }
         },
 
-        // 32: Whisper-Quiet Studio Clean (NS-1X Reduction + CP-1X + GE-7 gentle air + RV-6 Room)
+        // 32: Whisper-Quiet Studio Clean (NS-1X Reduction + CP-1X + GE-7 air + RV-6 Room + IR-200 JC-120 at chain end)
         {
             { "slot_0_id", slotVal(PID::NS1X) }, { "slot_1_id", slotVal(PID::CP1X) },
-            { "slot_2_id", slotVal(PID::GE7) },  { "slot_3_id", slotVal(PID::Empty) },
-            { "slot_4_id", slotVal(PID::RV6) },  { "slot_5_id", slotVal(PID::Empty) },
-            { "slot_6_id", slotVal(PID::Empty) }, { "slot_7_id", slotVal(PID::Empty) },
+            { "slot_2_id", slotVal(PID::GE7) },  { "slot_3_id", slotVal(PID::BP1W) },
+            { "slot_4_id", slotVal(PID::DC2W) }, { "slot_5_id", slotVal(PID::DM2W) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::IR200) },
             { "ns1x_bypass", 0.0f }, { "ns1x_threshold", -62.0f }, { "ns1x_decay", 320.0f }, { "ns1x_damp", -24.0f },
             { "ns1x_mode", 0.0f }, { "ns1x_key_source", 1.0f },
             { "cp1xBypass", 0.0f }, { "cp1xLevel", 0.52f }, { "cp1xAttack", 0.45f }, { "cp1xRatio", 0.38f }, { "cp1xComp", 0.44f },
             { "ge7_bypass", 0.0f }, { "ge7_b100", 0.48f }, { "ge7_b200", 0.50f }, { "ge7_b400", 0.50f }, { "ge7_b800", 0.50f },
             { "ge7_b1600", 0.52f }, { "ge7_b3200", 0.56f }, { "ge7_b6400", 0.60f }, { "ge7_level", 0.50f },
             { "rv6_bypass", 0.0f }, { "rv6_mode", 0.0f }, { "rv6_e_level", 0.28f }, { "rv6_tone", 0.55f }, { "rv6_time", 0.35f },
-            { "amp_enabled", 1.0f }, { "amp_model", 1.0f }, { "amp_voicing", 0.0f }, { "amp_bright", 1.0f },
-            { "amp_gain", 0.30f }, { "amp_bass", 0.50f }, { "amp_mid", 0.48f }, { "amp_treble", 0.58f }, { "amp_presence", 0.45f }, { "amp_master", 0.52f },
-            { "cab_enabled", 1.0f }, { "cab_model", 1.0f }, { "fx_loop_mode", 1.0f }
+            { "ir200_bypass", 0.0f }, { "ir200_amp_type", 1.0f }, { "ir200_gain", 0.30f }, { "ir200_level", 0.56f },
+            { "ir200_bass", 0.50f }, { "ir200_middle", 0.48f }, { "ir200_treble", 0.58f },
+            { "ir200_ambience", 0.20f }, { "ir200_cab_a", 18.0f }, { "ir200_cab_b", 18.0f },
+            { "amp_enabled", 0.0f }, { "cab_enabled", 0.0f }, { "fx_loop_mode", 0.0f }
+        },
+
+        // 33: Custom Empty Board (Clean) — All 8 slots empty for user customization
+        {
+            { "slot_0_id", slotVal(PID::Empty) }, { "slot_1_id", slotVal(PID::Empty) },
+            { "slot_2_id", slotVal(PID::Empty) }, { "slot_3_id", slotVal(PID::Empty) },
+            { "slot_4_id", slotVal(PID::Empty) }, { "slot_5_id", slotVal(PID::Empty) },
+            { "slot_6_id", slotVal(PID::Empty) }, { "slot_7_id", slotVal(PID::Empty) },
+            { "amp_enabled", 0.0f }, { "cab_enabled", 0.0f }
+        },
+
+        // 34: Vintage '77 OD-1 + Bassman (CP-1X + OD-1 + RV-6 Spring + IR-200 Fender Bassman 4x10 at chain end)
+        {
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::CP1X) },
+            { "slot_2_id", slotVal(PID::OD1) },  { "slot_3_id", slotVal(PID::GE7) },
+            { "slot_4_id", slotVal(PID::CE2W) }, { "slot_5_id", slotVal(PID::DM2W) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::IR200) },
+            { "cp1xBypass", 0.0f }, { "cp1xLevel", 0.52f }, { "cp1xAttack", 0.48f }, { "cp1xRatio", 0.35f }, { "cp1xComp", 0.38f },
+            { "od1_bypass", 0.0f }, { "od1_level", 0.62f }, { "od1_drive", 0.56f },
+            { "rv6_bypass", 0.0f }, { "rv6_mode", 3.0f }, { "rv6_e_level", 0.30f }, { "rv6_tone", 0.58f }, { "rv6_time", 0.38f },
+            { "ir200_bypass", 0.0f }, { "ir200_amp_type", 4.0f }, { "ir200_gain", 0.44f }, { "ir200_level", 0.56f },
+            { "ir200_bass", 0.52f }, { "ir200_middle", 0.56f }, { "ir200_treble", 0.54f },
+            { "ir200_ambience", 0.20f }, { "ir200_cab_a", 50.0f }, { "ir200_cab_b", 58.0f }, { "ir200_ir_mix", 0.35f },
+            { "amp_enabled", 0.0f }, { "cab_enabled", 0.0f }
+        },
+
+        // 35: SD-1W Waza Plexi Stack (NS-1X + SD-1W Custom + DM-2w + IR-200 Marshall 1959 Dual-Cab at chain end)
+        {
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::NS1X) },
+            { "slot_2_id", slotVal(PID::SD1W) }, { "slot_3_id", slotVal(PID::GE7) },
+            { "slot_4_id", slotVal(PID::CE2W) }, { "slot_5_id", slotVal(PID::DM2W) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::IR200) },
+            { "ns1x_bypass", 0.0f }, { "ns1x_threshold", -54.0f }, { "ns1x_decay", 150.0f }, { "ns1x_damp", -45.0f },
+            { "ns1x_mode", 0.0f }, { "ns1x_key_source", 1.0f },
+            { "sd1w_bypass", 0.0f }, { "sd1w_mode", 1.0f }, { "sd1w_level", 0.66f }, { "sd1w_tone", 0.56f }, { "sd1w_drive", 0.46f },
+            { "dm2wBypass", 0.0f }, { "dm2wMode", 1.0f }, { "dm2wRepeatRate", 0.48f }, { "dm2wEcho", 0.34f }, { "dm2wIntensity", 0.34f },
+            { "ir200_bypass", 0.0f }, { "ir200_amp_type", 6.0f }, { "ir200_gain", 0.58f }, { "ir200_level", 0.54f },
+            { "ir200_bass", 0.48f }, { "ir200_middle", 0.62f }, { "ir200_treble", 0.56f },
+            { "ir200_ambience", 0.22f }, { "ir200_cab_a", 151.0f }, { "ir200_cab_b", 149.0f }, { "ir200_ir_mix", 0.40f },
+            { "amp_enabled", 0.0f }, { "cab_enabled", 0.0f }
+        },
+
+        // 36: Boutique Vox Chime (CP-1X + BP-1W + DM-2w + RV-6 Plate + IR-2 Diamond AC-30 at chain end)
+        {
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::CP1X) },
+            { "slot_2_id", slotVal(PID::BP1W) }, { "slot_3_id", slotVal(PID::OD1) },
+            { "slot_4_id", slotVal(PID::DC2W) }, { "slot_5_id", slotVal(PID::DM2W) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::IR2) },
+            { "cp1xBypass", 0.0f }, { "cp1xLevel", 0.54f }, { "cp1xAttack", 0.44f }, { "cp1xRatio", 0.38f }, { "cp1xComp", 0.44f },
+            { "bp1wBypass", 0.0f }, { "bp1wMode", 2.0f }, { "bp1wLevel", 0.56f }, { "bp1wGain", 0.38f },
+            { "dm2wBypass", 0.0f }, { "dm2wMode", 0.0f }, { "dm2wRepeatRate", 0.46f }, { "dm2wEcho", 0.34f }, { "dm2wIntensity", 0.34f },
+            { "rv6_bypass", 0.0f }, { "rv6_mode", 2.0f }, { "rv6_e_level", 0.34f }, { "rv6_tone", 0.62f }, { "rv6_time", 0.48f },
+            { "ir2_bypass", 0.0f }, { "ir2_type", 3.0f }, { "ir2_gain", 0.38f }, { "ir2_level", 0.56f },
+            { "ir2_bass", 0.48f }, { "ir2_middle", 0.54f }, { "ir2_treble", 0.60f }, { "ir2_ambience", 0.22f },
+            { "amp_enabled", 0.0f }, { "cab_enabled", 0.0f }
+        },
+
+        // 37: NAM-1 Neural Amp Studio Rig (NS-1X + SD-1W + GE-7 + DM-2w + RV-6 + NAM-1 at chain end)
+        {
+            { "slot_0_id", slotVal(PID::TU3W) }, { "slot_1_id", slotVal(PID::NS1X) },
+            { "slot_2_id", slotVal(PID::SD1W) }, { "slot_3_id", slotVal(PID::GE7) },
+            { "slot_4_id", slotVal(PID::CE2W) }, { "slot_5_id", slotVal(PID::DM2W) },
+            { "slot_6_id", slotVal(PID::RV6) },  { "slot_7_id", slotVal(PID::NAM) },
+            { "ns1x_bypass", 0.0f }, { "ns1x_threshold", -54.0f }, { "ns1x_decay", 140.0f }, { "ns1x_damp", -48.0f },
+            { "ns1x_mode", 0.0f }, { "ns1x_key_source", 1.0f },
+            { "sd1w_bypass", 0.0f }, { "sd1w_mode", 1.0f }, { "sd1w_level", 0.62f }, { "sd1w_tone", 0.54f }, { "sd1w_drive", 0.35f },
+            { "dm2wBypass", 0.0f }, { "dm2wMode", 1.0f }, { "dm2wRepeatRate", 0.48f }, { "dm2wEcho", 0.32f }, { "dm2wIntensity", 0.32f },
+            { "rv6_bypass", 0.0f }, { "rv6_mode", 1.0f }, { "rv6_e_level", 0.30f }, { "rv6_tone", 0.56f }, { "rv6_time", 0.46f },
+            { "nam_enabled", 1.0f }, { "nam_input_db", 0.0f }, { "nam_output_db", 0.0f },
+            { "nam_gate_enabled", 0.0f }, { "nam_eq_enabled", 1.0f },
+            { "nam_bass", 5.0f }, { "nam_mid", 5.5f }, { "nam_treble", 5.5f },
+            { "amp_enabled", 0.0f }, { "cab_enabled", 0.0f }
         }
     }};
 
@@ -653,6 +841,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
         0.0f,
         juce::AudioParameterFloatAttributes().withLabel("dB")));
 
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "outputGain", 1 },
+        "Output Gain",
+        juce::NormalisableRange<float>(-12.0f, 12.0f, 0.1f),
+        0.0f,
+        juce::AudioParameterFloatAttributes().withLabel("dB")));
+
     params.push_back(std::make_unique<juce::AudioParameterBool>(
         juce::ParameterID{ "bypass", 1 },
         "Bypass",
@@ -677,7 +872,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
             "TU-3W Only", "XS-1 Only", "CP-1X Only", "MO-2 Only", "BP-1W Only",
             "BD-2w Only", "PX-1 Only", "CE-2w Only", "DC-2W Only", "RT-2 Only",
             "DM-2w Only", "RV-6 Only", "AC-2 Only", "BC-1X Only", "BB-1X Only",
-            "OC-2 Only", "GEB-7 Only", "CEB-3 Only", "NS-1X Only", "GE-7 Only", "All (Chain)"
+            "OC-2 Only", "GEB-7 Only", "CEB-3 Only", "NS-1X Only", "GE-7 Only", "IR-2 Only",
+            "OD-1 Only", "SD-1 Only", "SD-1W Only", "IR-200 Only", "NAM-1 Only", "All (Chain)"
         },
         kAllChainIdx));
 
@@ -761,6 +957,26 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
         "TU-3W Display",
         juce::StringArray{ "Cent", "Stream" },
         0));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "tu3wTuningMode", 1 },
+        "TU-3W Mode",
+        juce::StringArray{
+            "Chromatic", "Chromatic b", "Chromatic 2b",
+            "Guitar", "Guitar b", "Guitar 2b", "Guitar 3b", "Guitar 4b", "Guitar 5b", "Guitar 6b",
+            "Bass", "Bass b", "Bass 2b", "Bass 3b"
+        },
+        0));
+
+    params.push_back(std::make_unique<juce::AudioParameterInt>(
+        juce::ParameterID{ "tu3wRefPitch", 1 },
+        "TU-3W Pitch",
+        436, 445, 440));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "tu3wHighBright", 1 },
+        "TU-3W High Brightness",
+        false));
 
     // BP-1W parameters
     params.push_back(std::make_unique<juce::AudioParameterFloat>(
@@ -1172,6 +1388,114 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     params.push_back(std::make_unique<juce::AudioParameterBool>(
         juce::ParameterID{ "ceb3_bypass", 1 }, "CEB-3 Bypass", true));
 
+    // IR-2 Amp & Cabinet parameters
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "ir2_type", 1 }, "IR-2 TYPE",
+        juce::StringArray{ "CLEAN", "TWN", "TWEED", "DIAMOND", "CRUNCH", "BRIT", "HI-GAIN", "SLDN", "BROWN", "MODDED", "RFIER" },
+        5));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "ir2_gain", 1 }, "IR-2 GAIN",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.50f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "ir2_level", 1 }, "IR-2 LEVEL",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.55f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "ir2_bass", 1 }, "IR-2 BASS",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.50f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "ir2_middle", 1 }, "IR-2 MIDDLE",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.50f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "ir2_treble", 1 }, "IR-2 TREBLE",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.50f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "ir2_ambience", 1 }, "IR-2 AMBIENCE",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.25f));
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "ir2_channel", 1 }, "IR-2 Channel B", false));
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "ir2_bypass", 1 }, "IR-2 Bypass", true));
+
+    // OD-1 OverDrive parameters
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "od1_level", 1 }, "OD-1 Level",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.55f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "od1_drive", 1 }, "OD-1 Over Drive",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.50f));
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "od1_bypass", 1 }, "OD-1 Bypass", true));
+
+    // SD-1 Super OverDrive parameters
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "sd1_level", 1 }, "SD-1 Level",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.55f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "sd1_tone", 1 }, "SD-1 Tone",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.50f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "sd1_drive", 1 }, "SD-1 Drive",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.50f));
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "sd1_bypass", 1 }, "SD-1 Bypass", true));
+
+    // SD-1W Waza Craft Super OverDrive parameters
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "sd1w_level", 1 }, "SD-1W Level",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.55f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "sd1w_tone", 1 }, "SD-1W Tone",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.50f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "sd1w_drive", 1 }, "SD-1W Drive",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.50f));
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "sd1w_mode", 1 }, "SD-1W Custom Mode", false));
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "sd1w_bypass", 1 }, "SD-1W Bypass", true));
+
+    // IR-200 Amp & Dual IR Cabinet (12)
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "ir200_amp_type", 1 }, "IR-200 Amp Type",
+        juce::StringArray{
+            "NATURAL", "JC-120", "TWIN COMBO", "DIAMOND AMP",
+            "TWEED COMBO", "X-HI GAIN", "BRITISH STACK", "BGR UB METAL",
+            "NATURAL BASS", "X-DRIVE BASS", "CONCERT BASS"
+        }, 6));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "ir200_gain", 1 }, "IR-200 Gain",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.50f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "ir200_level", 1 }, "IR-200 Level",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.55f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "ir200_bass", 1 }, "IR-200 Bass",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.50f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "ir200_middle", 1 }, "IR-200 Middle",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.50f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "ir200_treble", 1 }, "IR-200 Treble",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.50f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "ir200_ambience", 1 }, "IR-200 Ambience",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.22f));
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "ir200_amb_type", 1 }, "IR-200 Ambience Type",
+        juce::StringArray{ "Room", "Studio", "Hall" }, 0));
+    params.push_back(std::make_unique<juce::AudioParameterInt>(
+        juce::ParameterID{ "ir200_cab_a", 1 }, "IR-200 Cab A", 0, 154, 148));
+    params.push_back(std::make_unique<juce::AudioParameterInt>(
+        juce::ParameterID{ "ir200_cab_b", 1 }, "IR-200 Cab B", 0, 154, 0));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "ir200_ir_mix", 1 }, "IR-200 Dual IR Mix",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.35f));
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "ir200_out_mode", 1 }, "IR-200 Out Mode",
+        juce::StringArray{ "Mono Mix", "Stereo" }, 0));
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "ir200_bypass", 1 }, "IR-200 Bypass", true));
+
     // AMP & CAB + FX LOOP parameters (Katana Artist Gen 3 + Roland JC-120 + AC-22LX + Acoustic Singer Pro + Katana-Bass)
     params.push_back(std::make_unique<juce::AudioParameterBool>(
         juce::ParameterID{ "amp_enabled", 1 }, "Amp Enabled", false));
@@ -1316,6 +1640,53 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
         juce::NormalisableRange<float>(4000.0f, 16000.0f, 10.0f, 0.6f), 11000.0f,
         juce::AudioParameterFloatAttributes().withLabel("Hz")));
 
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "nam_enabled", 1 }, "NAM Enabled", false));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "nam_input_db", 1 }, "NAM Input",
+        juce::NormalisableRange<float>(-18.0f, 18.0f, 0.1f), 0.0f,
+        juce::AudioParameterFloatAttributes().withLabel("dB")));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "nam_output_db", 1 }, "NAM Output",
+        juce::NormalisableRange<float>(-18.0f, 18.0f, 0.1f), 0.0f,
+        juce::AudioParameterFloatAttributes().withLabel("dB")));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "nam_gate_enabled", 1 }, "NAM Noise Gate", false));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "nam_gate_threshold", 1 }, "NAM Gate Threshold",
+        juce::NormalisableRange<float>(-100.0f, -20.0f, 0.5f), -80.0f,
+        juce::AudioParameterFloatAttributes().withLabel("dB")));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "nam_eq_enabled", 1 }, "NAM EQ", false));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "nam_bass", 1 }, "NAM Bass",
+        juce::NormalisableRange<float>(0.0f, 10.0f, 0.1f), 5.0f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "nam_mid", 1 }, "NAM Middle",
+        juce::NormalisableRange<float>(0.0f, 10.0f, 0.1f), 5.0f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{ "nam_treble", 1 }, "NAM Treble",
+        juce::NormalisableRange<float>(0.0f, 10.0f, 0.1f), 5.0f));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "global_stereo_mode", 1 }, "Stereo / Mono",
+        juce::StringArray{ "Stereo", "Mono" }, 0));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{ "tempo_sync_enabled", 1 }, "Tempo Sync", false));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "tempo_sync_subdiv", 1 }, "Tempo Subdiv",
+        juce::StringArray{ "1/4", "1/8", "1/8.", "1/16", "1/4T" }, 0));
+
     params.push_back(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{ "fx_loop_mode", 1 }, "FX Loop Mode",
         juce::StringArray{ "Off (All Front)", "Row 2 (Send/Return)" }, 0));
@@ -1324,7 +1695,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     const juce::StringArray slotChoices {
         "Empty", "TU-3W", "XS-1", "CP-1X", "MO-2", "BP-1W",
         "BD-2w", "PX-1", "CE-2w", "DC-2W", "RT-2", "DM-2w", "RV-6", "AC-2",
-        "BC-1X", "BB-1X", "OC-2", "GEB-7", "CEB-3", "NS-1X", "GE-7"
+        "BC-1X", "BB-1X", "OC-2", "GEB-7", "CEB-3", "NS-1X", "GE-7", "IR-2",
+        "OD-1", "SD-1", "SD-1W", "IR-200", "NAM-1"
     };
 
     for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
@@ -1380,39 +1752,44 @@ PresetManager::PresetManager(juce::AudioProcessorValueTreeState& apvtsRef,
 void PresetManager::buildFactoryPresets()
 {
     factoryPresets = {
-        { "Init (Clean Board)",   "Clean & Dynamics",    true,  0, {} },
-        { "Studio Clean Comp",    "Clean & Dynamics",    true,  1, {} },
-        { "Boutique Edge",        "Clean & Dynamics",    true,  2, {} },
-        { "Classic Blues",        "Blues & Drive",       true,  3, {} },
-        { "Waza Lead Stack",      "Blues & Drive",       true,  4, {} },
-        { "Vintage Tape Crunch",  "Blues & Drive",       true,  5, {} },
-        { "80s Dimension Clean",  "Modulation & Rotary", true,  6, {} },
-        { "Classic CE-1 Chorus",  "Modulation & Rotary", true,  7, {} },
-        { "Leslie Slow Swirl",    "Modulation & Rotary", true,  8, {} },
-        { "Rotary Drive Solo",    "Modulation & Rotary", true,  9, {} },
-        { "Eb Half-Step Drop",    "Pitch & Overtone",    true, 10, {} },
-        { "12-String Shimmer",    "Pitch & Overtone",    true, 11, {} },
-        { "Sub-Octave Blues",     "Pitch & Overtone",    true, 12, {} },
-        { "Organ Overtone Pad",   "Pitch & Overtone",    true, 13, {} },
-        { "Studio Room Blues",    "Delay & Reverb",      true, 14, {} },
-        { "Cathedral Hall Clean", "Delay & Reverb",      true, 15, {} },
-        { "Vintage Spring Surf",  "Delay & Reverb",      true, 16, {} },
-        { "Celestial Shimmer Pad","Delay & Reverb",      true, 17, {} },
-        { "Katana Clean Studio",  "Complete Rigs (Amp On)", true, 18, {} },
-        { "Katana Crunch FX Loop","Complete Rigs (Amp On)", true, 19, {} },
-        { "Katana Brown Lead",    "Complete Rigs (Amp On)", true, 20, {} },
-        { "JC-120 80s Dimension", "Complete Rigs (Amp On)", true, 21, {} },
-        { "Guitar-to-Dreadnought (AC-22LX)",  "Acoustic Rigs", true, 22, {} },
-        { "Jumbo 12-String Studio",           "Acoustic Rigs", true, 23, {} },
-        { "Live Plugged Acoustic (Singer Pro)","Acoustic Rigs", true, 24, {} },
-        { "Ambient Acoustic Shimmer",         "Acoustic Rigs", true, 25, {} },
-        { "Vintage Motown P-Bass",            "Bass Rigs",     true, 26, {} },
-        { "Modern Slap & Punch",              "Bass Rigs",     true, 27, {} },
-        { "Analog Sub-Synth (OC-2)",          "Bass Rigs",     true, 28, {} },
-        { "Rock Grind Bass",                  "Bass Rigs",     true, 29, {} },
-        { "Tight High-Gain (NS-1X + GE-7)",   "Studio Utilities", true, 30, {} },
-        { "Mid-Boost Lead Solo (GE-7)",       "Studio Utilities", true, 31, {} },
-        { "Whisper-Quiet Studio Clean",       "Studio Utilities", true, 32, {} }
+        { "Init (Clean Board)",               "Clean & Dynamics",    true,  0, {} },
+        { "Studio Clean Comp (IR-2 Twin)",    "Clean & Dynamics",    true,  1, {} },
+        { "Boutique Edge",                    "Clean & Dynamics",    true,  2, {} },
+        { "Classic Blues (BD-2w + IR-2)",     "Blues & Drive",       true,  3, {} },
+        { "Waza Lead Stack (SD-1W + IR-200)", "Blues & Drive",       true,  4, {} },
+        { "Vintage '77 OD-1 Crunch (IR-2)",   "Blues & Drive",       true,  5, {} },
+        { "80s Dimension Clean (IR-200)",     "Modulation & Rotary", true,  6, {} },
+        { "Classic CE-1 Chorus (IR-2)",       "Modulation & Rotary", true,  7, {} },
+        { "Leslie Slow Swirl (IR-2)",         "Modulation & Rotary", true,  8, {} },
+        { "Rotary Drive Solo (SD-1 + IR-2)",  "Modulation & Rotary", true,  9, {} },
+        { "Eb Half-Step Drop (SD-1W + IR-200)","Pitch & Overtone",   true, 10, {} },
+        { "12-String Shimmer (IR-2)",         "Pitch & Overtone",    true, 11, {} },
+        { "Sub-Octave Blues (IR-2)",          "Pitch & Overtone",    true, 12, {} },
+        { "Organ Overtone Pad (IR-2)",        "Pitch & Overtone",    true, 13, {} },
+        { "Studio Room Blues (IR-2)",         "Delay & Reverb",      true, 14, {} },
+        { "Cathedral Hall Clean",             "Delay & Reverb",      true, 15, {} },
+        { "Vintage Spring Surf (IR-2 Twin)",  "Delay & Reverb",      true, 16, {} },
+        { "Celestial Shimmer Pad (IR-200)",   "Delay & Reverb",      true, 17, {} },
+        { "Studio Clean Twin (IR-200)",       "Complete Rigs (Amp & IR)", true, 18, {} },
+        { "Katana Crunch FX Loop (SD-1W)",    "Complete Rigs (Amp & IR)", true, 19, {} },
+        { "Brown Sound Lead (SD-1W + IR-2)",  "Complete Rigs (Amp & IR)", true, 20, {} },
+        { "JC-120 80s Dimension (IR-200)",    "Complete Rigs (Amp & IR)", true, 21, {} },
+        { "Guitar-to-Dreadnought (AC-22LX)",  "Acoustic Rigs",       true, 22, {} },
+        { "Jumbo 12-String Studio",           "Acoustic Rigs",       true, 23, {} },
+        { "Live Plugged Acoustic (Singer Pro)","Acoustic Rigs",      true, 24, {} },
+        { "Ambient Acoustic Shimmer",         "Acoustic Rigs",       true, 25, {} },
+        { "Vintage Motown P-Bass (IR-200)",   "Bass Rigs",           true, 26, {} },
+        { "Modern Slap & Punch (IR-200)",     "Bass Rigs",           true, 27, {} },
+        { "Analog Sub-Synth (OC-2 + IR-200)", "Bass Rigs",           true, 28, {} },
+        { "Rock Grind Bass (IR-200 SVT)",     "Bass Rigs",           true, 29, {} },
+        { "Tight High-Gain (NS-1X + SD-1 + IR-200)", "Studio Utilities", true, 30, {} },
+        { "Mid-Boost Lead Solo (GE-7 + SD-1W + IR-2)","Studio Utilities", true, 31, {} },
+        { "Whisper-Quiet Studio Clean (IR-200)",     "Studio Utilities", true, 32, {} },
+        { "Custom Empty Board (Clean)",              "Studio Utilities", true, 33, {} },
+        { "Vintage '77 OD-1 + Bassman (IR-200)",     "Complete Rigs (Amp & IR)", true, 34, {} },
+        { "SD-1W Waza Plexi Stack (IR-200)",         "Complete Rigs (Amp & IR)", true, 35, {} },
+        { "Boutique Vox Chime (IR-2 Diamond)",       "Complete Rigs (Amp & IR)", true, 36, {} },
+        { "NAM-1 Neural Amp Studio Rig",             "Complete Rigs (Amp & IR)", true, 37, {} }
     };
 }
 
@@ -1698,6 +2075,27 @@ bool PresetManager::applyXmlState(const juce::XmlElement& xml, bool preserveRout
         }
     }
 
+    // Backward-compatible migration:
+    // - v2.3 (routingVersion < 2) saved "All (Chain)" as pedalRouting=20
+    // - v2.4 (routingVersion == 2) saved "All (Chain)" as pedalRouting=25
+    const int routingVer = xml.getIntAttribute("routingVersion", 1);
+    if (routingVer < 3)
+    {
+        const auto itRoute = parsedValues.find("pedalRouting");
+        if (itRoute != parsedValues.end())
+        {
+            const int rVal = juce::roundToInt(itRoute->second);
+            const bool hasV24Params = parsedValues.count("ir200_amp_type") > 0
+                                   || parsedValues.count("od1_drive") > 0
+                                   || parsedValues.count("sd1_drive") > 0
+                                   || parsedValues.count("sd1w_drive") > 0;
+            if (routingVer < 2 && !hasV24Params && rVal == 20)
+                itRoute->second = static_cast<float>(kAllChainIdx);
+            else if (routingVer == 2 && rVal == 25)
+                itRoute->second = static_cast<float>(kAllChainIdx);
+        }
+    }
+
     std::vector<ParamPair> overrides;
     overrides.reserve(parsedValues.size());
     for (const auto& kv : parsedValues)
@@ -1749,6 +2147,7 @@ std::unique_ptr<juce::XmlElement> PresetManager::createStateXml() const
     if (xml != nullptr)
     {
         xml->setAttribute("schemaVersion", "4");
+        xml->setAttribute("routingVersion", "3");
         xml->setAttribute("userIrPath", userIrPath);
         xml->setAttribute("presetName", currentPresetName);
         xml->setAttribute("category", currentPresetCategory);
@@ -1929,7 +2328,9 @@ int PresetManager::countActivePedals() const
         {
             if (const auto* raw = apvts.getRawParameterValue(meta->bypassParamId))
             {
-                if (raw->load(std::memory_order_relaxed) < 0.5f)
+                const float v = raw->load(std::memory_order_relaxed);
+                const bool isActive = (id == BossBD2Sim::PedalID::NAM) ? (v >= 0.5f) : (v < 0.5f);
+                if (isActive)
                     ++count;
             }
         }

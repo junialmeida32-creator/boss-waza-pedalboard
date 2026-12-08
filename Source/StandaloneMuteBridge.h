@@ -9,11 +9,13 @@ namespace BossBD2Sim
  */
 struct StandaloneMuteBridge
 {
-    using GetterFn = bool (*)();
-    using SetterFn = void (*)(bool);
+    using GetterFn     = bool (*)();
+    using SetterFn     = void (*)(bool);
+    using AutoSelectFn = void (*)();
 
-    static inline GetterFn getMuted = nullptr;
-    static inline SetterFn setMuted = nullptr;
+    static inline GetterFn getMuted                           = nullptr;
+    static inline SetterFn setMuted                           = nullptr;
+    static inline AutoSelectFn autoSelectExternalInterface    = nullptr;
 
     static bool isAvailable() noexcept
     {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../PluginProcessor.h"
+#include "../ResourcePaths.h"
 #include "BD2LookAndFeel.h"
 
 #include <array>
@@ -340,21 +341,119 @@ public:
 
         initTonePresets();
 
-        styleTabButton(katanaModelBtn, true, 0);
-        styleTabButton(jc120ModelBtn, false, 0);
-        styleTabButton(ac22lxModelBtn, false, 1);
-        styleTabButton(singerProModelBtn, false, 1);
-        styleTabButton(katanaBassModelBtn, false, 2);
-        katanaModelBtn.onClick     = [this] { selectAmpModel(0); };
-        jc120ModelBtn.onClick      = [this] { selectAmpModel(1); };
-        ac22lxModelBtn.onClick     = [this] { selectAmpModel(2); };
-        singerProModelBtn.onClick  = [this] { selectAmpModel(3); };
-        katanaBassModelBtn.onClick = [this] { selectAmpModel(4); };
-        addAndMakeVisible(katanaModelBtn);
-        addAndMakeVisible(jc120ModelBtn);
-        addAndMakeVisible(ac22lxModelBtn);
-        addAndMakeVisible(singerProModelBtn);
-        addAndMakeVisible(katanaBassModelBtn);
+        styleTabButton(ampModelSelectBtn, true, 0);
+        ampModelSelectBtn.onClick = [this] { showAmpModelMenu(); };
+        addAndMakeVisible(ampModelSelectBtn);
+
+        // Dedicated Neural Amp Modeler (NAM) GATEWAY-style controls
+        auto cfgNamKnob = [this](juce::Slider& s, double defVal)
+        {
+            s.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
+            s.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+            s.setDoubleClickReturnValue(true, defVal);
+            s.setLookAndFeel(&namKnobLaf);
+            s.setMouseCursor(juce::MouseCursor::UpDownResizeCursor);
+            addChildComponent(s);
+        };
+        cfgNamKnob(namInputSlider,     0.0);
+        cfgNamKnob(namGateThreshSlider,-80.0);
+        cfgNamKnob(namBassSlider,      5.0);
+        cfgNamKnob(namMidSlider,       5.0);
+        cfgNamKnob(namTrebleSlider,    5.0);
+        cfgNamKnob(namOutputSlider,    0.0);
+
+        namInputAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "nam_input_db",       namInputSlider);
+        namGateThreshAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "nam_gate_threshold", namGateThreshSlider);
+        namBassAttachment       = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "nam_bass",           namBassSlider);
+        namMidAttachment        = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "nam_mid",            namMidSlider);
+        namTrebleAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "nam_treble",         namTrebleSlider);
+        namOutputAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "nam_output_db",      namOutputSlider);
+
+        auto cfgPillToggle = [this](juce::TextButton& b)
+        {
+            b.setClickingTogglesState(true);
+            b.setWantsKeyboardFocus(false);
+            b.setMouseCursor(juce::MouseCursor::PointingHandCursor);
+            b.setLookAndFeel(&namPillLaf);
+            addChildComponent(b);
+        };
+        cfgPillToggle(namGateToggleBtn);
+        cfgPillToggle(namEqToggleBtn);
+        cfgPillToggle(namEnableBtn);
+        namGateAttachment   = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "nam_gate_enabled", namGateToggleBtn);
+        namEqAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "nam_eq_enabled",   namEqToggleBtn);
+        namEnableAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "nam_enabled",      namEnableBtn);
+
+        auto styleRowBtn = [](juce::TextButton& b, juce::Colour fg = juce::Colour(0xffc8d4e6))
+        {
+            b.setWantsKeyboardFocus(false);
+            b.setMouseCursor(juce::MouseCursor::PointingHandCursor);
+            b.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff0d1015));
+            b.setColour(juce::TextButton::textColourOffId, fg);
+        };
+        styleRowBtn(namLoadBtn);
+        styleRowBtn(namPrevBtn);
+        styleRowBtn(namNextBtn);
+        styleRowBtn(namPresetsBtn, juce::Colour(0xffe6eef8));
+        styleRowBtn(namClearBtn, juce::Colour(0xffc2ccd9));
+        styleRowBtn(namIrLoadBtn);
+        styleRowBtn(namIrPrevBtn);
+        styleRowBtn(namIrNextBtn);
+        styleRowBtn(namIrSelectBtn, juce::Colour(0xffd0dae8));
+        styleRowBtn(namOpenFolderBtn, juce::Colour(0xff6b9aff));
+
+        namLoadBtn.onClick       = [this] { openLoadNamDialog(); };
+        namPrevBtn.onClick       = [this] { stepNamCapture(-1); };
+        namNextBtn.onClick       = [this] { stepNamCapture(+1); };
+        namPresetsBtn.onClick    = [this] { showNamCapturesMenu(); };
+        namClearBtn.onClick = [this]
+        {
+            if (auto* p = audioProcessor.getAPVTS().getParameter("nam_enabled"))
+                p->setValueNotifyingHost(0.0f);
+            audioProcessor.clearNamModel();
+            syncFromProcessor(true);
+        };
+        namIrLoadBtn.onClick     = [this] { openLoadIrDialog(); };
+        namIrPrevBtn.onClick     = [this] { setChoiceParam("cab_model", (cachedCabModel + 6) % 7); };
+        namIrNextBtn.onClick     = [this] { setChoiceParam("cab_model", (cachedCabModel + 1) % 7); };
+        namIrSelectBtn.onClick   = [this] { showCabLibraryMenu(namIrSelectBtn); };
+        namOpenFolderBtn.onClick = []
+        {
+            const auto userDir = BossBD2Sim::ResourcePaths::getWritableNamPresetsDir();
+            userDir.revealToUser();
+        };
+
+        for (auto* b : { &namLoadBtn, &namPrevBtn, &namNextBtn, &namPresetsBtn, &namClearBtn,
+                         &namIrLoadBtn, &namIrPrevBtn, &namIrNextBtn, &namIrSelectBtn, &namOpenFolderBtn })
+            addChildComponent(*b);
+
+        // Concise tooltips for Amp selector, Neural Amp Modeler & Cabinet bar
+        ampModelSelectBtn.setTooltip("Select Amplifier Model");
+        ampEnableBtn.setTooltip("Amp Power / Standby");
+        namInputSlider.setTooltip("NAM Input Gain");
+        namGateThreshSlider.setTooltip("Noise Gate Threshold");
+        namBassSlider.setTooltip("NAM Bass");
+        namMidSlider.setTooltip("NAM Middle");
+        namTrebleSlider.setTooltip("NAM Treble");
+        namOutputSlider.setTooltip("NAM Output Level");
+        namGateToggleBtn.setTooltip("Noise Gate On/Off");
+        namEqToggleBtn.setTooltip("3-Band EQ On/Off");
+        namEnableBtn.setTooltip("NAM On/Bypass");
+        namLoadBtn.setTooltip("Load .nam File");
+        namPrevBtn.setTooltip("Previous .nam Capture");
+        namNextBtn.setTooltip("Next .nam Capture");
+        namPresetsBtn.setTooltip("Select .nam Capture");
+        namClearBtn.setTooltip("Clear .nam Capture");
+        namIrLoadBtn.setTooltip("Load .wav IR File");
+        namIrPrevBtn.setTooltip("Previous Cabinet / IR");
+        namIrNextBtn.setTooltip("Next Cabinet / IR");
+        namIrSelectBtn.setTooltip("Cabinet & IR Library");
+        namOpenFolderBtn.setTooltip("Open UserPresets Folder");
+        cabLibraryBtn.setTooltip("Cabinet & IR Library");
+        cabEnableBtn.setTooltip("Cabinet On/Bypass");
+        fxLoopBtn.setTooltip("FX Loop Routing");
+        lowCutSlider.setTooltip("Cabinet Low Cut");
+        highCutSlider.setTooltip("Cabinet High Cut");
 
         ampEnableBtn.setClickingTogglesState(true);
         ampEnableBtn.setWantsKeyboardFocus(false);
@@ -464,6 +563,13 @@ public:
         loadIrBtn.onClick = [this] { openLoadIrDialog(); };
         addAndMakeVisible(loadIrBtn);
 
+        cabLibraryBtn.setWantsKeyboardFocus(false);
+        cabLibraryBtn.setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        cabLibraryBtn.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff1c2533));
+        cabLibraryBtn.setColour(juce::TextButton::textColourOffId, juce::Colour(0xffcfe4ff));
+        cabLibraryBtn.onClick = [this] { showCabLibraryMenu(cabLibraryBtn); };
+        addAndMakeVisible(cabLibraryBtn);
+
         buildCaches();
         syncFromProcessor(true);
     }
@@ -475,10 +581,15 @@ public:
                          &masterSlider, &airFeelSlider, &powerCtrlSlider,
                          &acResonanceSlider, &antiFeedbackSlider,
                          &bassBlendSlider, &bassHiMidSlider,
-                         &lowCutSlider, &highCutSlider })
+                         &lowCutSlider, &highCutSlider,
+                         &namInputSlider, &namGateThreshSlider, &namBassSlider,
+                         &namMidSlider, &namTrebleSlider, &namOutputSlider })
         {
             s->setLookAndFeel(nullptr);
         }
+        namGateToggleBtn.setLookAndFeel(nullptr);
+        namEqToggleBtn.setLookAndFeel(nullptr);
+        namEnableBtn.setLookAndFeel(nullptr);
     }
 
     void syncFromProcessor(bool force = false)
@@ -560,11 +671,19 @@ public:
         cachedHighCutHz    = hcHz;
         cachedIrName       = irName;
 
-        styleTabButton(katanaModelBtn,     cachedAmpModel == 0, 0);
-        styleTabButton(jc120ModelBtn,      cachedAmpModel == 1, 0);
-        styleTabButton(ac22lxModelBtn,     cachedAmpModel == 2, 1);
-        styleTabButton(singerProModelBtn,  cachedAmpModel == 3, 1);
-        styleTabButton(katanaBassModelBtn, cachedAmpModel == 4, 2);
+        static constexpr std::array<const char*, 5> kAmpDisplayNames {{
+            "Boss Katana Artist Gen 3",
+            "Roland Jazz Chorus JC-120",
+            "Boss AC-22LX Acoustic",
+            "Boss Acoustic Singer Pro",
+            "Boss Katana-Bass"
+        }};
+        const juce::String activeAmpLabel = namTabActive
+            ? "AMP: Neural Amp Modeler (NAM)"
+            : ("AMP: " + juce::String(kAmpDisplayNames[static_cast<std::size_t>(juce::jlimit(0, 4, cachedAmpModel))]));
+        ampModelSelectBtn.setButtonText(activeAmpLabel + "   v");
+        const int activeToneCat = namTabActive ? 3 : (cachedAmpModel <= 1 ? 0 : (cachedAmpModel <= 3 ? 1 : 2));
+        styleTabButton(ampModelSelectBtn, true, activeToneCat);
 
         ampEnableBtn.setButtonText(cachedAmpEnabled ? "AMP: ON" : "AMP: STANDBY");
         ampEnableBtn.setColour(juce::TextButton::buttonColourId,
@@ -574,10 +693,19 @@ public:
         ampEnableBtn.setColour(juce::TextButton::textColourOffId, juce::Colours::white);
         ampEnableBtn.setColour(juce::TextButton::textColourOnId,  juce::Colours::white);
 
-        const bool isKatana     = (cachedAmpModel == 0);
-        const bool isJc120      = (cachedAmpModel == 1);
-        const bool isSinger     = (cachedAmpModel == 3);
-        const bool isKatanaBass = (cachedAmpModel == 4);
+        const bool isKatana     = !namTabActive && (cachedAmpModel == 0);
+        const bool isJc120      = !namTabActive && (cachedAmpModel == 1);
+        const bool isAc22lx     = !namTabActive && (cachedAmpModel == 2);
+        const bool isSinger     = !namTabActive && (cachedAmpModel == 3);
+        const bool isKatanaBass = !namTabActive && (cachedAmpModel == 4);
+        const bool isNam        = namTabActive;
+
+        gainSlider.setVisible(!isNam);
+        bassSlider.setVisible(!isNam);
+        midSlider.setVisible(!isNam);
+        trebleSlider.setVisible(!isNam);
+        masterSlider.setVisible(!isNam);
+
         ampTypeSlider.setVisible(isKatana);
         volumeSlider.setVisible(isKatana);
         reverbKnobSlider.setVisible(isKatana);
@@ -601,6 +729,42 @@ public:
 
         bassBlendSlider.setVisible(isKatanaBass);
         bassHiMidSlider.setVisible(isKatanaBass);
+        juce::ignoreUnused(isAc22lx);
+
+        const bool namOn = (audioProcessor.getAPVTS().getRawParameterValue("nam_enabled")->load(std::memory_order_relaxed) >= 0.5f);
+        juce::ignoreUnused(namOn);
+        namInputSlider.setVisible(isNam);
+        namGateThreshSlider.setVisible(isNam);
+        namBassSlider.setVisible(isNam);
+        namMidSlider.setVisible(isNam);
+        namTrebleSlider.setVisible(isNam);
+        namOutputSlider.setVisible(isNam);
+        namGateToggleBtn.setVisible(isNam);
+        namEqToggleBtn.setVisible(isNam);
+        namEnableBtn.setVisible(isNam);
+        namLoadBtn.setVisible(isNam);
+        namPrevBtn.setVisible(isNam);
+        namNextBtn.setVisible(isNam);
+        namPresetsBtn.setVisible(isNam);
+        namClearBtn.setVisible(isNam && audioProcessor.hasNamModel());
+        namIrLoadBtn.setVisible(isNam);
+        namIrPrevBtn.setVisible(isNam);
+        namIrNextBtn.setVisible(isNam);
+        namIrSelectBtn.setVisible(isNam);
+        namOpenFolderBtn.setVisible(isNam);
+
+        const auto namModelName = audioProcessor.getNamModelName();
+        namPresetsBtn.setButtonText(namModelName.isNotEmpty() ? (namModelName + ".nam") : "Select .nam...");
+        static constexpr const char* kCabShort[7] = {
+            "1x12 Waza Speaker", "2x12 JC-120 Bright", "4x12 Vintage V30",
+            "User IR (.wav)", "Acoustic FRFR", "1x15 Vintage Bass", "4x10 Modern Bass"
+        };
+        const juce::String irTxt = (cachedCabModel == 3 && cachedIrName.isNotEmpty())
+            ? cachedIrName
+            : (cachedCabEnabled ? juce::String(kCabShort[juce::jlimit(0, 6, cachedCabModel)]) : juce::String("Select IR..."));
+        namIrSelectBtn.setButtonText(irTxt);
+        cabLibraryBtn.setButtonText("CAB: " + irTxt);
+        loadIrBtn.setVisible(false);
 
         cabEnableBtn.setButtonText(cachedCabEnabled ? "CAB: ACTIVE" : "CAB: BYPASSED");
         cabEnableBtn.setColour(juce::TextButton::buttonColourId,
@@ -626,7 +790,7 @@ public:
         const auto pt = e.getPosition();
 
         // 1. Katana Artist Gen 3 interactive panel LED buttons & switches
-        if (cachedAmpModel == 0)
+        if (!namTabActive && cachedAmpModel == 0)
         {
             auto hitCircle = [&](float cx, float cy, float r = 12.0f) noexcept -> bool
             {
@@ -781,31 +945,45 @@ public:
             }
         }
 
-        // 2. Lower Cabinet Cards (0..6)
-        for (int c = 0; c < 7; ++c)
-        {
-            if (getCabCardRect(c).contains(pt))
-            {
-                setChoiceParam("cab_model", c);
-                if (c == 5 || c == 6)
-                    setFloatParam("cab_low_cut", 35.0f);
-                if (!cachedCabEnabled)
-                    setBoolParam("cab_enabled", true);
-                break;
-            }
-        }
     }
 
     void resized() override
     {
-        katanaModelBtn.setBounds(48,      5, 84, 24);
-        jc120ModelBtn.setBounds(134,      5, 48, 24);
-        ac22lxModelBtn.setBounds(238,     5, 58, 24);
-        singerProModelBtn.setBounds(298,  5, 74, 24);
-        katanaBassModelBtn.setBounds(412, 5, 86, 24);
-        ampEnableBtn.setBounds(838,       5, 128, 24);
+        // Clean Dropdown List Selector for all 6 Amp Models
+        ampModelSelectBtn.setBounds(16, 6, 290, 22);
+        ampEnableBtn.setBounds     (838, 5, 128, 24);
 
-        if (cachedAmpModel == 0)
+        if (namTabActive)
+        {
+            // Exact GATEWAY Neural Amp Modeler layout: 6 knobs in row + 2 pill toggles + 2-row file browser
+            const int knobY = 104;
+            const int knobS = 70;
+            namInputSlider.setBounds     (130, knobY, knobS, knobS);
+            namGateThreshSlider.setBounds(252, knobY, knobS, knobS);
+            namBassSlider.setBounds      (374, knobY, knobS, knobS);
+            namMidSlider.setBounds       (496, knobY, knobS, knobS);
+            namTrebleSlider.setBounds    (618, knobY, knobS, knobS);
+            namOutputSlider.setBounds    (740, knobY, knobS, knobS);
+
+            namGateToggleBtn.setBounds(265, 204, 44, 20);
+            namEqToggleBtn.setBounds  (509, 204, 44, 20);
+
+            // Row 1: .nam model browser + Enable/Bypass pill toggle on right
+            namLoadBtn.setBounds   (174, 272, 26, 24);
+            namPrevBtn.setBounds   (202, 272, 22, 24);
+            namNextBtn.setBounds   (226, 272, 22, 24);
+            namPresetsBtn.setBounds(250, 272, 486, 24);
+            namClearBtn.setBounds  (738, 272, 24, 24);
+            namEnableBtn.setBounds (782, 274, 48, 20);
+
+            // Row 2: IR / Cab browser + UserPresets folder button on right
+            namIrLoadBtn.setBounds    (174, 304, 26, 24);
+            namIrPrevBtn.setBounds    (202, 304, 22, 24);
+            namIrNextBtn.setBounds    (226, 304, 22, 24);
+            namIrSelectBtn.setBounds  (250, 304, 486, 24);
+            namOpenFolderBtn.setBounds(738, 304, 24, 24);
+        }
+        else if (cachedAmpModel == 0)
         {
             // Exact BOSS Katana Artist Gen 3 Front Panel geometry
             ampTypeSlider.setBounds(122, 122, 40, 40);
@@ -870,14 +1048,14 @@ public:
             masterSlider.setBounds(842,    198, 70, 70);
         }
 
-        const auto userCard = getCabCardRect(3);
-        loadIrBtn.setBounds(userCard.getRight() - 78, userCard.getBottom() - 26, 72, 20);
+        loadIrBtn.setBounds(0, 0, 0, 0);
 
-        cabEnableBtn.setBounds(666, 382, 128, 24);
-        fxLoopBtn.setBounds(800, 382, 146, 24);
+        cabLibraryBtn.setBounds(196, 576, 232, 26);
+        cabEnableBtn.setBounds(436, 576, 114, 26);
+        fxLoopBtn.setBounds(558, 576, 148, 26);
 
-        lowCutSlider.setBounds(698, 426, 62, 62);
-        highCutSlider.setBounds(840, 426, 62, 62);
+        lowCutSlider.setBounds(768, 569, 40, 40);
+        highCutSlider.setBounds(878, 569, 40, 40);
     }
 
     void paint(juce::Graphics& g) override
@@ -889,20 +1067,18 @@ public:
             buildCaches();
         }
 
-        // Top GUITAR / ACOUSTIC / BASS category labels
-        g.setColour(juce::Colour(0xff8e9bad));
-        g.setFont(juce::Font(juce::FontOptions(9.0f).withStyle("Bold")));
-        g.drawText("GUITAR:",   8,   5, 40, 24, juce::Justification::centredLeft, false);
-        g.setColour(juce::Colour(0xffe0b458));
-        g.drawText("ACOUSTIC:", 188, 5, 50, 24, juce::Justification::centredLeft, false);
-        g.setColour(juce::Colour(0xffb8c4d4));
-        g.drawText("BASS:",     378, 5, 34, 24, juce::Justification::centredLeft, false);
+        // Clean Logic Pro Segmented Amp Switcher Tray (no cluttered category prefixes)
+        const juce::Rectangle<float> segTray(14.0f, 4.0f, 545.0f, 26.0f);
+        g.setColour(juce::Colour(0xff13161c));
+        g.fillRoundedRectangle(segTray, 6.0f);
+        g.setColour(juce::Colour(0xff2d3340));
+        g.drawRoundedRectangle(segTray, 6.0f, 1.0f);
 
-        // Top context bar status readout & pilot lamp
-        g.setColour(juce::Colour(0xff13171d));
-        g.fillRoundedRectangle(504.0f, 5.0f, 300.0f, 24.0f, 5.0f);
+        // Top context bar status readout & pilot lamp (Logic LCD style)
+        g.setColour(juce::Colour(0xff11141a));
+        g.fillRoundedRectangle(572.0f, 4.0f, 234.0f, 26.0f, 6.0f);
         g.setColour(juce::Colour(0xff2c3442));
-        g.drawRoundedRectangle(504.0f, 5.0f, 300.0f, 24.0f, 5.0f, 1.0f);
+        g.drawRoundedRectangle(572.0f, 4.0f, 234.0f, 26.0f, 6.0f, 1.0f);
 
         static constexpr const char* kVoicingNames[6]   = { "CLEAN", "PUSHED", "CRUNCH", "LEAD", "BROWN", "ACOUSTIC" };
         static constexpr const char* kPwrNames[4]       = { "STANDBY", "0.5W", "HALF (50W)", "MAX (100W)" };
@@ -911,7 +1087,14 @@ public:
         static constexpr const char* kBassShapeNames[4] = { "OFF", "MID SCOOP", "BRIGHT", "WIDE" };
 
         juce::String defaultStatus;
-        if (cachedAmpModel == 0)
+        if (namTabActive)
+        {
+            const bool namOn = (audioProcessor.getAPVTS().getRawParameterValue("nam_enabled")->load(std::memory_order_relaxed) >= 0.5f);
+            const auto modelName = audioProcessor.getNamModelName();
+            defaultStatus = "NEURAL AMP MODELER  |  " + (modelName.isNotEmpty() ? modelName : juce::String("NO CAPTURE"));
+            juce::ignoreUnused(namOn);
+        }
+        else if (cachedAmpModel == 0)
         {
             defaultStatus = "KATANA ARTIST GEN 3  |  " + juce::String(kVoicingNames[cachedVoicing])
                           + (cachedVariation ? " [VAR]" : "") + (cachedBloom ? " [BLOOM]" : "")
@@ -941,17 +1124,25 @@ public:
         }
 
         g.setColour(juce::Colour(0xffdfe8f5));
-        g.setFont(juce::Font(juce::FontOptions(9.8f).withStyle("Bold")));
+        g.setFont(juce::Font(juce::FontOptions(9.4f).withStyle("Bold")));
         g.drawFittedText(liveReadoutText.isNotEmpty() ? liveReadoutText : defaultStatus,
-                         508, 5, 292, 24, juce::Justification::centred, 1, 0.82f);
+                         578, 5, 222, 24, juce::Justification::centred, 1, 0.80f);
 
-        drawPilotJewel(g, 820.0f, 17.0f, cachedAmpEnabled,
-                       cachedAmpModel == 0 ? juce::Colour(0xffff3826)
+        const bool pilotOn = namTabActive
+            ? (audioProcessor.getAPVTS().getRawParameterValue("nam_enabled")->load(std::memory_order_relaxed) >= 0.5f)
+            : cachedAmpEnabled;
+        drawPilotJewel(g, 820.0f, 17.0f, pilotOn,
+                       namTabActive        ? juce::Colour(0xff38b6ff)
+                     : cachedAmpModel == 0 ? juce::Colour(0xffff3826)
                      : cachedAmpModel == 4 ? juce::Colour(0xff52e39c)
                      : cachedAmpModel >= 2 ? juce::Colour(0xffffb638)
                                            : juce::Colour(0xffff7828));
 
-        if (cachedAmpModel == 0)
+        if (namTabActive)
+        {
+            paintNeuralAmpRack(g);
+        }
+        else if (cachedAmpModel == 0)
         {
             g.setColour(juce::Colours::white);
             g.drawImage(katanaComboCache,
@@ -1454,139 +1645,28 @@ private:
 
     void paintLowerCabinetAndRoutingSection(juce::Graphics& g) const
     {
-        // Translucent dark lower panel over grille cloth (leaves BOSS 刀 crest uncovered at y=220..356)
-        const juce::Rectangle<float> lowerPanel(28.0f, 366.0f, 924.0f, 250.0f);
-        g.setColour(juce::Colour(0xdc11151c));
-        g.fillRoundedRectangle(lowerPanel, 10.0f);
+        // Clean, compact single-row Speaker Cabinet & IR bar at bottom (leaves amp & grille completely clean)
+        const juce::Rectangle<float> lowerPanel(28.0f, 562.0f, 924.0f, 54.0f);
+        g.setColour(juce::Colour(0xe211151c));
+        g.fillRoundedRectangle(lowerPanel, 9.0f);
         g.setColour(juce::Colour(0x884a5568));
-        g.drawRoundedRectangle(lowerPanel, 10.0f, 1.3f);
+        g.drawRoundedRectangle(lowerPanel, 9.0f, 1.2f);
 
         g.setColour(juce::Colour(0xffe6edf7));
-        g.setFont(juce::Font(juce::FontOptions(11.2f).withStyle("Bold")));
-        g.drawText("CABINET & ZERO-LATENCY IR STAGE  (GUITAR 12\" / USER .WAV / ACOUSTIC FRFR / BASS 1x15 & 4x10)",
-                   42, 376, 616, 16, juce::Justification::centredLeft, false);
+        g.setFont(juce::Font(juce::FontOptions(11.0f).withStyle("Bold")));
+        g.drawText("SPEAKER CABINET & IR", 44, 581, 148, 16, juce::Justification::centredLeft, false);
 
-        static constexpr const char* kCabTitles[7] = {
-            "1x12 Waza Speaker",
-            "2x12 JC-120 Bright",
-            "4x12 Vintage V30",
-            "USER IR (.wav)",
-            "Acoustic Full-Range (FRFR)",
-            "1x15 Vintage Bass",
-            "4x10 Modern Bass"
-        };
-        static constexpr const char* kCabSubs[7] = {
-            "Katana Artist Waza G12W  |  Blues / Crunch",
-            "Stereo silver-cone clarity  |  80s Clean / Chorus",
-            "Tight low-end & 2.5 kHz bite  |  Lead / Brown",
-            "Zero-latency custom impulse response loader",
-            "Extended flat 42 Hz - 16 kHz coaxial tweeter",
-            "Deep 40-75 Hz fundamental weight & warm punch",
-            "Fast 4x10 transient snap & studio tweeter air"
-        };
-
-        for (int c = 0; c < 7; ++c)
-        {
-            const auto cardRect = getCabCardRect(c).toFloat();
-            const bool selected = (cachedCabModel == c);
-            const bool active   = selected && cachedCabEnabled;
-            const bool isFrfr   = (c == 4);
-            const bool isBass   = (c == 5 || c == 6);
-
-            const juce::Colour selTop = isFrfr ? juce::Colour(0xee3b2d18)
-                                      : isBass ? juce::Colour(0xee1c342b)
-                                               : juce::Colour(0xee253347);
-            const juce::Colour selBot = isFrfr ? juce::Colour(0xee261c0e)
-                                      : isBass ? juce::Colour(0xee12241d)
-                                               : juce::Colour(0xee192331);
-            const juce::Colour actBdr = isFrfr ? juce::Colour(0xffffc14d)
-                                      : isBass ? juce::Colour(0xff42e398)
-                                               : juce::Colour(0xff47c4ff);
-
-            juce::ColourGradient cg(
-                selected ? selTop : juce::Colour(0xd8181c24),
-                cardRect.getX(), cardRect.getY(),
-                selected ? selBot : juce::Colour(0xd811141a),
-                cardRect.getX(), cardRect.getBottom(),
-                false);
-            g.setGradientFill(cg);
-            g.fillRoundedRectangle(cardRect, 7.0f);
-
-            g.setColour(active ? actBdr : (selected ? juce::Colour(0xff7b8da6) : juce::Colour(0xff2f3643)));
-            g.drawRoundedRectangle(cardRect, 7.0f, selected ? 1.8f : 1.0f);
-
-            drawCabIcon(g, cardRect.getX() + 6.0f, cardRect.getY() + 9.0f, c, active);
-
-            const int textX = static_cast<int>(cardRect.getX()) + (c >= 4 ? 48 : 54);
-            const int textW = static_cast<int>(cardRect.getWidth()) - (c >= 4 ? 52 : 60);
-
-            g.setColour(selected ? juce::Colours::white : juce::Colour(0xffd0d8e4));
-            g.setFont(juce::Font(juce::FontOptions(c >= 4 ? 10.2f : 11.0f).withStyle("Bold")));
-            g.drawFittedText(kCabTitles[c],
-                             textX,
-                             static_cast<int>(cardRect.getY()) + 5,
-                             textW,
-                             14,
-                             juce::Justification::centredLeft,
-                             1,
-                             0.85f);
-
-            g.setColour(selected ? (isFrfr ? juce::Colour(0xfff0d08c) : isBass ? juce::Colour(0xff9ee8c4) : juce::Colour(0xffa8c5e6))
-                                 : juce::Colour(0xff848f9e));
-            g.setFont(juce::Font(juce::FontOptions(c >= 4 ? 8.8f : 9.4f)));
-            g.drawFittedText(kCabSubs[c],
-                             textX,
-                             static_cast<int>(cardRect.getY()) + 20,
-                             textW,
-                             13,
-                             juce::Justification::centredLeft,
-                             1,
-                             0.82f);
-
-            if (c == 3)
-            {
-                const juce::String irText = cachedIrName.isNotEmpty()
-                                                ? ("IR: " + cachedIrName)
-                                                : "No .wav loaded (1x12 Waza fallback)";
-                g.setColour(cachedIrName.isNotEmpty() ? juce::Colour(0xff7cf2b0) : juce::Colour(0xff8f99a8));
-                g.setFont(juce::Font(juce::FontOptions(9.0f).withStyle("Bold")));
-                g.drawFittedText(irText,
-                                 textX,
-                                 static_cast<int>(cardRect.getBottom()) - 19,
-                                 textW - 80,
-                                 13,
-                                 juce::Justification::centredLeft,
-                                 1,
-                                 0.80f);
-            }
-            else
-            {
-                g.setColour(active ? actBdr : juce::Colour(0xff636d7c));
-                g.setFont(juce::Font(juce::FontOptions(8.5f).withStyle("Bold")));
-                g.drawFittedText(selected ? (cachedCabEnabled ? "ACTIVE CAB" : "SELECTED (BYPASSED)") : "CLICK TO SELECT",
-                                 textX,
-                                 static_cast<int>(cardRect.getBottom()) - 18,
-                                 textW,
-                                 12,
-                                 juce::Justification::centredLeft,
-                                 1,
-                                 0.85f);
-            }
-        }
-
-        g.setColour(juce::Colour(0xffdce4f0));
-        g.setFont(juce::Font(juce::FontOptions(10.2f).withStyle("Bold")));
-        g.drawText("LOW CUT (12 dB)",  672, 412, 114, 13, juce::Justification::centred, false);
-        g.drawText("HIGH CUT (12 dB)", 814, 412, 114, 13, juce::Justification::centred, false);
+        g.setColour(juce::Colour(0xff9eb0c7));
+        g.setFont(juce::Font(juce::FontOptions(8.6f).withStyle("Bold")));
+        g.drawText("LOW CUT",  714, 574, 54, 12, juce::Justification::centredRight, false);
+        g.drawText("HIGH CUT", 820, 574, 56, 12, juce::Justification::centredRight, false);
 
         g.setColour(juce::Colour(0xff7ec8ff));
-        g.setFont(juce::Font(juce::FontOptions(10.0f).withStyle("Bold")));
+        g.setFont(juce::Font(juce::FontOptions(9.2f).withStyle("Bold")));
         g.drawText(juce::String(juce::roundToInt(cachedLowCutHz)) + " Hz",
-                   672, 490, 114, 13, juce::Justification::centred, false);
+                   714, 589, 54, 12, juce::Justification::centredRight, false);
         g.drawText(juce::String(cachedHighCutHz * 0.001f, 1) + " kHz",
-                   814, 490, 114, 13, juce::Justification::centred, false);
-
-        drawSignalFlowDiagram(g, { 666.0f, 512.0f, 276.0f, 92.0f });
+                   820, 589, 56, 12, juce::Justification::centredRight, false);
     }
 
     static void drawPanelLedButton(juce::Graphics& g, float cx, float cy, bool isOn,
@@ -1643,20 +1723,315 @@ private:
         addAndMakeVisible(slider);
     }
 
-    static void styleTabButton(juce::TextButton& btn, bool active, int group = 0)
+    static void styleTabButton(juce::TextButton& btn, bool active, int /*group*/ = 0)
     {
         btn.setWantsKeyboardFocus(false);
         btn.setMouseCursor(juce::MouseCursor::PointingHandCursor);
-        const juce::Colour activeBg = (group == 1) ? juce::Colour(0xff8c5e1a)
-                                    : (group == 2) ? juce::Colour(0xff235442)
-                                                   : juce::Colour(0xff2c5d8f);
-        const juce::Colour offText  = (group == 1) ? juce::Colour(0xffd8be8a)
-                                    : (group == 2) ? juce::Colour(0xff9ccdb8)
-                                                   : juce::Colour(0xff9aa5b5);
         btn.setColour(juce::TextButton::buttonColourId,
-                      active ? activeBg : juce::Colour(0xff1b1f27));
+                      active ? juce::Colour(0xff2c6ef2) : juce::Colour(0x00000000));
         btn.setColour(juce::TextButton::textColourOffId,
-                      active ? juce::Colours::white : offText);
+                      active ? juce::Colours::white : juce::Colour(0xff9aa5b5));
+    }
+
+    void paintNeuralAmpRack(juce::Graphics& g) const
+    {
+        // Outer GATEWAY rounded matte-black chassis
+        const juce::Rectangle<float> rack(14.0f, 34.0f, 952.0f, 322.0f);
+        juce::ColourGradient rackGrad(juce::Colour(0xff191c22), rack.getX(), rack.getY(),
+                                      juce::Colour(0xff0f1116), rack.getX(), rack.getBottom(), false);
+        g.setGradientFill(rackGrad);
+        g.fillRoundedRectangle(rack, 16.0f);
+        g.setColour(juce::Colour(0xff343b48));
+        g.drawRoundedRectangle(rack, 16.0f, 1.5f);
+        g.setColour(juce::Colour(0x44000000));
+        g.drawRoundedRectangle(rack.reduced(2.0f), 14.5f, 1.0f);
+
+        // Horizontal divider above the 2-row file browser
+        g.setColour(juce::Colour(0xff0c0e12));
+        g.drawHorizontalLine(258, rack.getX() + 42.0f, rack.getRight() - 42.0f);
+        g.setColour(juce::Colour(0x20ffffff));
+        g.drawHorizontalLine(259, rack.getX() + 42.0f, rack.getRight() - 42.0f);
+
+        // Top wide sans-serif title ("NEURAL AMP MODELER")
+        g.setColour(juce::Colour(0xffeef3fa));
+        g.setFont(juce::Font(juce::FontOptions(17.5f).withStyle("Bold")));
+        g.drawText("N E U R A L   A M P   M O D E L E R", 100, 44, 780, 24, juce::Justification::centred, false);
+
+        // Subtle horizontal hairline below title & above EQ knobs
+        g.setColour(juce::Colour(0x28ffffff));
+        g.drawHorizontalLine(74, 148.0f, 846.0f);
+        g.drawHorizontalLine(200, 386.0f, 680.0f);
+
+        // Left & Right vertical segmented blue VU meters
+        auto drawVertMeter = [&](float mx, float levelLin)
+        {
+            const juce::Rectangle<float> slot(mx, 66.0f, 14.0f, 252.0f);
+            g.setColour(juce::Colour(0xff07090d));
+            g.fillRoundedRectangle(slot, 4.0f);
+            g.setColour(juce::Colour(0xff2a303b));
+            g.drawRoundedRectangle(slot, 4.0f, 1.0f);
+
+            const float db = juce::Decibels::gainToDecibels(std::max(1e-5f, levelLin), -60.0f);
+            const float norm = juce::jlimit(0.0f, 1.0f, (db + 54.0f) / 54.0f);
+            constexpr int kSegs = 36;
+            const int litCount = juce::roundToInt(norm * static_cast<float>(kSegs));
+            const float segH = (slot.getHeight() - 10.0f) / static_cast<float>(kSegs);
+            for (int i = 0; i < kSegs; ++i)
+            {
+                const float sy = slot.getBottom() - 6.0f - static_cast<float>(i + 1) * segH;
+                const bool lit = (i < litCount);
+                g.setColour(lit ? juce::Colour(0xff5a8dff) : juce::Colour(0x145a8dff));
+                g.fillRect(slot.getX() + 3.0f, sy, slot.getWidth() - 6.0f, std::max(2.0f, segH - 2.0f));
+            }
+        };
+        drawVertMeter(36.0f,  audioProcessor.getNamInputLevelLinear());
+        drawVertMeter(930.0f, audioProcessor.getNamOutputLevelLinear());
+
+        // 6 Knob labels & live numeric values underneath
+        const auto& apvts = audioProcessor.getAPVTS();
+        auto rd = [&apvts](const char* id, float def) noexcept -> float
+        {
+            if (const auto* p = apvts.getRawParameterValue(id))
+                return p->load(std::memory_order_relaxed);
+            return def;
+        };
+
+        struct KnobSpec { int cx; const char* title; juce::String val; };
+        const KnobSpec specs[6] = {
+            { 165, "Input",     juce::String(rd("nam_input_db", 0.0f), 1) + " dB" },
+            { 287, "Threshold", juce::String(rd("nam_gate_threshold", -80.0f), 1) + " dB" },
+            { 409, "Bass",      juce::String(rd("nam_bass", 5.0f), 1) },
+            { 531, "Middle",    juce::String(rd("nam_mid", 5.0f), 1) },
+            { 653, "Treble",    juce::String(rd("nam_treble", 5.0f), 1) },
+            { 775, "Output",    juce::String(rd("nam_output_db", 0.0f), 1) + " dB" }
+        };
+        for (const auto& sp : specs)
+        {
+            g.setColour(juce::Colour(0xffdfe6f2));
+            g.setFont(juce::Font(juce::FontOptions(11.5f)));
+            g.drawText(sp.title, sp.cx - 46, 82, 92, 16, juce::Justification::centred, false);
+            g.setColour(juce::Colour(0xffcfd8e6));
+            g.setFont(juce::Font(juce::FontOptions(11.2f)));
+            g.drawText(sp.val, sp.cx - 46, 178, 92, 16, juce::Justification::centred, false);
+        }
+
+        // Toggle labels under the 2 pill switches
+        g.setColour(juce::Colour(0xffdfe6f2));
+        g.setFont(juce::Font(juce::FontOptions(11.2f)));
+        g.drawText("Noise Gate", 241, 228, 92, 16, juce::Justification::centred, false);
+        g.drawText("EQ",         485, 228, 92, 16, juce::Justification::centred, false);
+
+        // Row 1 Amp icon (left of .nam bar) & Row 2 IR waveform icon (left of IR bar)
+        g.setColour(juce::Colour(0xffb8c4d4));
+        g.drawRoundedRectangle(124.0f, 276.0f, 34.0f, 16.0f, 2.5f, 1.3f);
+        for (int k = 0; k < 4; ++k)
+            g.fillEllipse(129.0f + static_cast<float>(k) * 6.5f, 282.0f, 3.0f, 3.0f);
+
+        // Waveform icon for IR row
+        for (int b = 0; b < 7; ++b)
+        {
+            static constexpr float kH[7] = { 4.0f, 9.0f, 16.0f, 11.0f, 14.0f, 7.0f, 4.0f };
+            const float bx = 127.0f + static_cast<float>(b) * 4.2f;
+            const float bh = kH[b];
+            g.fillRect(bx, 316.0f - bh * 0.5f, 2.0f, bh);
+        }
+    }
+
+    void stepNamCapture(int delta)
+    {
+        auto namFiles = BossBD2Sim::ResourcePaths::findAllNamFiles(false);
+        if (namFiles.isEmpty())
+            return;
+
+        const auto curName = audioProcessor.getNamModelName();
+        int curIdx = 0;
+        for (int i = 0; i < namFiles.size(); ++i)
+        {
+            if (namFiles.getReference(i).getFileNameWithoutExtension() == curName)
+            {
+                curIdx = i;
+                break;
+            }
+        }
+        const int nextIdx = (curIdx + delta + namFiles.size()) % namFiles.size();
+        if (audioProcessor.loadNamModel(namFiles.getReference(nextIdx)))
+        {
+            if (auto* p = audioProcessor.getAPVTS().getParameter("nam_enabled"))
+                p->setValueNotifyingHost(1.0f);
+            syncFromProcessor(true);
+        }
+    }
+
+    void openLoadNamDialog()
+    {
+        juce::File startDir = BossBD2Sim::ResourcePaths::getWritableNamPresetsDir();
+        if (!startDir.isDirectory())
+            startDir = BossBD2Sim::ResourcePaths::getFactoryNamDir();
+
+        namChooser = std::make_unique<juce::FileChooser>(
+            "Load Neural Amp Modeler (.nam)", startDir, "*.nam");
+        juce::Component::SafePointer<AmpCabPanelComponent> safeThis(this);
+        namChooser->launchAsync(
+            juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+            [safeThis](const juce::FileChooser& fc)
+            {
+                if (safeThis == nullptr)
+                    return;
+                const auto f = fc.getResult();
+                if (f.existsAsFile() && safeThis->audioProcessor.loadNamModel(f))
+                {
+                    if (auto* p = safeThis->audioProcessor.getAPVTS().getParameter("nam_enabled"))
+                        p->setValueNotifyingHost(1.0f);
+                    safeThis->syncFromProcessor(true);
+                }
+            });
+    }
+
+    void showCabLibraryMenu(juce::Component& target)
+    {
+        static constexpr const char* kCabNames[7] = {
+            "1x12 Waza Speaker (Blues / Crunch)",
+            "2x12 JC-120 Bright (80s Clean / Chorus)",
+            "4x12 Vintage V30 (Lead / Brown)",
+            "User IR (.wav)",
+            "Acoustic Full-Range (FRFR)",
+            "1x15 Vintage Bass",
+            "4x10 Modern Bass"
+        };
+
+        juce::PopupMenu menu;
+        menu.addSectionHeader("SPEAKER CABINET & IR LIBRARY");
+        menu.addItem(1, cachedCabEnabled ? "Bypass Cabinet" : "Enable Cabinet", true, cachedCabEnabled);
+        menu.addSeparator();
+        for (int c = 0; c < 7; ++c)
+            menu.addItem(10 + c, kCabNames[c], true, cachedCabModel == c);
+        menu.addSeparator();
+        menu.addItem(50, "Load Custom .wav IR...");
+
+        auto irFiles = BossBD2Sim::ResourcePaths::findAllIrFiles();
+        if (!irFiles.isEmpty())
+        {
+            menu.addSeparator();
+            menu.addSectionHeader("LOCAL .WAV IR FILES");
+            for (int i = 0; i < irFiles.size() && i < 32; ++i)
+            {
+                const auto& f = irFiles.getReference(i);
+                menu.addItem(100 + i, f.getFileNameWithoutExtension(),
+                             true, cachedCabModel == 3 && cachedIrName == f.getFileName());
+            }
+        }
+
+        juce::Component::SafePointer<AmpCabPanelComponent> safeThis(this);
+        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(target),
+                           [safeThis, irFiles](int chosen)
+                           {
+                               if (safeThis == nullptr || chosen == 0)
+                                   return;
+                               if (chosen == 1)
+                               {
+                                   safeThis->setBoolParam("cab_enabled", !safeThis->cachedCabEnabled);
+                               }
+                               else if (chosen >= 10 && chosen < 17)
+                               {
+                                   const int c = chosen - 10;
+                                   safeThis->setChoiceParam("cab_model", c);
+                                   if (c >= 5)
+                                       safeThis->setFloatParam("cab_low_cut", 35.0f);
+                                   if (!safeThis->cachedCabEnabled)
+                                       safeThis->setBoolParam("cab_enabled", true);
+                               }
+                               else if (chosen == 50)
+                               {
+                                   safeThis->openLoadIrDialog();
+                               }
+                               else if (chosen >= 100)
+                               {
+                                   const int idx = chosen - 100;
+                                   if (idx >= 0 && idx < irFiles.size())
+                                   {
+                                       if (safeThis->audioProcessor.loadUserCabIR(irFiles.getReference(idx)))
+                                       {
+                                           safeThis->setChoiceParam("cab_model", 3);
+                                           safeThis->setBoolParam("cab_enabled", true);
+                                           safeThis->syncFromProcessor(true);
+                                       }
+                                   }
+                               }
+                           });
+    }
+
+    void showNamCapturesMenu()
+    {
+        juce::PopupMenu menu;
+        menu.addSectionHeader("NEURAL AMP MODELER CAPTURES");
+        auto namFiles = BossBD2Sim::ResourcePaths::findAllNamFiles(false);
+
+        if (namFiles.isEmpty())
+        {
+            menu.addItem(1, "No .nam files found", false, false);
+        }
+        else
+        {
+            const auto currentName = audioProcessor.getNamModelName();
+            for (int i = 0; i < namFiles.size() && i < 48; ++i)
+            {
+                const auto& f = namFiles.getReference(i);
+                menu.addItem(100 + i, f.getFileNameWithoutExtension(), true, currentName == f.getFileNameWithoutExtension());
+            }
+        }
+
+        juce::Component::SafePointer<AmpCabPanelComponent> safeThis(this);
+        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(namPresetsBtn),
+                           [safeThis, namFiles](int chosen)
+                           {
+                               if (safeThis == nullptr || chosen < 100)
+                                   return;
+                               const int idx = chosen - 100;
+                               if (idx >= 0 && idx < namFiles.size())
+                               {
+                                   if (safeThis->audioProcessor.loadNamModel(namFiles.getReference(idx)))
+                                   {
+                                       if (auto* p = safeThis->audioProcessor.getAPVTS().getParameter("nam_enabled"))
+                                           p->setValueNotifyingHost(1.0f);
+                                       safeThis->syncFromProcessor(true);
+                                   }
+                               }
+                           });
+    }
+
+    void showAmpModelMenu()
+    {
+        juce::PopupMenu menu;
+        menu.addSectionHeader("GUITAR AMPS");
+        menu.addItem(1, "Boss Katana Artist Gen 3", true, !namTabActive && cachedAmpModel == 0);
+        menu.addItem(2, "Roland Jazz Chorus JC-120", true, !namTabActive && cachedAmpModel == 1);
+        menu.addSectionHeader("ACOUSTIC AMPS");
+        menu.addItem(3, "Boss AC-22LX Acoustic", true, !namTabActive && cachedAmpModel == 2);
+        menu.addItem(4, "Boss Acoustic Singer Pro", true, !namTabActive && cachedAmpModel == 3);
+        menu.addSectionHeader("BASS AMPS");
+        menu.addItem(5, "Boss Katana-Bass", true, !namTabActive && cachedAmpModel == 4);
+        menu.addSectionHeader("NEURAL CAPTURE");
+        menu.addItem(6, "Neural Amp Modeler (NAM)", true, namTabActive);
+
+        juce::Component::SafePointer<AmpCabPanelComponent> safeThis(this);
+        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(ampModelSelectBtn),
+                           [safeThis](int choice)
+                           {
+                               if (safeThis == nullptr || choice <= 0)
+                                   return;
+                               if (choice == 6)
+                               {
+                                   safeThis->namTabActive = true;
+                                   safeThis->syncFromProcessor(true);
+                                   safeThis->resized();
+                                   safeThis->repaint();
+                               }
+                               else
+                               {
+                                   safeThis->namTabActive = false;
+                                   safeThis->selectAmpModel(choice - 1);
+                               }
+                           });
     }
 
     void selectAmpModel(int newModelIdx)
@@ -1687,21 +2062,33 @@ private:
     void setChoiceParam(const char* paramId, int index)
     {
         if (auto* p = audioProcessor.getAPVTS().getParameter(paramId))
+        {
+            p->beginChangeGesture();
             p->setValueNotifyingHost(p->convertTo0to1(static_cast<float>(index)));
+            p->endChangeGesture();
+        }
         syncFromProcessor(true);
     }
 
     void setBoolParam(const char* paramId, bool value)
     {
         if (auto* p = audioProcessor.getAPVTS().getParameter(paramId))
+        {
+            p->beginChangeGesture();
             p->setValueNotifyingHost(value ? 1.0f : 0.0f);
+            p->endChangeGesture();
+        }
         syncFromProcessor(true);
     }
 
     void setFloatParam(const char* paramId, float plainVal)
     {
         if (auto* p = audioProcessor.getAPVTS().getParameter(paramId))
+        {
+            p->beginChangeGesture();
             p->setValueNotifyingHost(p->convertTo0to1(plainVal));
+            p->endChangeGesture();
+        }
         syncFromProcessor(true);
     }
 
@@ -1786,87 +2173,162 @@ private:
         }
     }
 
-    static void drawCabIcon(juce::Graphics& g, float x, float y, int cabType, bool active)
+    static void drawCabIcon(juce::Graphics& g, float x, float y, float w, float h, int cabType, bool active)
     {
-        const juce::Rectangle<float> box(x, y, 40.0f, 40.0f);
-        g.setColour(juce::Colour(0xff0f1217));
-        g.fillRoundedRectangle(box, 5.0f);
-        g.setColour(active ? juce::Colour(0xff58c8ff) : juce::Colour(0xff495363));
-        g.drawRoundedRectangle(box, 5.0f, 1.3f);
+        const juce::Rectangle<float> box(x, y, w, h);
 
-        const juce::Colour coneCol = active ? juce::Colour(0xff9adfff) : juce::Colour(0xff778396);
-        g.setColour(coneCol);
+        auto drawSpeakerCone = [&](float cx, float cy, float r, juce::Colour surroundCol, juce::Colour coneCol, juce::Colour capCol)
+        {
+            g.setColour(surroundCol);
+            g.fillEllipse(cx - r, cy - r, r * 2.0f, r * 2.0f);
+            g.setColour(coneCol);
+            g.fillEllipse(cx - r * 0.82f, cy - r * 0.82f, r * 1.64f, r * 1.64f);
+            g.setColour(juce::Colour(0x33000000));
+            g.drawEllipse(cx - r * 0.58f, cy - r * 0.58f, r * 1.16f, r * 1.16f, 0.8f);
+            g.setColour(capCol);
+            g.fillEllipse(cx - r * 0.30f, cy - r * 0.30f, r * 0.60f, r * 0.60f);
+        };
+
+        auto drawCabinetShell = [&](juce::Colour tolexTop, juce::Colour tolexBot, juce::Colour grilleCol,
+                                    juce::Colour pipingCol, bool chromeCorners, bool slantTop = false)
+        {
+            juce::ColourGradient tg(tolexTop, x, y, tolexBot, x, y + h, false);
+            g.setGradientFill(tg);
+            g.fillRoundedRectangle(box, 4.0f);
+
+            const auto inner = box.reduced(3.5f, 4.0f);
+            g.setColour(grilleCol);
+            g.fillRoundedRectangle(inner, 2.0f);
+
+            g.setColour(juce::Colour(0x16ffffff));
+            for (float gy = inner.getY() + 2.5f; gy < inner.getBottom() - 1.5f; gy += 3.0f)
+                g.drawHorizontalLine(static_cast<int>(gy), inner.getX() + 1.0f, inner.getRight() - 1.0f);
+
+            if (slantTop)
+            {
+                g.setColour(juce::Colour(0x44000000));
+                g.drawHorizontalLine(static_cast<int>(inner.getCentreY() - 1.0f), inner.getX(), inner.getRight());
+            }
+
+            g.setColour(pipingCol);
+            g.drawRoundedRectangle(inner, 2.0f, 1.0f);
+
+            if (chromeCorners)
+            {
+                g.setColour(juce::Colour(0xffcfd8e3));
+                const float cs = 4.5f;
+                g.fillRect(x + 0.5f, y + 0.5f, cs, 1.5f);
+                g.fillRect(x + 0.5f, y + 0.5f, 1.5f, cs);
+                g.fillRect(x + w - cs - 0.5f, y + 0.5f, cs, 1.5f);
+                g.fillRect(x + w - 2.0f, y + 0.5f, 1.5f, cs);
+                g.fillRect(x + 0.5f, y + h - 2.0f, cs, 1.5f);
+                g.fillRect(x + 0.5f, y + h - cs - 0.5f, 1.5f, cs);
+                g.fillRect(x + w - cs - 0.5f, y + h - 2.0f, cs, 1.5f);
+                g.fillRect(x + w - 2.0f, y + h - cs - 0.5f, 1.5f, cs);
+            }
+        };
 
         if (cabType == 0)
         {
-            g.drawEllipse(x + 8.0f, y + 8.0f, 24.0f, 24.0f, 1.6f);
-            g.fillEllipse(x + 16.5f, y + 16.5f, 7.0f, 7.0f);
+            // 1x12 Waza Speaker (Katana Artist Waza G12W open-back style)
+            drawCabinetShell(juce::Colour(0xff232730), juce::Colour(0xff101216),
+                             juce::Colour(0xff181b21), juce::Colour(0xff8e99aa), false);
+            drawSpeakerCone(x + w * 0.5f, y + h * 0.54f, w * 0.31f,
+                            juce::Colour(0xff2b313c), juce::Colour(0xff1e232b), juce::Colour(0xff3a4250));
+            g.setColour(active ? juce::Colour(0xff7ed2ff) : juce::Colour(0xffcfd6e0));
+            g.fillRoundedRectangle(x + w * 0.34f, y + 6.5f, w * 0.32f, 3.5f, 1.0f);
         }
         else if (cabType == 1)
         {
-            g.drawEllipse(x + 4.5f,  y + 12.5f, 14.5f, 14.5f, 1.4f);
-            g.drawEllipse(x + 21.0f, y + 12.5f, 14.5f, 14.5f, 1.4f);
-            g.fillEllipse(x + 10.0f, y + 18.0f, 3.6f, 3.6f);
-            g.fillEllipse(x + 26.5f, y + 18.0f, 3.6f, 3.6f);
+            // 2x12 JC-120 Bright (Roland JC-120 chrome corners + twin silver cones)
+            drawCabinetShell(juce::Colour(0xff22262e), juce::Colour(0xff0f1115),
+                             juce::Colour(0xff16191e), juce::Colour(0xffb8c2d0), true);
+            const float r = w * 0.18f;
+            drawSpeakerCone(x + w * 0.30f, y + h * 0.54f, r,
+                            juce::Colour(0xff4a5260), juce::Colour(0xffb6c2d2), juce::Colour(0xff242830));
+            drawSpeakerCone(x + w * 0.70f, y + h * 0.54f, r,
+                            juce::Colour(0xff4a5260), juce::Colour(0xffb6c2d2), juce::Colour(0xff242830));
+            g.setColour(juce::Colour(0xffe0e6ef));
+            g.fillRect(x + 6.0f, y + 6.5f, 9.0f, 3.0f);
         }
         else if (cabType == 2)
         {
-            for (int r = 0; r < 2; ++r)
-            {
-                for (int c = 0; c < 2; ++c)
-                {
-                    const float sx = x + 6.0f + static_cast<float>(c) * 15.0f;
-                    const float sy = y + 6.0f + static_cast<float>(r) * 15.0f;
-                    g.drawEllipse(sx, sy, 12.5f, 12.5f, 1.2f);
-                    g.fillEllipse(sx + 4.6f, sy + 4.6f, 3.2f, 3.2f);
-                }
-            }
+            // 4x12 Vintage V30 (Classic 1960AV slant 4x12 with cream piping + gold badge)
+            drawCabinetShell(juce::Colour(0xff20232a), juce::Colour(0xff0e1014),
+                             juce::Colour(0xff1c1b18), juce::Colour(0xffd8cdb8), false, true);
+            const float r = w * 0.155f;
+            for (int row = 0; row < 2; ++row)
+                for (int col = 0; col < 2; ++col)
+                    drawSpeakerCone(x + w * (0.31f + static_cast<float>(col) * 0.38f),
+                                    y + h * (0.36f + static_cast<float>(row) * 0.34f),
+                                    r, juce::Colour(0xff2b2926), juce::Colour(0xff1e1d1a), juce::Colour(0xff3b3730));
+            g.setColour(juce::Colour(0xffe0c078));
+            g.fillRoundedRectangle(x + w * 0.32f, y + 5.5f, w * 0.36f, 3.2f, 1.0f);
         }
         else if (cabType == 3)
         {
+            // USER IR (.wav) studio hardware IR loader unit
+            juce::ColourGradient rg(juce::Colour(0xff262c36), x, y, juce::Colour(0xff13171d), x, y + h, false);
+            g.setGradientFill(rg);
+            g.fillRoundedRectangle(box, 4.0f);
+            const auto screen = box.reduced(5.0f, 9.0f);
+            g.setColour(juce::Colour(0xff091118));
+            g.fillRoundedRectangle(screen, 2.5f);
+            g.setColour(active ? juce::Colour(0xff47c4ff) : juce::Colour(0xff3b5266));
+            g.drawRoundedRectangle(screen, 2.5f, 1.0f);
+
             juce::Path wave;
-            wave.startNewSubPath(x + 5.0f, y + 20.0f);
-            wave.lineTo(x + 11.0f, y + 20.0f);
-            wave.lineTo(x + 14.0f, y + 9.0f);
-            wave.lineTo(x + 18.0f, y + 31.0f);
-            wave.lineTo(x + 22.0f, y + 13.0f);
-            wave.lineTo(x + 26.0f, y + 26.0f);
-            wave.lineTo(x + 30.0f, y + 18.0f);
-            wave.lineTo(x + 35.0f, y + 20.0f);
-            g.strokePath(wave, juce::PathStrokeType(1.6f));
+            wave.startNewSubPath(screen.getX() + 3.0f, screen.getCentreY());
+            wave.lineTo(screen.getX() + 8.0f,  screen.getCentreY());
+            wave.lineTo(screen.getX() + 11.0f, screen.getY() + 4.0f);
+            wave.lineTo(screen.getX() + 15.0f, screen.getBottom() - 4.0f);
+            wave.lineTo(screen.getX() + 19.0f, screen.getY() + 7.0f);
+            wave.lineTo(screen.getX() + 23.0f, screen.getBottom() - 7.0f);
+            wave.lineTo(screen.getX() + 27.0f, screen.getCentreY() - 2.0f);
+            wave.lineTo(screen.getRight() - 3.0f, screen.getCentreY());
+            g.setColour(active ? juce::Colour(0xff6ee2ff) : juce::Colour(0xff6b8299));
+            g.strokePath(wave, juce::PathStrokeType(1.5f));
         }
         else if (cabType == 4)
         {
-            // Coaxial Full-Range FRFR Woofer + Dome Tweeter
-            g.setColour(active ? juce::Colour(0xffffcf6e) : juce::Colour(0xff9b8a6d));
-            g.drawEllipse(x + 7.0f, y + 7.0f, 26.0f, 26.0f, 1.6f);
-            g.drawEllipse(x + 13.5f, y + 13.5f, 13.0f, 13.0f, 1.3f);
-            g.fillEllipse(x + 17.5f, y + 17.5f, 5.0f, 5.0f);
+            // Acoustic Full-Range (FRFR) - Warm walnut/wood cabinet + tan woven grille + coaxial tweeter
+            drawCabinetShell(juce::Colour(0xff4a3423), juce::Colour(0xff2b1c11),
+                             juce::Colour(0xff38291d), juce::Colour(0xffd4a559), false);
+            drawSpeakerCone(x + w * 0.5f, y + h * 0.52f, w * 0.30f,
+                            juce::Colour(0xff291f17), juce::Colour(0xff1e1712), juce::Colour(0xffd4a559));
+            g.setColour(active ? juce::Colour(0xffffcf6e) : juce::Colour(0xffb89456));
+            g.fillEllipse(x + w * 0.5f - 3.0f, y + h * 0.52f - 3.0f, 6.0f, 6.0f);
         }
         else if (cabType == 5)
         {
-            // 1x15 Vintage Bass: large 15" heavy woofer cone with deep dustcap
-            g.setColour(active ? juce::Colour(0xff52e39c) : juce::Colour(0xff6b8c7c));
-            g.drawEllipse(x + 5.0f, y + 5.0f, 30.0f, 30.0f, 2.0f);
-            g.drawEllipse(x + 9.0f, y + 9.0f, 22.0f, 22.0f, 1.0f);
-            g.fillEllipse(x + 14.5f, y + 14.5f, 11.0f, 11.0f);
+            // 1x15 Vintage Bass (Ampeg-style grille + large 15" woofer + dual bottom ports)
+            drawCabinetShell(juce::Colour(0xff22262e), juce::Colour(0xff101216),
+                             juce::Colour(0xff252b33), juce::Colour(0xffcfd6e0), true);
+            drawSpeakerCone(x + w * 0.5f, y + h * 0.46f, w * 0.33f,
+                            juce::Colour(0xff181c22), juce::Colour(0xff222830), juce::Colour(0xff4c5b6e));
+            g.setColour(juce::Colour(0xff090b0e));
+            g.fillRoundedRectangle(x + 8.0f, y + h - 9.0f, 9.0f, 3.0f, 1.0f);
+            g.fillRoundedRectangle(x + w - 17.0f, y + h - 9.0f, 9.0f, 3.0f, 1.0f);
         }
         else
         {
-            // 4x10 Modern Bass: 4x10 grid + center horn tweeter
-            g.setColour(active ? juce::Colour(0xff52e39c) : juce::Colour(0xff6b8c7c));
-            for (int r = 0; r < 2; ++r)
-            {
-                for (int c = 0; c < 2; ++c)
-                {
-                    const float sx = x + 5.5f + static_cast<float>(c) * 16.0f;
-                    const float sy = y + 5.5f + static_cast<float>(r) * 16.0f;
-                    g.drawEllipse(sx, sy, 13.0f, 13.0f, 1.3f);
-                    g.fillEllipse(sx + 4.5f, sy + 4.5f, 4.0f, 4.0f);
-                }
-            }
-            g.fillRect(x + 18.0f, y + 18.0f, 4.0f, 4.0f);
+            // 4x10 Modern Bass (Black steel grille + 4x10 cones + center compression horn tweeter)
+            drawCabinetShell(juce::Colour(0xff1e2228), juce::Colour(0xff0d0f13),
+                             juce::Colour(0xff14181e), juce::Colour(0xff42e398), true);
+            const float r = w * 0.145f;
+            for (int row = 0; row < 2; ++row)
+                for (int col = 0; col < 2; ++col)
+                    drawSpeakerCone(x + w * (0.30f + static_cast<float>(col) * 0.40f),
+                                    y + h * (0.34f + static_cast<float>(row) * 0.36f),
+                                    r, juce::Colour(0xff283038), juce::Colour(0xff1b2128), juce::Colour(0xff394652));
+            g.setColour(active ? juce::Colour(0xff52e39c) : juce::Colour(0xff5e756b));
+            g.fillRoundedRectangle(x + w * 0.5f - 4.5f, y + h * 0.5f - 2.5f, 9.0f, 5.0f, 1.0f);
         }
+
+        g.setColour(active ? (cabType == 4 ? juce::Colour(0xffffc14d)
+                            : (cabType >= 5 ? juce::Colour(0xff42e398) : juce::Colour(0xff58c8ff)))
+                           : juce::Colour(0xff3e4756));
+        g.drawRoundedRectangle(box, 4.0f, active ? 1.4f : 1.0f);
     }
 
     void drawSignalFlowDiagram(juce::Graphics& g, juce::Rectangle<float> area) const
@@ -2591,13 +3053,111 @@ private:
     BD2LookAndFeel& lookAndFeel;
     KatanaKnobLookAndFeel katanaLaf;
 
-    juce::TextButton katanaModelBtn     { "KATANA GEN 3" };
-    juce::TextButton jc120ModelBtn      { "JC-120" };
-    juce::TextButton ac22lxModelBtn     { "AC-22LX" };
-    juce::TextButton singerProModelBtn  { "SINGER PRO" };
-    juce::TextButton katanaBassModelBtn { "KATANA-BASS" };
+    juce::TextButton ampModelSelectBtn  { "AMP: Boss Katana Artist Gen 3   v" };
     juce::TextButton ampEnableBtn       { "AMP: ON" };
     juce::TextButton brightBtn          { "BRIGHT: OFF" };
+
+    struct NamKnobLookAndFeel final : public juce::LookAndFeel_V4
+    {
+        void drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height,
+                              float sliderPos, float rotaryStartAngle, float rotaryEndAngle,
+                              juce::Slider&) override
+        {
+            const auto bounds = juce::Rectangle<float>(static_cast<float>(x), static_cast<float>(y),
+                                                       static_cast<float>(width), static_cast<float>(height)).reduced(6.0f);
+            const float r  = std::min(bounds.getWidth(), bounds.getHeight()) * 0.5f;
+            const float cx = bounds.getCentreX();
+            const float cy = bounds.getCentreY();
+            const float angle = rotaryStartAngle + sliderPos * (rotaryEndAngle - rotaryStartAngle);
+
+            // Outer blue arc track & active ring
+            const float arcR = r + 3.5f;
+            juce::Path bgArc;
+            bgArc.addCentredArc(cx, cy, arcR, arcR, 0.0f, rotaryStartAngle, rotaryEndAngle, true);
+            g.setColour(juce::Colour(0x225a8dff));
+            g.strokePath(bgArc, juce::PathStrokeType(2.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+            juce::Path valArc;
+            valArc.addCentredArc(cx, cy, arcR, arcR, 0.0f, rotaryStartAngle, angle, true);
+            g.setColour(juce::Colour(0xff6b9aff));
+            g.strokePath(valArc, juce::PathStrokeType(2.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+            // Dark matte beveled knob body
+            g.setColour(juce::Colour(0x88000000));
+            g.fillEllipse(cx - r, cy - r + 2.0f, r * 2.0f, r * 2.0f);
+            juce::ColourGradient kg(juce::Colour(0xff2c313b), cx, cy - r,
+                                    juce::Colour(0xff101216), cx, cy + r, false);
+            g.setGradientFill(kg);
+            g.fillEllipse(cx - r, cy - r, r * 2.0f, r * 2.0f);
+            g.setColour(juce::Colour(0xff08090c));
+            g.drawEllipse(cx - r, cy - r, r * 2.0f, r * 2.0f, 1.2f);
+            g.setColour(juce::Colour(0x28ffffff));
+            g.drawEllipse(cx - r + 2.5f, cy - r + 2.5f, (r - 2.5f) * 2.0f, (r - 2.5f) * 2.0f, 0.9f);
+
+            // Glowing blue indicator dot
+            const float dotR = r * 0.65f;
+            const float dx = cx + std::sin(angle) * dotR;
+            const float dy = cy - std::cos(angle) * dotR;
+            g.setColour(juce::Colour(0xff7aa8ff));
+            g.fillEllipse(dx - 2.2f, dy - 2.2f, 4.4f, 4.4f);
+        }
+    };
+
+    struct NamPillToggleLookAndFeel final : public juce::LookAndFeel_V4
+    {
+        void drawButtonBackground(juce::Graphics& g, juce::Button& btn, const juce::Colour&,
+                                  bool, bool) override
+        {
+            const auto b = btn.getLocalBounds().toFloat().reduced(1.5f);
+            const bool on = btn.getToggleState();
+            g.setColour(on ? juce::Colour(0xff4d7eff) : juce::Colour(0xff11141a));
+            g.fillRoundedRectangle(b, b.getHeight() * 0.5f);
+            g.setColour(on ? juce::Colour(0xff7ba2ff) : juce::Colour(0xff343c4a));
+            g.drawRoundedRectangle(b, b.getHeight() * 0.5f, 1.1f);
+
+            const float knobD = b.getHeight() - 4.0f;
+            const float kx = on ? (b.getRight() - knobD - 2.0f) : (b.getX() + 2.0f);
+            g.setColour(juce::Colour(0xff1b1f27));
+            g.fillEllipse(kx, b.getY() + 2.0f, knobD, knobD);
+            g.setColour(juce::Colour(0x44ffffff));
+            g.drawEllipse(kx, b.getY() + 2.0f, knobD, knobD, 0.8f);
+        }
+        void drawButtonText(juce::Graphics&, juce::TextButton&, bool, bool) override {}
+    };
+
+    NamKnobLookAndFeel namKnobLaf;
+    NamPillToggleLookAndFeel namPillLaf;
+
+    juce::Slider namInputSlider;
+    juce::Slider namGateThreshSlider;
+    juce::Slider namBassSlider;
+    juce::Slider namMidSlider;
+    juce::Slider namTrebleSlider;
+    juce::Slider namOutputSlider;
+    juce::TextButton namGateToggleBtn { "" };
+    juce::TextButton namEqToggleBtn   { "" };
+    juce::TextButton namEnableBtn     { "" };
+    juce::TextButton namLoadBtn       { "D" };
+    juce::TextButton namPrevBtn       { "<" };
+    juce::TextButton namNextBtn       { ">" };
+    juce::TextButton namPresetsBtn    { "Select .nam..." };
+    juce::TextButton namClearBtn      { "X" };
+    juce::TextButton namIrLoadBtn     { "D" };
+    juce::TextButton namIrPrevBtn     { "<" };
+    juce::TextButton namIrNextBtn     { ">" };
+    juce::TextButton namIrSelectBtn   { "Select IR..." };
+    juce::TextButton namOpenFolderBtn { "O" };
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> namInputAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> namGateThreshAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> namBassAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> namMidAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> namTrebleAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> namOutputAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> namGateAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> namEqAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> namEnableAttachment;
+    std::unique_ptr<juce::FileChooser> namChooser;
+    bool namTabActive = false;
 
     juce::Slider ampTypeSlider;
     juce::Slider gainSlider;
@@ -2622,8 +3182,9 @@ private:
 
     juce::Slider lowCutSlider;
     juce::Slider highCutSlider;
-    juce::TextButton cabEnableBtn { "CAB: OFF" };
-    juce::TextButton fxLoopBtn    { "FX LOOP: OFF" };
+    juce::TextButton cabEnableBtn  { "CAB: OFF" };
+    juce::TextButton cabLibraryBtn { "CAB LIBRARY" };
+    juce::TextButton fxLoopBtn     { "FX LOOP: OFF" };
     juce::TextButton loadIrBtn    { "Load .wav" };
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> ampEnableAttachment;

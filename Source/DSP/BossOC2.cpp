@@ -12,13 +12,16 @@ void BossOC2::prepare(double sampleRate, int /*maxBlockSize*/, int numChannels)
     currentNumChannels = juce::jlimit(1, 2, numChannels);
 
     detectHp.setHighPass(currentSampleRate, 30.0, 0.707);
-    detectLp.setLowPass(currentSampleRate, 220.0, 0.707);
-    oct1PostLp.setLowPass(currentSampleRate, 320.0, 0.707);
-    oct2PostLp.setLowPass(currentSampleRate, 180.0, 0.707);
+    detectLp.setLowPass(currentSampleRate, 240.0, 0.707);
+    oct1PostLp.setLowPass(currentSampleRate, 260.0, 0.707);
+    oct1PostLp2.setLowPass(currentSampleRate, 260.0, 0.707);
+    oct2PostLp.setLowPass(currentSampleRate, 145.0, 0.707);
+    oct2PostLp2.setLowPass(currentSampleRate, 145.0, 0.707);
+    subOutHp.setHighPass(currentSampleRate, 24.0, 0.707);
 
     envAtkCoeff   = std::exp(-1.0f / static_cast<float>(currentSampleRate * 0.003));
     envRelCoeff   = std::exp(-1.0f / static_cast<float>(currentSampleRate * 0.045));
-    minHalfPeriod = std::max(4, static_cast<int>(currentSampleRate / 900.0));
+    minHalfPeriod = std::max(4, static_cast<int>(currentSampleRate / 700.0));
 
     for (auto* sm : { &directSm, &oct1Sm, &oct2Sm })
         sm->reset(currentSampleRate, 0.020);
@@ -32,10 +35,12 @@ void BossOC2::reset()
     detectHp.reset();
     detectLp.reset();
     oct1PostLp.reset();
+    oct1PostLp2.reset();
     oct2PostLp.reset();
+    oct2PostLp2.reset();
+    subOutHp.reset();
 
     envFollower    = 0.0f;
-    prevDetect     = 0.0f;
     prevPositive   = false;
     oct1Flip       = false;
     oct2Flip       = false;
@@ -92,9 +97,11 @@ void BossOC2::process(juce::AudioBuffer<float>& buffer)
         detectHp.reset();
         detectLp.reset();
         oct1PostLp.reset();
+        oct1PostLp2.reset();
         oct2PostLp.reset();
+        oct2PostLp2.reset();
+        subOutHp.reset();
         envFollower    = 0.0f;
-        prevDetect     = 0.0f;
         prevPositive   = false;
         samplesSinceZc = 0;
         wasBypassed    = false;
@@ -114,33 +121,36 @@ void BossOC2::process(juce::AudioBuffer<float>& buffer)
         const float inR  = (ch1 != nullptr) ? ch1[i] : inL;
         const float mono = (ch1 != nullptr) ? 0.5f * (inL + inR) : inL;
 
-        // 1. Pre-filter ~220 Hz + envelope follower
+        // 1. Pre-filter ~240 Hz + envelope follower
         const float filtered = detectLp.process(detectHp.process(mono));
         const float absSig   = std::abs(filtered);
         const float coeff    = (absSig > envFollower) ? envAtkCoeff : envRelCoeff;
         envFollower          = coeff * envFollower + (1.0f - coeff) * absSig;
 
-        // 2. Monophonic zero-crossing divider (/2 and /4) with hysteresis
+        // 2. Monophonic zero-crossing divider (/2 and /4) with Schmitt-trigger hysteresis
         ++samplesSinceZc;
-        const bool isPos = (filtered >= 0.0f);
-        if (isPos && !prevPositive && samplesSinceZc >= minHalfPeriod && envFollower > 0.0015f)
+        const float schmitt = std::max(0.0005f, envFollower * 0.06f);
+        if (!prevPositive && filtered > schmitt && samplesSinceZc >= minHalfPeriod && envFollower > 0.0015f)
         {
-            oct1Flip = !oct1Flip;
+            prevPositive = true;
+            oct1Flip     = !oct1Flip;
             if (oct1Flip)
                 oct2Flip = !oct2Flip;
             samplesSinceZc = 0;
         }
-        prevPositive = isPos;
-        prevDetect   = filtered;
+        else if (prevPositive && filtered < -schmitt)
+        {
+            prevPositive = false;
+        }
 
-        // 3. Envelope-modulated square waves shaped through warm analog LPFs
+        // 3. Envelope-modulated square waves shaped through 4th-order analog LPFs + 24 Hz HPF
         const float envAmp  = envFollower * 1.45f;
         const float rawOct1 = (oct1Flip ? 1.0f : -1.0f) * envAmp;
         const float rawOct2 = (oct2Flip ? 1.0f : -1.0f) * envAmp;
 
-        const float oct1Sig = oct1PostLp.process(rawOct1) * (oct1Lvl * 1.35f);
-        const float oct2Sig = oct2PostLp.process(rawOct2) * (oct2Lvl * 1.35f);
-        const float subSum  = oct1Sig + oct2Sig;
+        const float oct1Sig = oct1PostLp2.process(oct1PostLp.process(rawOct1)) * (oct1Lvl * 1.25f);
+        const float oct2Sig = oct2PostLp2.process(oct2PostLp.process(rawOct2)) * (oct2Lvl * 1.25f);
+        const float subSum  = subOutHp.process(oct1Sig + oct2Sig);
 
         const float wetL = inL * dirLvl + subSum;
         ch0[i]           = inL + wetMix * (wetL - inL);

@@ -39,6 +39,11 @@ ModularPedalboard::ModularPedalboard()
     ceb3Pedal = create.template operator()<BossCEB3>(PedalID::CEB3);
     ns1xPedal = create.template operator()<BossNS1X>(PedalID::NS1X);
     ge7Pedal  = create.template operator()<BossGE7>(PedalID::GE7);
+    ir2Pedal   = create.template operator()<BossIR2>(PedalID::IR2);
+    ir200Pedal = create.template operator()<BossIR200>(PedalID::IR200);
+    od1Pedal  = create.template operator()<BossOD1>(PedalID::OD1);
+    sd1Pedal  = create.template operator()<BossSD1>(PedalID::SD1);
+    sd1wPedal = create.template operator()<BossSD1w>(PedalID::SD1W);
     if (ns1xPedal != nullptr)
         ns1xPedal->setExternalKey(&keyInputBuffer);
 }
@@ -149,13 +154,18 @@ void ModularPedalboard::processSlotConfiguration(
 {
     // FX LOOP Off : Row 1 (0..3) -> Row 2 (4..7) -> Preamp -> Power Amp -> Cab
     // FX LOOP Row2: Row 1 (0..3) -> Preamp -> Row 2 (4..7) -> Power Amp -> Cab
-    const bool loop = (activeLoopMode == 1);
+    const bool loop       = (activeLoopMode == 1);
+    const bool namMounted = (std::find(slots.begin(), slots.end(), PedalID::NAM) != slots.end());
+    ampStage.setSkipNamInPreamp(namMounted);
+
     for (std::size_t s = 0; s < slots.size(); ++s)
     {
         if (loop && s == 4)
             ampStage.processPreamp(buffer);
 
-        if (auto* pedal = getPedal(slots[s]))
+        if (slots[s] == PedalID::NAM)
+            ampStage.processNamOnly(buffer);
+        else if (auto* pedal = getPedal(slots[s]))
             pedal->process(buffer);
     }
 
@@ -163,6 +173,11 @@ void ModularPedalboard::processSlotConfiguration(
         ampStage.processPreamp(buffer);
 
     ampStage.processPowerAndCab(buffer);
+}
+
+void ModularPedalboard::processNamSolo(juce::AudioBuffer<float>& buffer)
+{
+    ampStage.processNamOnly(buffer);
 }
 
 void ModularPedalboard::resetNewlyMountedPedals(

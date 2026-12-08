@@ -2,6 +2,8 @@
 #include "DSP/BossBassDynamics.h"
 #include "DSP/BossCEB3.h"
 #include "DSP/BossGraphicEQ.h"
+#include "DSP/BossIR2.h"
+#include "DSP/BossIR200.h"
 #include "DSP/BossNS1X.h"
 #include "DSP/BossOC2.h"
 #include "DSP/BossTU3w.h"
@@ -16,6 +18,7 @@
 #include "DSP/BossRV6.h"
 #include "DSP/BossMO2.h"
 #include "DSP/BossDM2w.h"
+#include "DSP/BossOverdrive.h"
 #include "DSP/ModularPedalboard.h"
 #include "DSP/PedalID.h"
 #include "DSP/PedalboardChain.h"
@@ -1672,12 +1675,12 @@ bool testPresetManagerV2()
     auto& apvts = proc.apvts;
     PresetManager pm(apvts, tempDir);
 
-    // 1. Verify exact 164-parameter count + full round-trip XML serialization
+    // 1. Verify exact 199-parameter count + full round-trip XML serialization
     std::vector<juce::String> allIds = PresetManager::getAllMusicalParameterIds();
     allIds.emplace_back("pedalRouting");
-    if (allIds.size() != 164)
+    if (allIds.size() != 199)
     {
-        std::cerr << "[FAIL] PresetManagerV2: expected 164 parameters, got " << allIds.size() << "\n";
+        std::cerr << "[FAIL] PresetManagerV2: expected 199 parameters, got " << allIds.size() << "\n";
         return false;
     }
 
@@ -1826,9 +1829,9 @@ bool testPresetManagerV2()
     chain.prepare(kSampleRate, kBlockSize, 2);
 
     const int numFactory = pm.getNumFactoryPresets();
-    if (numFactory != 33)
+    if (numFactory != 38)
     {
-        std::cerr << "[FAIL] PresetManagerV2: expected 30 factory presets, got " << numFactory << "\n";
+        std::cerr << "[FAIL] PresetManagerV2: expected 38 factory presets, got " << numFactory << "\n";
         return false;
     }
 
@@ -3983,9 +3986,9 @@ bool testStudioUtilitiesSprint33()
         auto& apvts = proc.apvts;
         BossBD2Sim::Presets::PresetManager pm(apvts, tempDir);
 
-        if (pm.getNumFactoryPresets() != 33)
+        if (pm.getNumFactoryPresets() != 38)
         {
-            std::cerr << "[FAIL] StudioUtilitiesSprint33: expected 33 factory presets\n";
+            std::cerr << "[FAIL] StudioUtilitiesSprint33: expected 38 factory presets\n";
             return false;
         }
         if (!pm.loadFactoryPreset(30, true)
@@ -4032,7 +4035,232 @@ bool testStudioUtilitiesSprint33()
     return true;
 }
 
+bool testBossIR2AmpAndCab()
+{
+    BossBD2Sim::DSP::BossIR2 ir2;
+    ir2.prepare(48000.0, 256, 2);
+    ir2.setBypassed(false);
+    ir2.setLevel(0.60f);
+    ir2.setGain(0.55f);
+    ir2.setAmbience(0.30f);
+
+    if (ir2.getLatencySamples() != 0)
+    {
+        std::cerr << "[FAIL] BossIR2: expected 0 latency\n";
+        return false;
+    }
+
+    auto runType = [&](BossBD2Sim::DSP::BossIR2::Type t, bool chB) -> float
+    {
+        ir2.reset();
+        ir2.setType(t);
+        ir2.setChannelB(chB);
+        double sumSq = 0.0;
+        juce::AudioBuffer<float> buf(2, 256);
+        for (int blk = 0; blk < 16; ++blk)
+        {
+            for (int i = 0; i < 256; ++i)
+            {
+                const int n = blk * 256 + i;
+                const float s = 0.25f * std::sin(2.0f * 3.14159265f * 220.0f * static_cast<float>(n) / 48000.0f);
+                buf.setSample(0, i, s);
+                buf.setSample(1, i, s);
+            }
+            ir2.process(buf);
+            for (int i = 0; i < 256; ++i)
+            {
+                const float v = buf.getSample(0, i);
+                if (!std::isfinite(v))
+                    return -1.0f;
+                if (blk >= 8)
+                    sumSq += static_cast<double>(v) * static_cast<double>(v);
+            }
+        }
+        return static_cast<float>(std::sqrt(sumSq / (8.0 * 256.0)));
+    };
+
+    const float rmsCleanA = runType(BossBD2Sim::DSP::BossIR2::Type::Clean, false);
+    const float rmsRfierA = runType(BossBD2Sim::DSP::BossIR2::Type::Rfier, false);
+    const float rmsRfierB = runType(BossBD2Sim::DSP::BossIR2::Type::Rfier, true);
+    if (rmsCleanA <= 0.01f || rmsRfierA <= 0.01f || rmsRfierB <= rmsRfierA)
+    {
+        std::cerr << "[FAIL] BossIR2: unexpected RMS cleanA=" << rmsCleanA << " rfierA=" << rmsRfierA << " rfierB=" << rmsRfierB << "\n";
+        return false;
+    }
+
+    std::cout << "[PASS] BossIR2AmpAndCab (cleanA=" << rmsCleanA << " rfierA=" << rmsRfierA << " rfierB=" << rmsRfierB << ")\n";
+    return true;
+}
+
 } // namespace
+
+static bool testBossOverdriveTriplet()
+{
+    using namespace BossBD2Sim::DSP;
+    bool ok = true;
+
+    BossOD1  od1;
+    BossSD1  sd1;
+    BossSD1w sd1w;
+
+    for (IPedalEffect* p : { static_cast<IPedalEffect*>(&od1),
+                             static_cast<IPedalEffect*>(&sd1),
+                             static_cast<IPedalEffect*>(&sd1w) })
+    {
+        p->prepare(kSampleRate, kBlockSize, 2);
+        ok &= (p->getLatencySamples() == 0);
+    }
+    od1.setBypassed(false);
+    sd1.setBypassed(false);
+    sd1w.setBypassed(false);
+
+    auto makeSine = [](float freqHz, float amp)
+    {
+        juce::AudioBuffer<float> buf(2, kBlockSize);
+        for (int i = 0; i < kBlockSize; ++i)
+        {
+            const float v = amp * std::sin(2.0f * std::numbers::pi_v<float> * freqHz
+                                           * static_cast<float>(i) / static_cast<float>(kSampleRate));
+            buf.setSample(0, i, v);
+            buf.setSample(1, i, v);
+        }
+        return buf;
+    };
+
+    auto rms = [](const juce::AudioBuffer<float>& buf)
+    {
+        double sum = 0.0;
+        const int n = buf.getNumSamples();
+        for (int i = 0; i < n; ++i)
+        {
+            const float v = buf.getSample(0, i);
+            if (!std::isfinite(v))
+                return -1.0f;
+            sum += static_cast<double>(v) * static_cast<double>(v);
+        }
+        return static_cast<float>(std::sqrt(sum / static_cast<double>(n)));
+    };
+
+    // 1. OD-1 overdrive produces finite, boosted signal with Drive > 0
+    od1.setLevel(0.6f);
+    od1.setDrive(0.8f);
+    auto bOd1 = makeSine(440.0f, 0.25f);
+    od1.process(bOd1);
+    const float rOd1 = rms(bOd1);
+    ok &= (rOd1 > 0.05f && rOd1 < 5.0f);
+
+    // 2. SD-1 Tone sweep changes high-frequency energy
+    sd1.setLevel(0.6f);
+    sd1.setDrive(0.65f);
+    sd1.setTone(0.05f);
+    auto bSd1Dark = makeSine(3500.0f, 0.2f);
+    sd1.process(bSd1Dark);
+    const float rSd1Dark = rms(bSd1Dark);
+
+    sd1.reset();
+    sd1.setTone(0.95f);
+    auto bSd1Bright = makeSine(3500.0f, 0.2f);
+    sd1.process(bSd1Bright);
+    const float rSd1Bright = rms(bSd1Bright);
+    ok &= (rSd1Bright > rSd1Dark * 1.15f);
+
+    // 3. SD-1W Standard vs Custom mode produces distinct voicing
+    sd1w.setLevel(0.6f);
+    sd1w.setDrive(0.6f);
+    sd1w.setTone(0.5f);
+    sd1w.setCustomMode(false);
+    auto bStd = makeSine(160.0f, 0.2f);
+    sd1w.process(bStd);
+
+    sd1w.reset();
+    sd1w.setCustomMode(true);
+    auto bCust = makeSine(160.0f, 0.2f);
+    sd1w.process(bCust);
+
+    float diff = 0.0f;
+    for (int i = 0; i < kBlockSize; ++i)
+        diff = std::max(diff, std::abs(bStd.getSample(0, i) - bCust.getSample(0, i)));
+    ok &= (diff > 0.005f);
+
+    // 4. ModularPedalboard mounts OD1, SD1, SD1W
+    ModularPedalboard board;
+    board.prepare(kSampleRate, kBlockSize, 2);
+    ok &= (board.getOD1() != nullptr && board.getSD1() != nullptr && board.getSD1w() != nullptr);
+
+    std::cout << (ok ? "[PASS] " : "[FAIL] ")
+              << "testBossOverdriveTriplet (od1Rms=" << rOd1
+              << ", sd1Dark=" << rSd1Dark << ", sd1Bright=" << rSd1Bright
+              << ", wazaDiff=" << diff << ")\n";
+    return ok;
+}
+
+static bool testBossIR200DualIRAndBass()
+{
+    using namespace BossBD2Sim::DSP;
+    bool ok = true;
+
+    BossIR200 ir200;
+    ir200.prepare(kSampleRate, kBlockSize, 2);
+    ir200.setBypassed(false);
+    ok &= (ir200.getLatencySamples() == 0);
+
+    auto makeTone = [](float freqHz)
+    {
+        juce::AudioBuffer<float> buf(2, kBlockSize);
+        for (int i = 0; i < kBlockSize; ++i)
+        {
+            const float v = 0.25f * std::sin(2.0f * std::numbers::pi_v<float> * freqHz
+                                             * static_cast<float>(i) / static_cast<float>(kSampleRate));
+            buf.setSample(0, i, v);
+            buf.setSample(1, i, v);
+        }
+        return buf;
+    };
+
+    auto rms = [](const juce::AudioBuffer<float>& buf)
+    {
+        double sum = 0.0;
+        for (int i = 0; i < buf.getNumSamples(); ++i)
+        {
+            const float v = buf.getSample(0, i);
+            if (!std::isfinite(v))
+                return -1.0f;
+            sum += static_cast<double>(v) * static_cast<double>(v);
+        }
+        return static_cast<float>(std::sqrt(sum / static_cast<double>(buf.getNumSamples())));
+    };
+
+    // Guitar Amp (Brit Stack) + Dual IR (Celestion V30 + BOSS Natural) + Stereo Out Mode
+    ir200.setAmpType(BossIR200::AmpType::BritishStack);
+    ir200.setCabAModel(148);
+    ir200.setCabBModel(0);
+    ir200.setDualIrMix(0.5f);
+    ir200.setCabOutModeStereo(true);
+    ir200.setAmbienceType(BossIR200::AmbienceType::Hall);
+    auto gtrBuf = makeTone(220.0f);
+    ir200.process(gtrBuf);
+    const float gtrRms = rms(gtrBuf);
+    ok &= (gtrRms > 0.02f && gtrRms < 5.0f);
+
+    // Bass Amp (Concert Bass) + Dual Bass IR (B215 WIDE + B810 A 81)
+    ir200.reset();
+    ir200.setAmpType(BossIR200::AmpType::ConcertBass);
+    ir200.setCabAModel(108);
+    ir200.setCabBModel(132);
+    ir200.setCabOutModeStereo(false);
+    auto bassBuf = makeTone(82.4f);
+    ir200.process(bassBuf);
+    const float bassRms = rms(bassBuf);
+    ok &= (bassRms > 0.02f && bassRms < 5.0f);
+
+    ModularPedalboard board;
+    board.prepare(kSampleRate, kBlockSize, 2);
+    ok &= (board.getIR200() != nullptr);
+
+    std::cout << (ok ? "[PASS] " : "[FAIL] ")
+              << "testBossIR200DualIRAndBass (gtrRms=" << gtrRms << ", bassRms=" << bassRms << ")\n";
+    return ok;
+}
 
 int main()
 {
@@ -4062,6 +4290,48 @@ int main()
     allPassed &= testBassPackPartA();
     allPassed &= testBassPackPartB();
     allPassed &= testStudioUtilitiesSprint33();
+    allPassed &= testBossIR2AmpAndCab();
+    allPassed &= testBossOverdriveTriplet();
+    allPassed &= testBossIR200DualIRAndBass();
+
+    // Neural Amp Modeler (NAM) integration smoke test
+    {
+        BossBD2Sim::DSP::NamProcessor nam;
+        nam.prepare(48000.0, 256, 2);
+        const juce::File sampleNam("/Users/j32/ProjetosAudio/BossBD2Sim/Resources/NAM/FenderTwin67_SRV/BF_TWIN_67_clean_Lenny_Dirty_Pool.nam");
+        if (sampleNam.existsAsFile())
+        {
+            const bool loaded = nam.loadModel(sampleNam);
+            allPassed &= loaded;
+            allPassed &= nam.hasModel();
+            nam.setBypassed(false);
+
+            juce::AudioBuffer<float> buf(2, 256);
+            for (int i = 0; i < 256; ++i)
+            {
+                const float x = 0.25f * std::sin(2.0f * 3.14159265f * 220.0f * static_cast<float>(i) / 48000.0f);
+                buf.setSample(0, i, x);
+                buf.setSample(1, i, x);
+            }
+            nam.process(buf);
+
+            float peak = 0.0f;
+            bool finite = true;
+            for (int c = 0; c < 2; ++c)
+                for (int i = 0; i < 256; ++i)
+                {
+                    const float v = buf.getSample(c, i);
+                    if (!std::isfinite(v)) finite = false;
+                    peak = std::max(peak, std::abs(v));
+                }
+            allPassed &= (finite && peak > 0.001f && peak < 10.0f);
+            std::cout << "[PASS] NamProcessor (loaded=" << (loaded ? 1 : 0) << ", peak=" << peak << ")\n";
+        }
+        else
+        {
+            std::cout << "[SKIP] NamProcessor (sample file not found)\n";
+        }
+    }
 
     return allPassed ? 0 : 1;
 }

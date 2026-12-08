@@ -20,18 +20,22 @@ void BossCP1X::prepare(double sampleRate, int maxBlockSize, int numChannels)
         lowCrossoverLP[static_cast<size_t>(ch)].prepare(spec);
         lowCrossoverLP[static_cast<size_t>(ch)].setType(juce::dsp::StateVariableTPTFilterType::lowpass);
         lowCrossoverLP[static_cast<size_t>(ch)].setCutoffFrequency(220.0f);
+        lowCrossoverLP[static_cast<size_t>(ch)].setResonance(0.5f);
 
         lowCrossoverHP[static_cast<size_t>(ch)].prepare(spec);
         lowCrossoverHP[static_cast<size_t>(ch)].setType(juce::dsp::StateVariableTPTFilterType::highpass);
         lowCrossoverHP[static_cast<size_t>(ch)].setCutoffFrequency(220.0f);
+        lowCrossoverHP[static_cast<size_t>(ch)].setResonance(0.5f);
 
         highCrossoverLP[static_cast<size_t>(ch)].prepare(spec);
         highCrossoverLP[static_cast<size_t>(ch)].setType(juce::dsp::StateVariableTPTFilterType::lowpass);
         highCrossoverLP[static_cast<size_t>(ch)].setCutoffFrequency(2200.0f);
+        highCrossoverLP[static_cast<size_t>(ch)].setResonance(0.5f);
 
         highCrossoverHP[static_cast<size_t>(ch)].prepare(spec);
         highCrossoverHP[static_cast<size_t>(ch)].setType(juce::dsp::StateVariableTPTFilterType::highpass);
         highCrossoverHP[static_cast<size_t>(ch)].setCutoffFrequency(2200.0f);
+        highCrossoverHP[static_cast<size_t>(ch)].setResonance(0.5f);
     }
 
     dryBuffer.setSize(2, std::max(1, maxBlockSize), false, true, true);
@@ -156,19 +160,19 @@ void BossCP1X::process(juce::AudioBuffer<float>& buffer)
         const float inL = left[i];
         const float inR = (right != nullptr) ? right[i] : inL;
 
-        // 1. Split L and R into Low, Mid, High bands
+        // 1. Split L and R into Low, Mid, High bands (Linkwitz-Riley 2nd-order: Q=0.5, HP inverted)
         const float lowL  = lowCrossoverLP[0].processSample(0, inL);
-        const float restL = lowCrossoverHP[0].processSample(0, inL);
+        const float restL = -lowCrossoverHP[0].processSample(0, inL);
         const float midL  = highCrossoverLP[0].processSample(0, restL);
-        const float highL = highCrossoverHP[0].processSample(0, restL);
+        const float highL = -highCrossoverHP[0].processSample(0, restL);
 
         float lowR = lowL, midR = midL, highR = highL;
         if (right != nullptr)
         {
             lowR              = lowCrossoverLP[1].processSample(0, inR);
-            const float restR = lowCrossoverHP[1].processSample(0, inR);
+            const float restR = -lowCrossoverHP[1].processSample(0, inR);
             midR              = highCrossoverLP[1].processSample(0, restR);
-            highR             = highCrossoverHP[1].processSample(0, restR);
+            highR             = -highCrossoverHP[1].processSample(0, restR);
         }
 
         const std::array<float, kNumBands> bandPeak {

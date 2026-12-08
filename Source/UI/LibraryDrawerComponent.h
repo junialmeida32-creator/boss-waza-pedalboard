@@ -82,7 +82,7 @@ public:
         g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
         const juce::String sub = (targetSlot >= 0)
                                      ? ("Select pedal for Slot " + juce::String(targetSlot + 1) + " (or drag)")
-                                     : "Click or drag onto any board slot";
+                                     : "Hover for details • Click or drag to mount";
         g.drawFittedText(sub, 14, 27, getWidth() - 52, 16, juce::Justification::centredLeft, 1, 0.75f);
     }
 
@@ -97,15 +97,21 @@ public:
 
     std::function<void(BossBD2Sim::PedalID)> onPedalClicked;
     std::function<void()> onCloseRequested;
+    std::function<const juce::Image&(BossBD2Sim::PedalID)> getPedalImage;
+    std::function<void(BossBD2Sim::PedalID, int)> onPedalHoverChanged;
 
 private:
     class PedalCardComponent final : public juce::Component
     {
     public:
         PedalCardComponent(const BossBD2Sim::PedalMetadata& m,
-                           std::function<void(BossBD2Sim::PedalID)> clickCb)
+                           std::function<void(BossBD2Sim::PedalID)> clickCb,
+                           std::function<void(BossBD2Sim::PedalID, PedalCardComponent*)> hoverCb,
+                           std::function<const juce::Image&(BossBD2Sim::PedalID)>& imgLookup)
             : meta(m),
-              onClicked(std::move(clickCb))
+              onClicked(std::move(clickCb)),
+              onHovered(std::move(hoverCb)),
+              getImg(imgLookup)
         {
             setMouseCursor(juce::MouseCursor::DraggingHandCursor);
         }
@@ -122,12 +128,16 @@ private:
         void mouseEnter(const juce::MouseEvent&) override
         {
             hovered = true;
+            if (onHovered)
+                onHovered(meta.id, this);
             repaint();
         }
 
         void mouseExit(const juce::MouseEvent&) override
         {
             hovered = false;
+            if (onHovered)
+                onHovered(BossBD2Sim::PedalID::Empty, this);
             repaint();
         }
 
@@ -168,16 +178,32 @@ private:
             g.setColour(hovered ? juce::Colour(0xff526074) : juce::Colour(0xff303744));
             g.drawRoundedRectangle(r, 6.0f, 1.0f);
 
-            // Characteristic pedal color stripe on left edge
+            // Characteristic pedal color stripe on left edge + mini pedal thumbnail
             const juce::Colour accent(meta.accentArgb);
             g.setColour(accent);
-            g.fillRoundedRectangle(r.getX() + 2.0f, r.getY() + 4.0f, 5.0f, r.getHeight() - 8.0f, 2.5f);
+            g.fillRoundedRectangle(r.getX() + 2.0f, r.getY() + 4.0f, 4.0f, r.getHeight() - 8.0f, 2.0f);
+
+            int textX = 14;
+            if (getImg)
+            {
+                const auto& thumb = getImg(meta.id);
+                if (thumb.isValid())
+                {
+                    const int cropY = juce::roundToInt(static_cast<float>(thumb.getHeight()) * 0.03f);
+                    const int cropH = juce::roundToInt(static_cast<float>(thumb.getHeight()) * 0.57f);
+                    const auto topFace = thumb.getClippedImage({ 0, cropY, thumb.getWidth(), cropH });
+                    g.setColour(juce::Colours::white);
+                    g.drawImage(topFace, juce::Rectangle<float>(9.0f, 5.0f, 34.0f, 40.0f),
+                                juce::RectanglePlacement::centred | juce::RectanglePlacement::onlyReduceInSize);
+                    textX = 48;
+                }
+            }
 
             // Short name
             g.setColour(juce::Colour(0xfff0f4fa));
             g.setFont(juce::Font(juce::FontOptions(12.5f).withStyle("Bold")));
             g.drawText(meta.shortName,
-                       juce::Rectangle<int>(14, 6, 118, 18),
+                       juce::Rectangle<int>(textX, 6, 118, 18),
                        juce::Justification::centredLeft, false);
 
             // Status pill ("IN SLOT #" or "ADD")
@@ -198,12 +224,14 @@ private:
             g.setColour(juce::Colour(0xff9aa4b4));
             g.setFont(juce::Font(juce::FontOptions(10.0f)));
             g.drawFittedText(meta.subtitle,
-                             juce::Rectangle<int>(14, 27, getWidth() - 22, 16),
+                             juce::Rectangle<int>(textX, 27, getWidth() - textX - 8, 16),
                              juce::Justification::centredLeft, 1, 0.75f);
         }
 
         const BossBD2Sim::PedalMetadata& meta;
         std::function<void(BossBD2Sim::PedalID)> onClicked;
+        std::function<void(BossBD2Sim::PedalID, PedalCardComponent*)> onHovered;
+        std::function<const juce::Image&(BossBD2Sim::PedalID)>& getImg;
 
     private:
         int mountedSlot  = -1;
@@ -245,7 +273,24 @@ private:
                 {
                     if (onPedalClicked)
                         onPedalClicked(id);
-                }));
+                },
+                [this](BossBD2Sim::PedalID id, PedalCardComponent* cardPtr)
+                {
+                    if (id != BossBD2Sim::PedalID::Empty && cardPtr != nullptr)
+                    {
+                        hoveredPedal = id;
+                        const int centerY = getLocalPoint(cardPtr, juce::Point<int>(0, cardPtr->getHeight() / 2)).y;
+                        if (onPedalHoverChanged)
+                            onPedalHoverChanged(id, centerY);
+                    }
+                    else if (hoveredPedal != BossBD2Sim::PedalID::Empty)
+                    {
+                        hoveredPedal = BossBD2Sim::PedalID::Empty;
+                        if (onPedalHoverChanged)
+                            onPedalHoverChanged(BossBD2Sim::PedalID::Empty, 0);
+                    }
+                },
+                getPedalImage));
             cards.push_back(card);
             content.addAndMakeVisible(card);
         }
@@ -253,14 +298,15 @@ private:
 
     void layoutContent(int width)
     {
-        static constexpr const char* kCategories[7] = {
+        static constexpr const char* kCategories[8] = {
             "UTILITY & PITCH",
             "ACOUSTIC",
             "BASS",
             "DYNAMICS",
             "DRIVE",
             "MODULATION",
-            "DELAY & REVERB"
+            "DELAY & REVERB",
+            "AMP & CAB"
         };
 
         content.headers.clear();
@@ -289,6 +335,7 @@ private:
         content.setSize(width, std::max(y, viewport.getHeight()));
     }
 
+    BossBD2Sim::PedalID hoveredPedal = BossBD2Sim::PedalID::Empty;
     juce::TextButton closeBtn;
     juce::Viewport viewport;
     ContentComponent content;

@@ -6,3 +6,4 @@ xcuserdata/
 .idea/
 CMakeUserPresets.json
 dist/
+ThirdParty/

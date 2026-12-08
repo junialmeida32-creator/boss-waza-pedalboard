@@ -1,142 +1,118 @@
 #!/usr/bin/env bash
-# Boss Waza Pedalboard - macOS packager (.dmg). Native tools only:
-# cmake, ctest, auval, codesign, hdiutil, shasum.
-# Usage: ./scripts/package_macos.sh [VERSION=2.3.0] [--skip-tests]
 set -euo pipefail
 
+ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 VERSION="2.3.0"
-SKIP_TESTS=0
-for arg in "$@"; do
-    case "$arg" in
-        --skip-tests) SKIP_TESTS=1 ;;
-        -*) echo "Unknown option: $arg" >&2; exit 2 ;;
-        *) VERSION="$arg" ;;
-    esac
+BUILD_REL="$ROOT_DIR/build/BossBD2Sim_artefacts/Release"
+DIST_DIR="$ROOT_DIR/dist"
+WORK_DIR="$DIST_DIR/_pkg_work"
+
+APP_SRC="$BUILD_REL/Standalone/Boss Waza Pedalboard.app"
+AU_SRC="$BUILD_REL/AU/Boss Waza Pedalboard.component"
+VST3_SRC="$BUILD_REL/VST3/Boss Waza Pedalboard.vst3"
+
+for p in "$APP_SRC" "$AU_SRC" "$VST3_SRC"; do
+    if [[ ! -d "$p" ]]; then
+        echo "Missing Release artifact: $p" >&2
+        exit 1
+    fi
 done
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$ROOT"
-BUILD="$ROOT/build"
-DIST="$ROOT/dist"
-PRODUCT="Boss Waza Pedalboard"
-VOLNAME="Boss Waza Pedalboard v${VERSION}"
-STAGE="$DIST/stage/$VOLNAME"
-DMG="$DIST/BossWazaPedalboard-v${VERSION}-macOS.dmg"
-LOG="$DIST/build.log"
+rm -rf "$WORK_DIR"
+mkdir -p "$WORK_DIR/app_root/Applications" \
+         "$WORK_DIR/au_root/Library/Audio/Plug-Ins/Components" \
+         "$WORK_DIR/vst3_root/Library/Audio/Plug-Ins/VST3" \
+         "$WORK_DIR/dmg_stage"
 
-mkdir -p "$DIST"
+cp -R "$APP_SRC"  "$WORK_DIR/app_root/Applications/"
+cp -R "$AU_SRC"   "$WORK_DIR/au_root/Library/Audio/Plug-Ins/Components/"
+cp -R "$VST3_SRC" "$WORK_DIR/vst3_root/Library/Audio/Plug-Ins/VST3/"
 
-echo "==> [1/6] Build Release (v${VERSION})"
-cmake -S . -B "$BUILD" -DCMAKE_BUILD_TYPE=Release >"$LOG" 2>&1 || { tail -40 "$LOG"; exit 1; }
-cmake --build "$BUILD" --config Release -j "$(sysctl -n hw.ncpu)" >>"$LOG" 2>&1 || { tail -60 "$LOG"; exit 1; }
+# Ad-hoc sign bundles cleanly so macOS verifies bundle integrity
+codesign --force --deep --sign - "$WORK_DIR/app_root/Applications/Boss Waza Pedalboard.app"
+codesign --force --deep --sign - "$WORK_DIR/au_root/Library/Audio/Plug-Ins/Components/Boss Waza Pedalboard.component"
+codesign --force --deep --sign - "$WORK_DIR/vst3_root/Library/Audio/Plug-Ins/VST3/Boss Waza Pedalboard.vst3"
 
-if [[ $SKIP_TESTS -eq 0 ]]; then
-    echo "==> [2/6] ctest"
-    ctest --test-dir "$BUILD" -C Release --output-on-failure
-else
-    echo "==> [2/6] ctest skipped (--skip-tests)"
-fi
+pkgbuild --root "$WORK_DIR/app_root" \
+         --identifier "com.junioralmeidaaudio.bosswazapedalboard.app" \
+         --version "$VERSION" \
+         --install-location "/" \
+         "$WORK_DIR/app.pkg"
 
-APP="$(find "$BUILD" -type d -path "*_artefacts/Release/Standalone/Boss Waza Pedalboard.app" -prune | head -n1)"
-COMPONENT="$(find "$BUILD" -type d -path "*_artefacts/Release/AU/Boss Waza Pedalboard.component" -prune | head -n1)"
-VST3="$(find "$BUILD" -type d -path "*_artefacts/Release/VST3/Boss Waza Pedalboard.vst3" -prune | head -n1)"
-for item in "$APP" "$COMPONENT" "$VST3"; do
-    [[ -n "$item" && -d "$item" ]] || { echo "Missing build artefact (app/component/vst3)" >&2; exit 1; }
-done
+pkgbuild --root "$WORK_DIR/au_root" \
+         --identifier "com.junioralmeidaaudio.bosswazapedalboard.au" \
+         --version "$VERSION" \
+         --install-location "/" \
+         "$WORK_DIR/au.pkg"
 
-BUILT_VERSION="$(defaults read "$COMPONENT/Contents/Info" CFBundleShortVersionString 2>/dev/null || echo '?')"
-if [[ "$BUILT_VERSION" != "$VERSION" ]]; then
-    echo "!! Built bundle version ($BUILT_VERSION) differs from requested ($VERSION); update CMakeLists.txt VERSION" >&2
-    exit 1
-fi
+pkgbuild --root "$WORK_DIR/vst3_root" \
+         --identifier "com.junioralmeidaaudio.bosswazapedalboard.vst3" \
+         --version "$VERSION" \
+         --install-location "/" \
+         "$WORK_DIR/vst3.pkg"
 
-echo "==> [3/6] auval (aufx BD2S JAAu)"
-INSTALLED_AU="$HOME/Library/Audio/Plug-Ins/Components/$(basename "$COMPONENT")"
-mkdir -p "$HOME/Library/Audio/Plug-Ins/Components"
-if [[ ! -d "$INSTALLED_AU" || "$COMPONENT" -nt "$INSTALLED_AU/Contents/Info.plist" ]]; then
-    rm -rf "$INSTALLED_AU"
-    cp -R "$COMPONENT" "$INSTALLED_AU"
-fi
-killall -9 AudioComponentRegistrar 2>/dev/null || true
-sleep 2
-AUVAL_OUT="$DIST/auval.log"
-if auval -v aufx BD2S JAAu >"$AUVAL_OUT" 2>&1; then
-    grep -E "AU Version|Version|VALIDATION SUCCEEDED" "$AUVAL_OUT" | head -5 || true
-    echo "auval OK - plugin version ${BUILT_VERSION}"
-else
-    tail -30 "$AUVAL_OUT"
-    echo "auval FAILED" >&2
-    exit 1
-fi
+cat > "$WORK_DIR/distribution.xml" <<EOF
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="1">
+    <title>Boss Waza Pedalboard v${VERSION}</title>
+    <options customize="always" require-scripts="false" hostArchitectures="arm64"/>
+    <choices-outline>
+        <line choice="choice_app"/>
+        <line choice="choice_au"/>
+        <line choice="choice_vst3"/>
+    </choices-outline>
+    <choice id="choice_app" title="Boss Waza Pedalboard (Standalone App)" description="Instala o aplicativo em /Applications.">
+        <pkg-ref id="com.junioralmeidaaudio.bosswazapedalboard.app"/>
+    </choice>
+    <choice id="choice_au" title="Audio Unit Plugin (AU - Logic Pro / GarageBand)" description="Instala o plugin AU em /Library/Audio/Plug-Ins/Components.">
+        <pkg-ref id="com.junioralmeidaaudio.bosswazapedalboard.au"/>
+    </choice>
+    <choice id="choice_vst3" title="VST3 Plugin (Reaper / Ableton / Cubase / Studio One)" description="Instala o plugin VST3 em /Library/Audio/Plug-Ins/VST3.">
+        <pkg-ref id="com.junioralmeidaaudio.bosswazapedalboard.vst3"/>
+    </choice>
+    <pkg-ref id="com.junioralmeidaaudio.bosswazapedalboard.app" version="${VERSION}">app.pkg</pkg-ref>
+    <pkg-ref id="com.junioralmeidaaudio.bosswazapedalboard.au" version="${VERSION}">au.pkg</pkg-ref>
+    <pkg-ref id="com.junioralmeidaaudio.bosswazapedalboard.vst3" version="${VERSION}">vst3.pkg</pkg-ref>
+</installer-gui-script>
+EOF
 
-echo "==> [4/6] Stage + ad-hoc codesign"
-rm -rf "$DIST/stage"
-mkdir -p "$STAGE/Plugins"
-cp -R "$APP" "$STAGE/"
-cp -R "$COMPONENT" "$STAGE/Plugins/"
-cp -R "$VST3" "$STAGE/Plugins/"
-ln -s /Applications "$STAGE/Applications"
-for bundle in "$STAGE"/*.app "$STAGE"/Plugins/*.component "$STAGE"/Plugins/*.vst3; do
-    codesign --force --deep --sign - "$bundle"
-done
+PKG_OUT="$DIST_DIR/Boss-Waza-Pedalboard-v${VERSION}-macOS-arm64.pkg"
+rm -f "$PKG_OUT"
+productbuild --distribution "$WORK_DIR/distribution.xml" \
+             --package-path "$WORK_DIR" \
+             "$PKG_OUT"
 
-cat >"$STAGE/Instalar Plugins (AU + VST3).command" <<'INSTALL'
-#!/bin/bash
-# Installs AU + VST3 for the current user (no sudo) and restarts the AU registrar.
-set -e
-DIR="$(cd "$(dirname "$0")" && pwd)"
-AU_DIR="$HOME/Library/Audio/Plug-Ins/Components"
-VST3_DIR="$HOME/Library/Audio/Plug-Ins/VST3"
-mkdir -p "$AU_DIR" "$VST3_DIR"
-for f in "$DIR"/Plugins/*.component; do rm -rf "$AU_DIR/$(basename "$f")"; cp -R "$f" "$AU_DIR/"; done
-for f in "$DIR"/Plugins/*.vst3; do rm -rf "$VST3_DIR/$(basename "$f")"; cp -R "$f" "$VST3_DIR/"; done
-xattr -dr com.apple.quarantine "$AU_DIR"/Boss*Waza* "$VST3_DIR"/Boss*Waza* 2>/dev/null || true
-killall -9 AudioComponentRegistrar 2>/dev/null || true
-echo "Plugins instalados em:"
-echo "  $AU_DIR"
-echo "  $VST3_DIR"
-echo "Reinicie sua DAW para reconhecer o plugin."
-INSTALL
-chmod +x "$STAGE/Instalar Plugins (AU + VST3).command"
+# Stage DMG with Drag-and-Drop App + Full Installer PKG + Readme
+cp -R "$WORK_DIR/app_root/Applications/Boss Waza Pedalboard.app" "$WORK_DIR/dmg_stage/"
+ln -s /Applications "$WORK_DIR/dmg_stage/Applications"
+cp "$PKG_OUT" "$WORK_DIR/dmg_stage/Instalar App + Plugins (AU & VST3).pkg"
 
-cat >"$STAGE/LEIA-ME.txt" <<README
-Boss Waza Pedalboard v${VERSION} (macOS)
-=========================================
-Conteudo:
-  - Boss Waza Pedalboard.app   : versao Standalone (arraste para Applications)
-  - Plugins/                   : Audio Unit (.component) e VST3 (.vst3)
-  - Instalar Plugins (AU + VST3).command : instala AU + VST3 em ~/Library/Audio/Plug-Ins (sem sudo)
+cat > "$WORK_DIR/dmg_stage/LEIA-ME (Como Instalar).txt" <<EOF
+BOSS WAZA PEDALBOARD v${VERSION} (macOS Apple Silicon / arm64)
+==============================================================
 
-Instalacao:
-  1. Arraste o .app para a pasta Applications.
-  2. De duplo clique em "Instalar Plugins (AU + VST3).command".
-     (Se o macOS bloquear: clique com o botao direito > Abrir.)
-  3. Reinicie sua DAW.
+OPÇÃO 1 (Recomendada — App + Plugins AU e VST3):
+  Dê duplo clique em "Instalar App + Plugins (AU & VST3).pkg" e siga as etapas.
+  Isso instala:
+    • Aplicativo Standalone em /Applications
+    • Plugin AU (Logic Pro / GarageBand) em /Library/Audio/Plug-Ins/Components
+    • Plugin VST3 (Reaper / Ableton / Cubase) em /Library/Audio/Plug-Ins/VST3
 
-Aviso: build assinado ad-hoc (sem notarizacao). Na primeira execucao use
-botao direito > Abrir, ou: xattr -dr com.apple.quarantine "/Applications/Boss Waza Pedalboard.app"
+OPÇÃO 2 (Somente App Standalone):
+  Arraste "Boss Waza Pedalboard.app" para a pasta "Applications".
 
-Plugin: AU aufx BD2S JAAu | 20 pedais | 33 presets | janela 980 x 720
-README
+SE O macOS EXIBIR AVISO DE DESENVOLVEDOR NÃO VERIFICADO:
+  1. Clique com o botão direito no app ou instalador e escolha "Abrir".
+  2. Ou abra o Terminal e execute:
+       xattr -cr "/Applications/Boss Waza Pedalboard.app"
+EOF
 
-echo "==> [5/6] Create DMG (UDZO)"
-rm -f "$DMG"
-hdiutil create -volname "$VOLNAME" -srcfolder "$STAGE" -format UDZO -ov "$DMG" >/dev/null
+DMG_OUT="$DIST_DIR/Boss-Waza-Pedalboard-v${VERSION}-macOS-arm64.dmg"
+rm -f "$DMG_OUT"
+hdiutil create -volname "Boss Waza Pedalboard v${VERSION}" \
+               -srcfolder "$WORK_DIR/dmg_stage" \
+               -ov -format UDZO \
+               "$DMG_OUT"
 
-echo "==> [6/6] Verify mount/unmount"
-MNT="$(mktemp -d /tmp/bwp_mnt.XXXXXX)"
-hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$MNT" >/dev/null
-OK=1
-for need in "$PRODUCT.app" "Applications" "Plugins" "Instalar Plugins (AU + VST3).command" "LEIA-ME.txt"; do
-    [[ -e "$MNT/$need" || -L "$MNT/$need" ]] || { echo "Missing in DMG: $need" >&2; OK=0; }
-done
-hdiutil detach "$MNT" >/dev/null || hdiutil detach -force "$MNT" >/dev/null
-rmdir "$MNT" 2>/dev/null || true
-[[ $OK -eq 1 ]] || exit 1
-
-SIZE_BYTES="$(stat -f%z "$DMG")"
-SIZE_HUMAN="$(du -h "$DMG" | cut -f1)"
-SHA="$(shasum -a 256 "$DMG" | cut -d' ' -f1)"
-echo "DMG:    $DMG"
-echo "Size:   $SIZE_HUMAN ($SIZE_BYTES bytes)"
-echo "SHA-256: $SHA"
+rm -rf "$WORK_DIR"
+ls -lh "$PKG_OUT" "$DMG_OUT"

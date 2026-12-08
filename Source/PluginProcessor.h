@@ -5,6 +5,7 @@
 #include "DSP/BossCEB3.h"
 #include "DSP/BossNS1X.h"
 #include "DSP/BossGraphicEQ.h"
+#include "DSP/BossIR2.h"
 #include "DSP/BossOC2.h"
 #include "DSP/BossTU3w.h"
 #include "DSP/BossXS1.h"
@@ -50,8 +51,14 @@ enum class PedalRoute : int
     CEB3      = 17,
     NS1X      = 18,
     GE7       = 19,
-    AllChain  = 20,
-    NumPedals = 20
+    IR2       = 20,
+    OD1       = 21,
+    SD1       = 22,
+    SD1w      = 23,
+    IR200     = 24,
+    NAM       = 25,
+    AllChain  = 26,
+    NumPedals = 26
 };
 } // namespace BossBD2Sim
 
@@ -107,6 +114,10 @@ public:
     {
         return tu3wPedal != nullptr ? tu3wPedal->getDetectedNoteIndex() : -1;
     }
+    [[nodiscard]] int getTu3wMidiNote() const noexcept
+    {
+        return tu3wPedal != nullptr ? tu3wPedal->getDetectedMidiNote() : -1;
+    }
     [[nodiscard]] float getTu3wCents() const noexcept
     {
         return tu3wPedal != nullptr ? tu3wPedal->getDetectedCents() : 0.0f;
@@ -123,11 +134,42 @@ public:
     {
         return rt2Pedal != nullptr ? rt2Pedal->getDrumPhase() : 0.25f;
     }
+
+    bool loadIr200UserIr(bool isSlotB, const juce::File& file)
+    {
+        if (ir200Pedal == nullptr)
+            return false;
+        return isSlotB ? ir200Pedal->loadUserIrB(file) : ir200Pedal->loadUserIrA(file);
+    }
+    [[nodiscard]] float getInputLevelLinear() const noexcept
+    {
+        return inputLevelLinear.load(std::memory_order_relaxed);
+    }
+    [[nodiscard]] float getOutputLevelLinear() const noexcept
+    {
+        return outputLevelLinear.load(std::memory_order_relaxed);
+    }
+    void setLastEditorSize(int w, int h) noexcept
+    {
+        lastEditorWidth  = std::clamp(w, 735, 2940);
+        lastEditorHeight = std::clamp(h, 540, 2160);
+    }
+    [[nodiscard]] int getLastEditorWidth() const noexcept  { return lastEditorWidth; }
+    [[nodiscard]] int getLastEditorHeight() const noexcept { return lastEditorHeight; }
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
     /** Message thread: loads a .wav into the User IR cabinet and stores its path in the preset metadata. */
     bool loadUserCabIR(const juce::File& file);
     [[nodiscard]] juce::String getUserCabIRName() const { return modularBoard.getUserIRName(); }
+
+    /** Message thread: loads a .nam neural capture file into the NAM stage. */
+    bool loadNamModel(const juce::File& file);
+    void clearNamModel();
+    [[nodiscard]] bool hasNamModel() const noexcept { return modularBoard.getAmpStage().getNam().hasModel(); }
+    [[nodiscard]] juce::String getNamModelName() const { return modularBoard.getAmpStage().getNam().getModelName(); }
+    [[nodiscard]] float getNamInputLevelLinear() const noexcept { return modularBoard.getAmpStage().getNam().getInputLevelLinear(); }
+    [[nodiscard]] float getNamOutputLevelLinear() const noexcept { return modularBoard.getAmpStage().getNam().getOutputLevelLinear(); }
+    [[nodiscard]] double getLastHostBpm() const noexcept { return lastHostBpm.load(std::memory_order_relaxed); }
 
 private:
     juce::AudioProcessorValueTreeState apvts;
@@ -153,6 +195,11 @@ private:
     BossBD2Sim::DSP::BossCEB3* ceb3Pedal = nullptr;
     BossBD2Sim::DSP::BossNS1X* ns1xPedal = nullptr;
     BossBD2Sim::DSP::BossGE7*  ge7Pedal  = nullptr;
+    BossBD2Sim::DSP::BossIR2*  ir2Pedal  = nullptr;
+    BossBD2Sim::DSP::BossOD1*  od1Pedal  = nullptr;
+    BossBD2Sim::DSP::BossSD1*   sd1Pedal   = nullptr;
+    BossBD2Sim::DSP::BossSD1w*  sd1wPedal  = nullptr;
+    BossBD2Sim::DSP::BossIR200* ir200Pedal = nullptr;
 
     std::array<std::atomic<float>*, BossBD2Sim::kNumModularSlots> slotIdParams {};
 
@@ -165,6 +212,8 @@ private:
 
     std::atomic<float>* tu3wBypassParam      = nullptr;
     std::atomic<float>* tu3wDisplayModeParam = nullptr;
+    std::atomic<float>* tu3wTuningModeParam  = nullptr;
+    std::atomic<float>* tu3wRefPitchParam    = nullptr;
 
     std::atomic<float>* xs1BalanceParam    = nullptr;
     std::atomic<float>* xs1ShiftParam      = nullptr;
@@ -187,6 +236,12 @@ private:
     std::atomic<float>* toneParam             = nullptr;
     std::atomic<float>* levelParam            = nullptr;
     std::atomic<float>* inputTrimParam        = nullptr;
+    std::atomic<float>* outputGainParam       = nullptr;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> outputGainSmooth;
+    std::atomic<float> inputLevelLinear       { 0.0f };
+    std::atomic<float> outputLevelLinear      { 0.0f };
+    int lastEditorWidth                       = 1470;
+    int lastEditorHeight                      = 1080;
     std::atomic<float>* bypassParam           = nullptr;
     std::atomic<float>* wazaModeParam         = nullptr;
     std::atomic<float>* oversamplingModeParam = nullptr;
@@ -271,6 +326,45 @@ private:
     std::atomic<float>* ge7LevelParam  = nullptr;
     std::atomic<float>* ge7BypassParam = nullptr;
 
+    std::atomic<float>* ir2TypeParam     = nullptr;
+    std::atomic<float>* ir2GainParam     = nullptr;
+    std::atomic<float>* ir2LevelParam    = nullptr;
+    std::atomic<float>* ir2BassParam     = nullptr;
+    std::atomic<float>* ir2MiddleParam   = nullptr;
+    std::atomic<float>* ir2TrebleParam   = nullptr;
+    std::atomic<float>* ir2AmbienceParam = nullptr;
+    std::atomic<float>* ir2ChannelParam  = nullptr;
+    std::atomic<float>* ir2BypassParam   = nullptr;
+
+    std::atomic<float>* od1LevelParam    = nullptr;
+    std::atomic<float>* od1DriveParam    = nullptr;
+    std::atomic<float>* od1BypassParam   = nullptr;
+
+    std::atomic<float>* sd1LevelParam    = nullptr;
+    std::atomic<float>* sd1ToneParam     = nullptr;
+    std::atomic<float>* sd1DriveParam    = nullptr;
+    std::atomic<float>* sd1BypassParam   = nullptr;
+
+    std::atomic<float>* sd1wLevelParam   = nullptr;
+    std::atomic<float>* sd1wToneParam    = nullptr;
+    std::atomic<float>* sd1wDriveParam   = nullptr;
+    std::atomic<float>* sd1wModeParam    = nullptr;
+    std::atomic<float>* sd1wBypassParam  = nullptr;
+
+    std::atomic<float>* ir200AmpTypeParam  = nullptr;
+    std::atomic<float>* ir200GainParam     = nullptr;
+    std::atomic<float>* ir200LevelParam    = nullptr;
+    std::atomic<float>* ir200BassParam     = nullptr;
+    std::atomic<float>* ir200MiddleParam   = nullptr;
+    std::atomic<float>* ir200TrebleParam   = nullptr;
+    std::atomic<float>* ir200AmbienceParam = nullptr;
+    std::atomic<float>* ir200AmbTypeParam  = nullptr;
+    std::atomic<float>* ir200CabAParam     = nullptr;
+    std::atomic<float>* ir200CabBParam     = nullptr;
+    std::atomic<float>* ir200IrMixParam    = nullptr;
+    std::atomic<float>* ir200OutModeParam  = nullptr;
+    std::atomic<float>* ir200BypassParam   = nullptr;
+
     std::atomic<float>* ampEnabledParam        = nullptr;
     std::atomic<float>* ampModelParam          = nullptr;
     std::atomic<float>* ampVoicingParam        = nullptr;
@@ -318,6 +412,19 @@ private:
     std::atomic<float>* cabLowCutParam         = nullptr;
     std::atomic<float>* cabHighCutParam        = nullptr;
     std::atomic<float>* fxLoopModeParam        = nullptr;
+    std::atomic<float>* namEnabledParam        = nullptr;
+    std::atomic<float>* namInputDbParam        = nullptr;
+    std::atomic<float>* namOutputDbParam       = nullptr;
+    std::atomic<float>* namGateEnabledParam    = nullptr;
+    std::atomic<float>* namGateThresholdParam  = nullptr;
+    std::atomic<float>* namEqEnabledParam      = nullptr;
+    std::atomic<float>* namBassParam           = nullptr;
+    std::atomic<float>* namMidParam            = nullptr;
+    std::atomic<float>* namTrebleParam         = nullptr;
+    std::atomic<float>* globalStereoModeParam  = nullptr;
+    std::atomic<float>* tempoSyncEnabledParam  = nullptr;
+    std::atomic<float>* tempoSyncSubdivParam   = nullptr;
+    std::atomic<double> lastHostBpm            { 120.0 };
 
     [[nodiscard]] BossBD2Sim::DSP::AmpCabSettings readAmpCabSettings() const noexcept;
 

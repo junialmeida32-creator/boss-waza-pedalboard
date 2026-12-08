@@ -48,6 +48,7 @@ void AmpCabStage::prepare(double sampleRate, int maxBlockSize, int numChannels)
     acousticSinger.prepare(sr, maxBlock, numCh);
     katanaBass.prepare(sr, maxBlock, numCh);
     cab.prepare(sr, maxBlock, numCh);
+    nam.prepare(sr, maxBlock, numCh);
 
     dryScratch.setSize(2, maxBlock, false, true, false);
     preMix.reset(sr, 0.008);
@@ -64,6 +65,7 @@ void AmpCabStage::reset()
     acousticSinger.reset();
     katanaBass.reset();
     cab.reset();
+    nam.reset();
 
     const float en = target.ampEnabled ? 1.0f : 0.0f;
     preMix.setCurrentAndTargetValue(en);
@@ -187,35 +189,60 @@ void AmpCabStage::processPreamp(juce::AudioBuffer<float>& buffer)
     for (int off = 0; off < total; off += maxBlock)
     {
         const int n = std::min(maxBlock, total - off);
+        juce::AudioBuffer<float> sub(buffer.getArrayOfWritePointers(), nch, off, n);
 
         if (!preMix.isSmoothing() && preMix.getTargetValue() <= 0.0f)
         {
             preIdle = true;
-            continue;
         }
-
-        if (preIdle)
+        else
         {
-            model(activeModel).reset();
-            preIdle = false;
-        }
-
-        juce::AudioBuffer<float> sub(buffer.getArrayOfWritePointers(), nch, off, n);
-        for (int ch = 0; ch < useCh; ++ch)
-            dryScratch.copyFrom(ch, 0, sub, ch, 0, n);
-
-        model(activeModel).processPreamp(sub);
-
-        for (int i = 0; i < n; ++i)
-        {
-            const float m = preMix.getNextValue();
-            for (int ch = 0; ch < useCh; ++ch)
+            if (preIdle)
             {
-                const float dry = dryScratch.getSample(ch, i);
-                sub.setSample(ch, i, dry + m * (sub.getSample(ch, i) - dry));
+                model(activeModel).reset();
+                preIdle = false;
+            }
+
+            for (int ch = 0; ch < useCh; ++ch)
+                dryScratch.copyFrom(ch, 0, sub, ch, 0, n);
+
+            model(activeModel).processPreamp(sub);
+
+            for (int i = 0; i < n; ++i)
+            {
+                const float m = preMix.getNextValue();
+                for (int ch = 0; ch < useCh; ++ch)
+                {
+                    const float dry = dryScratch.getSample(ch, i);
+                    sub.setSample(ch, i, dry + m * (sub.getSample(ch, i) - dry));
+                }
             }
         }
+
+        if (!skipNamInPreamp)
+        {
+            nam.setBypassed(!target.namEnabled);
+            nam.setInputGainDb(target.namInputDb);
+            nam.setOutputGainDb(target.namOutputDb);
+            nam.setGateEnabled(target.namGateEnabled);
+            nam.setGateThresholdDb(target.namGateThreshDb);
+            nam.setEqEnabled(target.namEqEnabled);
+            nam.setEqBands(target.namBass, target.namMid, target.namTreble);
+            nam.process(sub);
+        }
     }
+}
+
+void AmpCabStage::processNamOnly(juce::AudioBuffer<float>& buffer)
+{
+    nam.setBypassed(!target.namEnabled);
+    nam.setInputGainDb(target.namInputDb);
+    nam.setOutputGainDb(target.namOutputDb);
+    nam.setGateEnabled(target.namGateEnabled);
+    nam.setGateThresholdDb(target.namGateThreshDb);
+    nam.setEqEnabled(target.namEqEnabled);
+    nam.setEqBands(target.namBass, target.namMid, target.namTreble);
+    nam.process(buffer);
 }
 
 void AmpCabStage::processPowerAndCab(juce::AudioBuffer<float>& buffer)

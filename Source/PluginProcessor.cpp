@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "ResourcePaths.h"
 
 BossBD2SimAudioProcessor::BossBD2SimAudioProcessor()
     : AudioProcessor(BusesProperties()
@@ -12,12 +13,15 @@ BossBD2SimAudioProcessor::BossBD2SimAudioProcessor()
     toneParam             = apvts.getRawParameterValue("tone");
     levelParam            = apvts.getRawParameterValue("level");
     inputTrimParam        = apvts.getRawParameterValue("inputTrim");
+    outputGainParam       = apvts.getRawParameterValue("outputGain");
     bypassParam           = apvts.getRawParameterValue("bypass");
     wazaModeParam         = apvts.getRawParameterValue("wazaMode");
     oversamplingModeParam = apvts.getRawParameterValue("oversamplingMode");
 
     tu3wBypassParam      = apvts.getRawParameterValue("tu3wBypass");
     tu3wDisplayModeParam = apvts.getRawParameterValue("tu3wDisplayMode");
+    tu3wTuningModeParam  = apvts.getRawParameterValue("tu3wTuningMode");
+    tu3wRefPitchParam    = apvts.getRawParameterValue("tu3wRefPitch");
 
     xs1BalanceParam    = apvts.getRawParameterValue("xs1_balance");
     xs1ShiftParam      = apvts.getRawParameterValue("xs1_shift");
@@ -131,6 +135,45 @@ BossBD2SimAudioProcessor::BossBD2SimAudioProcessor()
     ge7LevelParam  = apvts.getRawParameterValue("ge7_level");
     ge7BypassParam = apvts.getRawParameterValue("ge7_bypass");
 
+    ir2TypeParam     = apvts.getRawParameterValue("ir2_type");
+    ir2GainParam     = apvts.getRawParameterValue("ir2_gain");
+    ir2LevelParam    = apvts.getRawParameterValue("ir2_level");
+    ir2BassParam     = apvts.getRawParameterValue("ir2_bass");
+    ir2MiddleParam   = apvts.getRawParameterValue("ir2_middle");
+    ir2TrebleParam   = apvts.getRawParameterValue("ir2_treble");
+    ir2AmbienceParam = apvts.getRawParameterValue("ir2_ambience");
+    ir2ChannelParam  = apvts.getRawParameterValue("ir2_channel");
+    ir2BypassParam   = apvts.getRawParameterValue("ir2_bypass");
+
+    od1LevelParam    = apvts.getRawParameterValue("od1_level");
+    od1DriveParam    = apvts.getRawParameterValue("od1_drive");
+    od1BypassParam   = apvts.getRawParameterValue("od1_bypass");
+
+    sd1LevelParam    = apvts.getRawParameterValue("sd1_level");
+    sd1ToneParam     = apvts.getRawParameterValue("sd1_tone");
+    sd1DriveParam    = apvts.getRawParameterValue("sd1_drive");
+    sd1BypassParam   = apvts.getRawParameterValue("sd1_bypass");
+
+    sd1wLevelParam   = apvts.getRawParameterValue("sd1w_level");
+    sd1wToneParam    = apvts.getRawParameterValue("sd1w_tone");
+    sd1wDriveParam   = apvts.getRawParameterValue("sd1w_drive");
+    sd1wModeParam    = apvts.getRawParameterValue("sd1w_mode");
+    sd1wBypassParam  = apvts.getRawParameterValue("sd1w_bypass");
+
+    ir200AmpTypeParam  = apvts.getRawParameterValue("ir200_amp_type");
+    ir200GainParam     = apvts.getRawParameterValue("ir200_gain");
+    ir200LevelParam    = apvts.getRawParameterValue("ir200_level");
+    ir200BassParam     = apvts.getRawParameterValue("ir200_bass");
+    ir200MiddleParam   = apvts.getRawParameterValue("ir200_middle");
+    ir200TrebleParam   = apvts.getRawParameterValue("ir200_treble");
+    ir200AmbienceParam = apvts.getRawParameterValue("ir200_ambience");
+    ir200AmbTypeParam  = apvts.getRawParameterValue("ir200_amb_type");
+    ir200CabAParam     = apvts.getRawParameterValue("ir200_cab_a");
+    ir200CabBParam     = apvts.getRawParameterValue("ir200_cab_b");
+    ir200IrMixParam    = apvts.getRawParameterValue("ir200_ir_mix");
+    ir200OutModeParam  = apvts.getRawParameterValue("ir200_out_mode");
+    ir200BypassParam   = apvts.getRawParameterValue("ir200_bypass");
+
     ampEnabledParam        = apvts.getRawParameterValue("amp_enabled");
     ampModelParam          = apvts.getRawParameterValue("amp_model");
     ampVoicingParam        = apvts.getRawParameterValue("amp_voicing");
@@ -178,6 +221,18 @@ BossBD2SimAudioProcessor::BossBD2SimAudioProcessor()
     cabLowCutParam         = apvts.getRawParameterValue("cab_low_cut");
     cabHighCutParam        = apvts.getRawParameterValue("cab_high_cut");
     fxLoopModeParam        = apvts.getRawParameterValue("fx_loop_mode");
+    namEnabledParam        = apvts.getRawParameterValue("nam_enabled");
+    namInputDbParam        = apvts.getRawParameterValue("nam_input_db");
+    namOutputDbParam       = apvts.getRawParameterValue("nam_output_db");
+    namGateEnabledParam    = apvts.getRawParameterValue("nam_gate_enabled");
+    namGateThresholdParam  = apvts.getRawParameterValue("nam_gate_threshold");
+    namEqEnabledParam      = apvts.getRawParameterValue("nam_eq_enabled");
+    namBassParam           = apvts.getRawParameterValue("nam_bass");
+    namMidParam            = apvts.getRawParameterValue("nam_mid");
+    namTrebleParam         = apvts.getRawParameterValue("nam_treble");
+    globalStereoModeParam  = apvts.getRawParameterValue("global_stereo_mode");
+    tempoSyncEnabledParam  = apvts.getRawParameterValue("tempo_sync_enabled");
+    tempoSyncSubdivParam   = apvts.getRawParameterValue("tempo_sync_subdiv");
 
     for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
     {
@@ -205,13 +260,35 @@ BossBD2SimAudioProcessor::BossBD2SimAudioProcessor()
     ceb3Pedal = modularBoard.getCEB3();
     ns1xPedal = modularBoard.getNS1X();
     ge7Pedal  = modularBoard.getGE7();
+    ir2Pedal  = modularBoard.getIR2();
+    od1Pedal  = modularBoard.getOD1();
+    sd1Pedal   = modularBoard.getSD1();
+    sd1wPedal  = modularBoard.getSD1w();
+    ir200Pedal = modularBoard.getIR200();
 
     presetManager.onUserIrPathChanged = [this](const juce::File& f)
     {
         modularBoard.getAmpStage().getCab().loadUserIR(f);
     };
 
-    presetManager.loadFactoryPreset(22, false); // Guitar-to-Dreadnought (AC-22LX)
+    presetManager.loadFactoryPreset(0, false); // Pure pedalboard boot (no separate amp stage)
+
+    // Always open on TU-3W Chromatic Tuner in Solo view on startup
+    if (auto* routeParam = apvts.getParameter("pedalRouting"))
+        routeParam->setValueNotifyingHost(routeParam->convertTo0to1(static_cast<float>(static_cast<int>(BossBD2Sim::PedalRoute::TU3w))));
+
+    {
+        const auto appDataDir = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+                                    .getChildFile("Application Support/JuniorAlmeidaAudio/BossWazaPedalboard");
+        const auto lastNamState = appDataDir.getChildFile("last_nam.txt");
+        if (lastNamState.existsAsFile())
+        {
+            const juce::File lastFile(lastNamState.loadFileAsString().trim());
+            if (lastFile.existsAsFile())
+                modularBoard.getAmpStage().getNam().loadModel(lastFile);
+        }
+    }
+
     modularBoard.setAmpCabSettings(readAmpCabSettings());
     modularBoard.setInitialSlots(presetManager.getCurrentSlots());
 }
@@ -271,6 +348,15 @@ BossBD2Sim::DSP::AmpCabSettings BossBD2SimAudioProcessor::readAmpCabSettings() c
     s.lowCutHz        = ld(cabLowCutParam, 80.0f);
     s.highCutHz       = ld(cabHighCutParam, 11000.0f);
     s.fxLoopMode      = juce::jlimit(0, 1, juce::roundToInt(ld(fxLoopModeParam, 0.0f)));
+    s.namEnabled      = ld(namEnabledParam, 0.0f) >= 0.5f;
+    s.namInputDb      = ld(namInputDbParam, 0.0f);
+    s.namOutputDb     = ld(namOutputDbParam, 0.0f);
+    s.namGateEnabled  = ld(namGateEnabledParam, 0.0f) >= 0.5f;
+    s.namGateThreshDb = ld(namGateThresholdParam, -80.0f);
+    s.namEqEnabled    = ld(namEqEnabledParam, 0.0f) >= 0.5f;
+    s.namBass         = ld(namBassParam, 5.0f);
+    s.namMid          = ld(namMidParam, 5.0f);
+    s.namTreble       = ld(namTrebleParam, 5.0f);
     return s;
 }
 
@@ -281,6 +367,41 @@ bool BossBD2SimAudioProcessor::loadUserCabIR(const juce::File& file)
 
     presetManager.setUserIrPath(file.getFullPathName(), false);
     return true;
+}
+
+bool BossBD2SimAudioProcessor::loadNamModel(const juce::File& file)
+{
+    if (!file.existsAsFile())
+        return false;
+
+    const auto appDataDir = BossBD2Sim::ResourcePaths::getAppDataDir();
+    const auto userNamDir = BossBD2Sim::ResourcePaths::getUserNamDir();
+    userNamDir.createDirectory();
+
+    juce::File fileToLoad = file;
+    const auto factoryNamDir = BossBD2Sim::ResourcePaths::getFactoryNamDir();
+    const bool inUserDir     = file.isAChildOf(userNamDir);
+    const bool inFactoryDir  = factoryNamDir.isDirectory() && file.isAChildOf(factoryNamDir);
+    if (!inUserDir && !inFactoryDir)
+    {
+        const auto copied = userNamDir.getChildFile(file.getFileName());
+        if (file.copyFileTo(copied))
+            fileToLoad = copied;
+    }
+
+    if (!modularBoard.getAmpStage().getNam().loadModel(fileToLoad))
+        return false;
+
+    appDataDir.getChildFile("last_nam.txt").replaceWithText(fileToLoad.getFullPathName());
+    return true;
+}
+
+void BossBD2SimAudioProcessor::clearNamModel()
+{
+    modularBoard.getAmpStage().getNam().clearModel();
+    const auto lastNamState = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+                                  .getChildFile("Application Support/JuniorAlmeidaAudio/BossWazaPedalboard/last_nam.txt");
+    lastNamState.deleteFile();
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout BossBD2SimAudioProcessor::createParameterLayout()
@@ -369,6 +490,10 @@ void BossBD2SimAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBl
     modularBoard.setInitialSlots(slots);
     lastReportedLatency = modularBoard.getLatencySamples(slots);
     setLatencySamples(lastReportedLatency);
+
+    outputGainSmooth.reset(sampleRate, 0.010);
+    const float initOutDb = (outputGainParam != nullptr) ? outputGainParam->load(std::memory_order_relaxed) : 0.0f;
+    outputGainSmooth.setCurrentAndTargetValue(juce::Decibels::decibelsToGain(initOutDb));
 }
 
 void BossBD2SimAudioProcessor::releaseResources()
@@ -406,11 +531,25 @@ void BossBD2SimAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     if (totalNumInputChannels == 1 && totalNumOutputChannels == 2)
         buffer.copyFrom(1, 0, buffer, 0, 0, buffer.getNumSamples());
 
+    float inPeak = 0.0f;
+    for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+        inPeak = std::max(inPeak, buffer.getMagnitude(ch, 0, buffer.getNumSamples()));
+    inputLevelLinear.store(inPeak, std::memory_order_relaxed);
+
     if (tu3wPedal != nullptr)
     {
         tu3wPedal->setBypassed(tu3wBypassParam->load(std::memory_order_relaxed) >= 0.5f);
         const int dispIdx = juce::jlimit(0, 1, juce::roundToInt(tu3wDisplayModeParam->load(std::memory_order_relaxed)));
         tu3wPedal->setDisplayMode(static_cast<BossBD2Sim::DSP::BossTU3w::DisplayMode>(dispIdx));
+        if (tu3wTuningModeParam != nullptr)
+        {
+            const int modeIdx = juce::jlimit(0, 13, juce::roundToInt(tu3wTuningModeParam->load(std::memory_order_relaxed)));
+            tu3wPedal->setTuningMode(static_cast<BossBD2Sim::DSP::BossTU3w::TuningMode>(modeIdx));
+        }
+        if (tu3wRefPitchParam != nullptr)
+        {
+            tu3wPedal->setReferencePitchHz(juce::roundToInt(tu3wRefPitchParam->load(std::memory_order_relaxed)));
+        }
     }
 
     if (xs1Pedal != nullptr)
@@ -454,9 +593,33 @@ void BossBD2SimAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         bd2Pedal->setOversamplingMode(static_cast<BossBD2Sim::DSP::BossBD2::OversamplingMode>(osIdx));
     }
 
+    double hostBpm = 120.0;
+    if (auto* ph = getPlayHead())
+    {
+        if (const auto pos = ph->getPosition())
+        {
+            if (const auto bpm = pos->getBpm())
+            {
+                if (*bpm >= 30.0 && *bpm <= 300.0)
+                    hostBpm = *bpm;
+            }
+        }
+    }
+    lastHostBpm.store(hostBpm, std::memory_order_relaxed);
+
+    const bool tempoSyncOn = (tempoSyncEnabledParam != nullptr)
+                          && (tempoSyncEnabledParam->load(std::memory_order_relaxed) >= 0.5f);
+    const int syncSubdiv   = (tempoSyncSubdivParam != nullptr)
+                               ? juce::jlimit(0, 4, juce::roundToInt(tempoSyncSubdivParam->load(std::memory_order_relaxed)))
+                               : 0;
+    static constexpr double kSubdivMult[5] = { 1.0, 0.5, 0.75, 0.25, 2.0 / 3.0 };
+    const double beatMs = (60000.0 / hostBpm) * kSubdivMult[syncSubdiv];
+    const float syncModRateNorm = juce::jlimit(0.0f, 1.0f,
+        (static_cast<float>((hostBpm / 60.0) / (kSubdivMult[syncSubdiv] * 4.0)) - 0.15f) / 5.0f);
+
     if (ce2wPedal != nullptr)
     {
-        ce2wPedal->setRate(ce2wRateParam->load(std::memory_order_relaxed));
+        ce2wPedal->setRate(tempoSyncOn ? syncModRateNorm : ce2wRateParam->load(std::memory_order_relaxed));
         ce2wPedal->setDepth(ce2wDepthParam->load(std::memory_order_relaxed));
         const int ceModeIdx = juce::jlimit(0, 2, juce::roundToInt(ce2wModeParam->load(std::memory_order_relaxed)));
         ce2wPedal->setMode(static_cast<BossBD2Sim::DSP::BossCE2w::Mode>(ceModeIdx));
@@ -467,7 +630,16 @@ void BossBD2SimAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     {
         const int dmModeIdx = juce::jlimit(0, 1, juce::roundToInt(dm2wModeParam->load(std::memory_order_relaxed)));
         dm2wPedal->setMode(static_cast<BossBD2Sim::DSP::BossDM2w::Mode>(dmModeIdx));
-        dm2wPedal->setRepeatRate(dm2wRepeatRateParam->load(std::memory_order_relaxed));
+        if (tempoSyncOn)
+        {
+            const float maxMs  = (dmModeIdx == 1) ? 800.0f : 300.0f;
+            const float target = juce::jlimit(20.0f, maxMs, static_cast<float>(beatMs));
+            dm2wPedal->setRepeatRate((target - 20.0f) / (maxMs - 20.0f));
+        }
+        else
+        {
+            dm2wPedal->setRepeatRate(dm2wRepeatRateParam->load(std::memory_order_relaxed));
+        }
         dm2wPedal->setEcho(dm2wEchoParam->load(std::memory_order_relaxed));
         dm2wPedal->setIntensity(dm2wIntensityParam->load(std::memory_order_relaxed));
         dm2wPedal->setBypassed(dm2wBypassParam->load(std::memory_order_relaxed) >= 0.5f);
@@ -595,6 +767,66 @@ void BossBD2SimAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         ge7Pedal->setBypassed(ge7BypassParam->load(std::memory_order_relaxed) >= 0.5f);
     }
 
+    if (ir2Pedal != nullptr)
+    {
+        const int typeIdx = juce::jlimit(0, BossBD2Sim::DSP::BossIR2::kNumTypes - 1,
+                                         juce::roundToInt(ir2TypeParam->load(std::memory_order_relaxed)));
+        ir2Pedal->setType(static_cast<BossBD2Sim::DSP::BossIR2::Type>(typeIdx));
+        ir2Pedal->setGain(ir2GainParam->load(std::memory_order_relaxed));
+        ir2Pedal->setLevel(ir2LevelParam->load(std::memory_order_relaxed));
+        ir2Pedal->setBass(ir2BassParam->load(std::memory_order_relaxed));
+        ir2Pedal->setMiddle(ir2MiddleParam->load(std::memory_order_relaxed));
+        ir2Pedal->setTreble(ir2TrebleParam->load(std::memory_order_relaxed));
+        ir2Pedal->setAmbience(ir2AmbienceParam->load(std::memory_order_relaxed));
+        ir2Pedal->setChannelB(ir2ChannelParam->load(std::memory_order_relaxed) >= 0.5f);
+        ir2Pedal->setBypassed(ir2BypassParam->load(std::memory_order_relaxed) >= 0.5f);
+    }
+
+    if (od1Pedal != nullptr)
+    {
+        od1Pedal->setLevel(od1LevelParam->load(std::memory_order_relaxed));
+        od1Pedal->setDrive(od1DriveParam->load(std::memory_order_relaxed));
+        od1Pedal->setBypassed(od1BypassParam->load(std::memory_order_relaxed) >= 0.5f);
+    }
+
+    if (sd1Pedal != nullptr)
+    {
+        sd1Pedal->setLevel(sd1LevelParam->load(std::memory_order_relaxed));
+        sd1Pedal->setTone(sd1ToneParam->load(std::memory_order_relaxed));
+        sd1Pedal->setDrive(sd1DriveParam->load(std::memory_order_relaxed));
+        sd1Pedal->setBypassed(sd1BypassParam->load(std::memory_order_relaxed) >= 0.5f);
+    }
+
+    if (sd1wPedal != nullptr)
+    {
+        sd1wPedal->setLevel(sd1wLevelParam->load(std::memory_order_relaxed));
+        sd1wPedal->setTone(sd1wToneParam->load(std::memory_order_relaxed));
+        sd1wPedal->setDrive(sd1wDriveParam->load(std::memory_order_relaxed));
+        sd1wPedal->setCustomMode(sd1wModeParam->load(std::memory_order_relaxed) >= 0.5f);
+        sd1wPedal->setBypassed(sd1wBypassParam->load(std::memory_order_relaxed) >= 0.5f);
+    }
+
+    if (ir200Pedal != nullptr)
+    {
+        const int ampIdx = juce::jlimit(0, BossBD2Sim::DSP::BossIR200::kNumAmpTypes - 1,
+                                        juce::roundToInt(ir200AmpTypeParam->load(std::memory_order_relaxed)));
+        const int ambIdx = juce::jlimit(0, BossBD2Sim::DSP::BossIR200::kNumAmbienceType - 1,
+                                        juce::roundToInt(ir200AmbTypeParam->load(std::memory_order_relaxed)));
+        ir200Pedal->setAmpType(static_cast<BossBD2Sim::DSP::BossIR200::AmpType>(ampIdx));
+        ir200Pedal->setGain(ir200GainParam->load(std::memory_order_relaxed));
+        ir200Pedal->setLevel(ir200LevelParam->load(std::memory_order_relaxed));
+        ir200Pedal->setBass(ir200BassParam->load(std::memory_order_relaxed));
+        ir200Pedal->setMiddle(ir200MiddleParam->load(std::memory_order_relaxed));
+        ir200Pedal->setTreble(ir200TrebleParam->load(std::memory_order_relaxed));
+        ir200Pedal->setAmbienceLevel(ir200AmbienceParam->load(std::memory_order_relaxed));
+        ir200Pedal->setAmbienceType(static_cast<BossBD2Sim::DSP::BossIR200::AmbienceType>(ambIdx));
+        ir200Pedal->setCabAModel(juce::roundToInt(ir200CabAParam->load(std::memory_order_relaxed)));
+        ir200Pedal->setCabBModel(juce::roundToInt(ir200CabBParam->load(std::memory_order_relaxed)));
+        ir200Pedal->setDualIrMix(ir200IrMixParam->load(std::memory_order_relaxed));
+        ir200Pedal->setCabOutModeStereo(ir200OutModeParam->load(std::memory_order_relaxed) >= 0.5f);
+        ir200Pedal->setBypassed(ir200BypassParam->load(std::memory_order_relaxed) >= 0.5f);
+    }
+
     const int routing = juce::jlimit(0,
                                      static_cast<int>(BossBD2Sim::PedalRoute::AllChain),
                                      juce::roundToInt(pedalRoutingParam->load(std::memory_order_relaxed)));
@@ -607,6 +839,12 @@ void BossBD2SimAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             pedal->process(buffer);
             activeLatency = pedal->getLatencySamples();
         }
+        const auto settings = readAmpCabSettings();
+        auto& ampStage = modularBoard.getAmpStage();
+        ampStage.setSettings(settings);
+        ampStage.processPreamp(buffer);
+        ampStage.processPowerAndCab(buffer);
+        activeLatency += ampStage.getLatencySamples(settings);
     };
 
     switch (static_cast<BossBD2Sim::PedalRoute>(routing))
@@ -631,6 +869,16 @@ void BossBD2SimAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         case BossBD2Sim::PedalRoute::CEB3: processSolo(ceb3Pedal); break;
         case BossBD2Sim::PedalRoute::NS1X: modularBoard.captureKeyInput(buffer); processSolo(ns1xPedal); break;
         case BossBD2Sim::PedalRoute::GE7:  processSolo(ge7Pedal);  break;
+        case BossBD2Sim::PedalRoute::IR2:  processSolo(ir2Pedal);  break;
+        case BossBD2Sim::PedalRoute::OD1:  processSolo(od1Pedal);  break;
+        case BossBD2Sim::PedalRoute::SD1:  processSolo(sd1Pedal);  break;
+        case BossBD2Sim::PedalRoute::SD1w:  processSolo(sd1wPedal);  break;
+        case BossBD2Sim::PedalRoute::IR200: processSolo(ir200Pedal); break;
+        case BossBD2Sim::PedalRoute::NAM:
+            modularBoard.setAmpCabSettings(readAmpCabSettings());
+            modularBoard.processNamSolo(buffer);
+            activeLatency = 0;
+            break;
         case BossBD2Sim::PedalRoute::AllChain:
         default:
         {
@@ -653,6 +901,49 @@ void BossBD2SimAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         }
     }
 
+    if (outputGainParam != nullptr)
+    {
+        const float outDb = outputGainParam->load(std::memory_order_relaxed);
+        outputGainSmooth.setTargetValue(juce::Decibels::decibelsToGain(outDb));
+        if (outputGainSmooth.isSmoothing())
+        {
+            const int n   = buffer.getNumSamples();
+            const int nCh = buffer.getNumChannels();
+            for (int i = 0; i < n; ++i)
+            {
+                const float g = outputGainSmooth.getNextValue();
+                for (int ch = 0; ch < nCh; ++ch)
+                    buffer.setSample(ch, i, buffer.getSample(ch, i) * g);
+            }
+        }
+        else
+        {
+            const float g = outputGainSmooth.getCurrentValue();
+            if (std::abs(g - 1.0f) > 1.0e-5f)
+                buffer.applyGain(g);
+        }
+    }
+
+    if (globalStereoModeParam != nullptr
+        && juce::roundToInt(globalStereoModeParam->load(std::memory_order_relaxed)) == 1
+        && buffer.getNumChannels() >= 2)
+    {
+        auto* chL = buffer.getWritePointer(0);
+        auto* chR = buffer.getWritePointer(1);
+        const int n = buffer.getNumSamples();
+        for (int i = 0; i < n; ++i)
+        {
+            const float m = 0.5f * (chL[i] + chR[i]);
+            chL[i] = m;
+            chR[i] = m;
+        }
+    }
+
+    float outPeak = 0.0f;
+    for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+        outPeak = std::max(outPeak, buffer.getMagnitude(ch, 0, buffer.getNumSamples()));
+    outputLevelLinear.store(outPeak, std::memory_order_relaxed);
+
     if (activeLatency != lastReportedLatency)
     {
         lastReportedLatency = activeLatency;
@@ -673,13 +964,34 @@ juce::AudioProcessorEditor* BossBD2SimAudioProcessor::createEditor()
 void BossBD2SimAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
 {
     if (const auto xml = presetManager.createStateXml())
+    {
+        const auto namPath = modularBoard.getAmpStage().getNam().getModelPath();
+        if (namPath.isNotEmpty())
+            xml->setAttribute("nam_path", namPath);
         copyXmlToBinary(*xml, destData);
+    }
 }
 
 void BossBD2SimAudioProcessor::setStateInformation(const void* data, int sizeInBytes)
 {
     if (const auto xmlState = getXmlFromBinary(data, sizeInBytes))
+    {
+        const auto namPath = xmlState->getStringAttribute("nam_path");
+        if (namPath.isNotEmpty())
+        {
+            const juce::File f(namPath);
+            if (f.existsAsFile())
+                loadNamModel(f);
+        }
         presetManager.applyXmlState(*xmlState, false);
+
+        // In Standalone mode, always start on Solo TU-3W Tuner on app launch
+        if (wrapperType == wrapperType_Standalone)
+        {
+            if (auto* routeParam = apvts.getParameter("pedalRouting"))
+                routeParam->setValueNotifyingHost(routeParam->convertTo0to1(static_cast<float>(static_cast<int>(BossBD2Sim::PedalRoute::TU3w))));
+        }
+    }
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

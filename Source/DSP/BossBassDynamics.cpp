@@ -38,18 +38,22 @@ void BossBC1X::prepare(double sampleRate, int maxBlockSize, int numChannels)
         lowCrossoverLP[c].prepare(spec);
         lowCrossoverLP[c].setType(juce::dsp::StateVariableTPTFilterType::lowpass);
         lowCrossoverLP[c].setCutoffFrequency(140.0f);
+        lowCrossoverLP[c].setResonance(0.5f);
 
         lowCrossoverHP[c].prepare(spec);
         lowCrossoverHP[c].setType(juce::dsp::StateVariableTPTFilterType::highpass);
         lowCrossoverHP[c].setCutoffFrequency(140.0f);
+        lowCrossoverHP[c].setResonance(0.5f);
 
         highCrossoverLP[c].prepare(spec);
         highCrossoverLP[c].setType(juce::dsp::StateVariableTPTFilterType::lowpass);
         highCrossoverLP[c].setCutoffFrequency(1200.0f);
+        highCrossoverLP[c].setResonance(0.5f);
 
         highCrossoverHP[c].prepare(spec);
         highCrossoverHP[c].setType(juce::dsp::StateVariableTPTFilterType::highpass);
         highCrossoverHP[c].setCutoffFrequency(1200.0f);
+        highCrossoverHP[c].setResonance(0.5f);
     }
 
     dryBuffer.setSize(2, std::max(1, maxBlockSize), false, true, true);
@@ -271,10 +275,12 @@ void BossBB1X::prepare(double sampleRate, int maxBlockSize, int numChannels)
         subCrossoverLP[ch].prepare(spec);
         subCrossoverLP[ch].setType(juce::dsp::StateVariableTPTFilterType::lowpass);
         subCrossoverLP[ch].setCutoffFrequency(130.0f);
+        subCrossoverLP[ch].setResonance(0.5f);
 
         midHighCrossoverHP[ch].prepare(spec);
         midHighCrossoverHP[ch].setType(juce::dsp::StateVariableTPTFilterType::highpass);
         midHighCrossoverHP[ch].setCutoffFrequency(130.0f);
+        midHighCrossoverHP[ch].setResonance(0.5f);
 
         preMidFocus[ch].setPeaking(currentSampleRate, 780.0, 0.90, 3.2);
         postDriveLp[ch].setLowPass(currentSampleRate, std::min(5800.0, currentSampleRate * 0.42), 0.72);
@@ -428,9 +434,9 @@ void BossBB1X::process(juce::AudioBuffer<float>& buffer)
             const auto c    = static_cast<std::size_t>(ch);
             const float dry = buffer.getSample(ch, i);
 
-            // 1. Split at 130 Hz: sub band stays tight & clean (gentle warm compression at high drive)
+            // 1. Split at 130 Hz (Linkwitz-Riley 2nd-order: Q=0.5, HP inverted)
             const float subBand = subCrossoverLP[c].processSample(0, dry);
-            const float midHigh = preMidFocus[c].process(midHighCrossoverHP[c].processSample(0, dry));
+            const float midHigh = preMidFocus[c].process(-midHighCrossoverHP[c].processSample(0, dry));
 
             // 2. Lightweight zero-latency 2x oversampled waveshaping on mids/highs
             const float midInterp  = 0.5f * (prevMidHighIn[c] + midHigh);

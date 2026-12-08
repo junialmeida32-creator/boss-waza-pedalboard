@@ -31,8 +31,6 @@ void BD2LookAndFeel::ensureCapTextureCached(int capDiameterPx)
     const float c = static_cast<float>(targetSize) * 0.5f;
     const float r = c - 1.0f;
 
-    std::uint32_t rng = 0x9E3779B9u;
-
     for (int py = 0; py < targetSize; ++py)
     {
         for (int px = 0; px < targetSize; ++px)
@@ -45,24 +43,17 @@ void BD2LookAndFeel::ensureCapTextureCached(int capDiameterPx)
 
             const float theta = std::atan2(dy, dx);
 
-            // Conical anisotropic ("hourglass") brushed champagne/gold reflection
-            // Bright lobes around ~ -60 deg (top-left light) and +120 deg (bottom-right)
-            const float aniso = 0.5f + 0.5f * std::cos(2.0f * (theta + 0.85f));
-            const float sheen = std::pow(aniso, 1.8f);
+            // Tactile spun-lathe brushed champagne-gold aluminum (2-lobe anisotropic sheen + concentric micro-grooves)
+            const float aniso  = 0.5f + 0.5f * std::cos(2.0f * (theta + 0.72f));
+            const float sheen  = std::pow(aniso, 1.55f);
+            const float groove = 0.042f * std::sin(dist * 1.95f) + 0.022f * std::sin(dist * 3.9f);
+            const float radRim = (dist / std::max(1.0f, r));
+            const float bevel  = (radRim > 0.88f) ? (-0.12f * (radRim - 0.88f) / 0.12f) : 0.0f;
+            const float t      = std::clamp(0.46f + 0.52f * sheen + groove + bevel, 0.0f, 1.0f);
 
-            // Subtle radial brushed metal micro-grain
-            rng = rng * 1664525u + 1013904223u;
-            const float noise = (static_cast<float>(rng & 0xFFu) / 255.0f - 0.5f) * 0.04f;
-
-            // Circular brushed rings
-            const float ring = std::sin(dist * 0.55f) * 0.02f;
-
-            const float lum = std::clamp(0.62f + 0.30f * sheen + noise + ring, 0.25f, 0.98f);
-
-            // Champagne / warm gold tint
-            const auto red   = static_cast<juce::uint8>(std::clamp(lum * 242.0f, 0.0f, 255.0f));
-            const auto green = static_cast<juce::uint8>(std::clamp(lum * 220.0f, 0.0f, 255.0f));
-            const auto blue  = static_cast<juce::uint8>(std::clamp(lum * 168.0f, 0.0f, 255.0f));
+            const auto red   = static_cast<juce::uint8>(std::clamp(158.0f + t * (252.0f - 158.0f), 0.0f, 255.0f));
+            const auto green = static_cast<juce::uint8>(std::clamp(142.0f + t * (238.0f - 142.0f), 0.0f, 255.0f));
+            const auto blue  = static_cast<juce::uint8>(std::clamp(108.0f + t * (196.0f - 108.0f), 0.0f, 255.0f));
 
             champagneCapCache.setPixelAt(px, py, juce::Colour(red, green, blue));
         }
@@ -81,8 +72,6 @@ void BD2LookAndFeel::ensureSilverCapTextureCached(int capDiameterPx)
     const float c = static_cast<float>(targetSize) * 0.5f;
     const float r = c - 1.0f;
 
-    std::uint32_t rng = 0x7F4A7C15u;
-
     for (int py = 0; py < targetSize; ++py)
     {
         for (int px = 0; px < targetSize; ++px)
@@ -94,18 +83,17 @@ void BD2LookAndFeel::ensureSilverCapTextureCached(int capDiameterPx)
                 continue;
 
             const float theta = std::atan2(dy, dx);
-            const float aniso = 0.5f + 0.5f * std::cos(2.0f * (theta + 0.85f));
-            const float sheen = std::pow(aniso, 1.75f);
+            // Roland Cloud authentic spun-aluminum cap: bright diagonal lobes + fine concentric lathe micro-grooves
+            const float aniso  = 0.5f + 0.5f * std::cos(2.0f * (theta + 0.72f));
+            const float sheen  = std::pow(aniso, 1.50f);
+            const float groove = 0.048f * std::sin(dist * 2.05f) + 0.024f * std::sin(dist * 4.1f);
+            const float radRim = (dist / std::max(1.0f, r));
+            const float bevel  = (radRim > 0.88f) ? (-0.15f * (radRim - 0.88f) / 0.12f) : 0.0f;
 
-            rng = rng * 1664525u + 1013904223u;
-            const float noise = (static_cast<float>(rng & 0xFFu) / 255.0f - 0.5f) * 0.035f;
-            const float ring  = std::sin(dist * 0.55f) * 0.018f;
-
-            // Cool brushed silver aluminum (#9CA4AE -> #CDD5DD -> #F4F8FC)
-            const float t = std::clamp(0.48f + 0.48f * sheen + noise + ring, 0.0f, 1.0f);
-            const auto red   = static_cast<juce::uint8>(std::clamp(156.0f + t * (244.0f - 156.0f), 0.0f, 255.0f));
-            const auto green = static_cast<juce::uint8>(std::clamp(164.0f + t * (248.0f - 164.0f), 0.0f, 255.0f));
-            const auto blue  = static_cast<juce::uint8>(std::clamp(172.0f + t * (252.0f - 172.0f), 0.0f, 255.0f));
+            const float t    = std::clamp(0.14f + 0.84f * sheen + groove + bevel, 0.0f, 1.0f);
+            const auto red   = static_cast<juce::uint8>(std::clamp(112.0f + t * (252.0f - 112.0f), 0.0f, 255.0f));
+            const auto green = static_cast<juce::uint8>(std::clamp(116.0f + t * (253.0f - 116.0f), 0.0f, 255.0f));
+            const auto blue  = static_cast<juce::uint8>(std::clamp(122.0f + t * (254.0f - 122.0f), 0.0f, 255.0f));
 
             silverCapCache.setPixelAt(px, py, juce::Colour(red, green, blue));
         }
@@ -137,6 +125,10 @@ void BD2LookAndFeel::drawRotarySlider(juce::Graphics& g,
         drawRT2ConcentricOuter(g, bounds, angle);
     else if (styleInt == static_cast<int>(KnobStyle::RT2ConcentricInner))
         drawRT2ConcentricInner(g, bounds, angle);
+    else if (styleInt == static_cast<int>(KnobStyle::BossFlatSilver))
+        drawBossFlatSilverKnob(g, bounds, angle);
+    else if (styleInt == static_cast<int>(KnobStyle::BossFlatBlackRed))
+        drawBossFlatBlackRedKnob(g, bounds, angle);
     else
         drawBossWazaKnob(g, bounds, angle, false);
 }
@@ -153,20 +145,23 @@ void BD2LookAndFeel::drawPX1BlueKnob(juce::Graphics& g,
     const float radius = diameter * 0.5f;
     const auto centre  = bounds.getCentre();
 
-    // 1. Realistic drop shadow on pearl-white chassis
+    // 1. Multi-layer 11 o'clock studio drop shadow (cast down-right onto chassis)
     {
-        const auto shadowBounds = juce::Rectangle<float>(
-            centre.x - radius,
-            centre.y - radius + 4.5f,
-            diameter,
-            diameter);
-
-        juce::ColourGradient shadowGrad(
-            juce::Colour(0x88041830), centre.x, centre.y + 4.5f,
-            juce::Colour(0x00041830), centre.x, centre.y + radius + 7.5f,
+        const float sx = centre.x + 2.0f;
+        const float sy = centre.y + 4.8f;
+        juce::ColourGradient ambientGrad(
+            juce::Colour(0x70041830), sx, sy,
+            juce::Colour(0x00041830), sx, sy + radius + 7.5f,
             true);
-        g.setGradientFill(shadowGrad);
-        g.fillEllipse(shadowBounds.expanded(4.5f));
+        g.setGradientFill(ambientGrad);
+        g.fillEllipse(sx - radius - 4.5f, sy - radius - 4.5f, diameter + 9.0f, diameter + 9.0f);
+
+        juce::ColourGradient contactGrad(
+            juce::Colour(0x99020c1a), centre.x + 1.0f, centre.y + 2.2f,
+            juce::Colour(0x00020c1a), centre.x + 1.0f, centre.y + radius + 2.5f,
+            true);
+        g.setGradientFill(contactGrad);
+        g.fillEllipse(centre.x - radius + 0.5f, centre.y - radius + 1.8f, diameter, diameter);
     }
 
     // 2. Cobalt/Royal blue plastic skirt: 6-lobe scalloped (large) OR vertically knurled cylinder (small)
@@ -254,42 +249,81 @@ void BD2LookAndFeel::drawBossWazaKnob(juce::Graphics& g,
                                       float angle,
                                       bool silverCap)
 {
-    const float diameter = std::min(bounds.getWidth(), bounds.getHeight()) - 4.0f;
+    const float diameter = std::min(bounds.getWidth(), bounds.getHeight()) - 3.0f;
     if (diameter <= 6.0f)
         return;
 
     const float radius = diameter * 0.5f;
     const auto centre  = bounds.getCentre();
 
-    // 1. Soft studio drop shadow underneath the knob
+    // 1. Grounded 11 o'clock studio drop shadow (ambient + tight contact)
     {
-        const auto shadowBounds = juce::Rectangle<float>(
-            centre.x - radius,
-            centre.y - radius + 5.5f,
-            diameter,
-            diameter);
-
-        juce::ColourGradient shadowGrad(
-            juce::Colour(0xaa000000), centre.x, centre.y + 5.5f,
-            juce::Colour(0x00000000), centre.x, centre.y + radius + 8.0f,
+        const float sx = centre.x + std::max(1.2f, radius * 0.06f);
+        const float sy = centre.y + std::max(2.4f, radius * 0.13f);
+        juce::ColourGradient ambientGrad(
+            juce::Colour(0x6e000000), sx, sy,
+            juce::Colour(0x00000000), sx, sy + radius * 1.15f,
             true);
-        g.setGradientFill(shadowGrad);
-        g.fillEllipse(shadowBounds.expanded(5.0f));
+        g.setGradientFill(ambientGrad);
+        g.fillEllipse(sx - radius * 1.08f, sy - radius * 1.08f, radius * 2.16f, radius * 2.16f);
+
+        g.setColour(juce::Colour(0x88000000));
+        g.fillEllipse(centre.x - radius * 0.94f + 0.8f, centre.y - radius * 0.94f + std::max(1.4f, radius * 0.06f),
+                      diameter * 0.94f, diameter * 0.94f);
     }
 
-    // 2. Scalloped 6-lobe glossy black Boss skirt
+    // 2. Tapered matte-black BOSS skirt with directional studio lighting + fine radial knurling flutes
+    const float outerR = radius * 0.95f;
+    {
+        juce::ColourGradient baseGrad(
+            juce::Colour(0xff3c4047), centre.x - outerR * 0.55f, centre.y - outerR * 0.65f,
+            juce::Colour(0xff0b0c0f), centre.x + outerR * 0.55f, centre.y + outerR * 0.70f,
+            false);
+        baseGrad.addColour(0.45, juce::Colour(0xff1e2025));
+        g.setGradientFill(baseGrad);
+        g.fillEllipse(centre.x - outerR, centre.y - outerR, outerR * 2.0f, outerR * 2.0f);
+
+        // 36 fine radial knurling ridges around the skirt perimeter rotating with knob angle
+        constexpr int kKnurls = 36;
+        const float knurlInR  = radius * 0.62f;
+        const float knurlOutR = outerR * 0.985f;
+        for (int k = 0; k < kKnurls; ++k)
+        {
+            const float th = angle + (static_cast<float>(k) / static_cast<float>(kKnurls)) * 2.0f * std::numbers::pi_v<float>;
+            const float sa = std::sin(th);
+            const float ca = -std::cos(th);
+            // Directional highlight on 10-11 o'clock side, crisp shadow groove on opposite side
+            const float light = std::clamp(-0.6f * sa - 0.8f * ca, -1.0f, 1.0f);
+            const juce::Colour ridgeCol = (light > 0.0f)
+                ? juce::Colour(0xffffffff).withAlpha(0.05f + 0.13f * light)
+                : juce::Colour(0xff000000).withAlpha(0.16f + 0.22f * (-light));
+            g.setColour(ridgeCol);
+            g.drawLine(centre.x + knurlInR * sa, centre.y + knurlInR * ca,
+                       centre.x + knurlOutR * sa, centre.y + knurlOutR * ca,
+                       std::max(0.8f, radius * 0.032f));
+        }
+
+        // Crisp bevel highlight rim on outer skirt
+        juce::ColourGradient rimGrad(
+            juce::Colour(0x52ffffff), centre.x - outerR * 0.6f, centre.y - outerR * 0.7f,
+            juce::Colour(0x66000000), centre.x + outerR * 0.6f, centre.y + outerR * 0.7f,
+            false);
+        g.setGradientFill(rimGrad);
+        g.drawEllipse(centre.x - outerR + 0.5f, centre.y - outerR + 0.5f, (outerR - 0.5f) * 2.0f, (outerR - 0.5f) * 2.0f, 1.0f);
+    }
+
+    // 3. Sculpted 6-lobe dark satin grip waist rotated with angle
     juce::Path skirtPath;
     {
         constexpr int kSteps = 120;
         constexpr int kLobes = 6;
-        const float baseR    = radius * 0.94f;
-        const float lobeAmp  = radius * 0.065f;
+        const float baseR    = radius * 0.84f;
+        const float lobeAmp  = radius * 0.072f;
 
         for (int i = 0; i <= kSteps; ++i)
         {
             const float t     = static_cast<float>(i) / static_cast<float>(kSteps);
             const float theta = t * 2.0f * std::numbers::pi_v<float>;
-            // Concave scalloped lobes rotated with the knob angle
             const float mod   = std::cos(static_cast<float>(kLobes) * (theta - angle));
             const float r     = baseR - lobeAmp * (0.5f - 0.5f * mod);
 
@@ -303,46 +337,22 @@ void BD2LookAndFeel::drawBossWazaKnob(juce::Graphics& g,
         }
         skirtPath.closeSubPath();
 
-        juce::ColourGradient skirtGrad(
-            juce::Colour(0xff2c3037), centre.x - radius * 0.4f, centre.y - radius * 0.55f,
-            juce::Colour(0xff090a0c), centre.x + radius * 0.45f, centre.y + radius * 0.6f,
+        juce::ColourGradient bodyGrad(
+            juce::Colour(0xff2c2f36), centre.x - baseR * 0.5f, centre.y - baseR * 0.6f,
+            juce::Colour(0xff0c0d10), centre.x + baseR * 0.5f, centre.y + baseR * 0.6f,
             false);
-        skirtGrad.addColour(0.45, juce::Colour(0xff15171b));
-        g.setGradientFill(skirtGrad);
+        bodyGrad.addColour(0.5, juce::Colour(0xff17191e));
+        g.setGradientFill(bodyGrad);
         g.fillPath(skirtPath);
 
-        // Specular rim highlight on top edge of scalloped skirt
-        g.setColour(juce::Colour(0x40ffffff));
-        g.strokePath(skirtPath, juce::PathStrokeType(1.1f));
+        g.setColour(juce::Colour(0x28ffffff));
+        g.strokePath(skirtPath, juce::PathStrokeType(0.85f));
     }
 
-    // 3. Inner cylindrical black body + chamfered ring
-    const float innerBodyR = radius * 0.78f;
-    const auto innerBounds = juce::Rectangle<float>(
-        centre.x - innerBodyR,
-        centre.y - innerBodyR,
-        innerBodyR * 2.0f,
-        innerBodyR * 2.0f);
-
-    {
-        juce::ColourGradient innerGrad(
-            juce::Colour(0xff24282e), centre.x - innerBodyR * 0.5f, centre.y - innerBodyR * 0.5f,
-            juce::Colour(0xff0b0c0f), centre.x + innerBodyR * 0.6f, centre.y + innerBodyR * 0.6f,
-            false);
-        g.setGradientFill(innerGrad);
-        g.fillEllipse(innerBounds);
-
-        g.setColour(juce::Colour(0x55000000));
-        g.drawEllipse(innerBounds, 1.2f);
-    }
-
-    // 4. Cached 2x Retina Brushed Metallic Center Cap (Champagne/Gold or Cold Silver)
+    // 4. Tactile 2x Retina spun-aluminum or brushed-gold top cap with chamfered bevel ring
     const float capRadius = radius * 0.58f;
-    const auto capBounds = juce::Rectangle<float>(
-        centre.x - capRadius,
-        centre.y - capRadius,
-        capRadius * 2.0f,
-        capRadius * 2.0f);
+    const auto capBounds  = juce::Rectangle<float>(
+        centre.x - capRadius, centre.y - capRadius, capRadius * 2.0f, capRadius * 2.0f);
 
     const int capDiamPx = static_cast<int>(std::ceil(capRadius * 2.0f));
     if (silverCap)
@@ -360,19 +370,22 @@ void BD2LookAndFeel::drawBossWazaKnob(juce::Graphics& g,
                     capBounds,
                     juce::RectanglePlacement::stretchToFit);
 
-        // Subtle metallic ring highlight
-        g.setColour(silverCap ? juce::Colour(0x66e8f2f8) : juce::Colour(0x66fff6dc));
-        g.drawEllipse(capBounds.reduced(0.8f), 1.0f);
+        // Specular top-left chamfer glint
+        juce::ColourGradient capRimGrad(
+            juce::Colour(0xb8ffffff), capBounds.getX(), capBounds.getY(),
+            juce::Colour(0x7014161a), capBounds.getRight(), capBounds.getBottom(),
+            false);
+        g.setGradientFill(capRimGrad);
+        g.drawEllipse(capBounds.reduced(0.6f), 1.15f);
     }
+    g.setColour(juce::Colour(0x88080a0d));
+    g.drawEllipse(capBounds, 0.9f);
 
-    g.setColour(juce::Colour(0x99000000));
-    g.drawEllipse(capBounds, 1.1f);
-
-    // 5. High-contrast thick white indicator line on the black rim
+    // 5. Crisp solid white indicator bar with subtle recessed shadow
     {
-        const float pointerInnerR = capRadius * 0.92f;
-        const float pointerOuterR = radius * 0.91f;
-        const float thickness     = std::max(2.6f, radius * 0.085f);
+        const float pointerInnerR = capRadius * 1.00f;
+        const float pointerOuterR = outerR * 0.96f;
+        const float thickness     = std::max(2.4f, radius * 0.11f);
 
         const float sinA = std::sin(angle);
         const float cosA = -std::cos(angle);
@@ -383,14 +396,115 @@ void BD2LookAndFeel::drawBossWazaKnob(juce::Graphics& g,
             centre.x + pointerOuterR * sinA,
             centre.y + pointerOuterR * cosA);
 
-        g.setColour(juce::Colour(0x77000000));
-        g.drawLine(juce::Line<float>(pointerLine.getStart().translated(0.0f, 0.9f),
-                                     pointerLine.getEnd().translated(0.0f, 0.9f)),
-                   thickness + 0.8f);
-
-        g.setColour(juce::Colours::white);
+        const juce::Line<float> shadowLine(
+            pointerLine.getStartX() + 0.6f, pointerLine.getStartY() + 0.8f,
+            pointerLine.getEndX() + 0.6f, pointerLine.getEndY() + 0.8f);
+        g.setColour(juce::Colour(0x88000000));
+        g.drawLine(shadowLine, thickness + 0.6f);
+        g.setColour(juce::Colour(0xfff5f7fa));
         g.drawLine(pointerLine, thickness);
     }
+}
+
+void BD2LookAndFeel::drawBossFlatSilverKnob(juce::Graphics& g,
+                                            juce::Rectangle<float> bounds,
+                                            float angle)
+{
+    // Tactile spun-silver disc knob with knurled charcoal collar + grounded shadow
+    const float diameter = std::min(bounds.getWidth(), bounds.getHeight()) - 3.0f;
+    if (diameter <= 6.0f)
+        return;
+
+    const float radius = diameter * 0.5f;
+    const auto centre  = bounds.getCentre();
+
+    g.setColour(juce::Colour(0x66000000));
+    g.fillEllipse(centre.x - radius * 0.94f + 1.0f, centre.y - radius * 0.94f + std::max(1.8f, radius * 0.08f),
+                  diameter * 0.94f, diameter * 0.94f);
+
+    const float outerR = radius * 0.94f;
+    juce::ColourGradient collarGrad(
+        juce::Colour(0xff4a4e56), centre.x - outerR * 0.5f, centre.y - outerR * 0.6f,
+        juce::Colour(0xff181a1f), centre.x + outerR * 0.5f, centre.y + outerR * 0.6f, false);
+    g.setGradientFill(collarGrad);
+    g.fillEllipse(centre.x - outerR, centre.y - outerR, outerR * 2.0f, outerR * 2.0f);
+
+    constexpr int kKnurls = 32;
+    for (int k = 0; k < kKnurls; ++k)
+    {
+        const float th = angle + (static_cast<float>(k) / static_cast<float>(kKnurls)) * 2.0f * std::numbers::pi_v<float>;
+        const float sa = std::sin(th);
+        const float ca = -std::cos(th);
+        g.setColour(juce::Colour(0x2cffffff));
+        g.drawLine(centre.x + outerR * 0.84f * sa, centre.y + outerR * 0.84f * ca,
+                   centre.x + outerR * 0.98f * sa, centre.y + outerR * 0.98f * ca, 0.9f);
+    }
+
+    const float capR = radius * 0.82f;
+    const auto capBounds = juce::Rectangle<float>(centre.x - capR, centre.y - capR, capR * 2.0f, capR * 2.0f);
+    ensureSilverCapTextureCached(static_cast<int>(std::ceil(capR * 2.0f)));
+    {
+        juce::Graphics::ScopedSaveState saveState(g);
+        juce::Path clipCircle;
+        clipCircle.addEllipse(capBounds);
+        g.reduceClipRegion(clipCircle);
+        g.drawImage(silverCapCache, capBounds, juce::RectanglePlacement::stretchToFit);
+    }
+    g.setColour(juce::Colour(0x70202226));
+    g.drawEllipse(capBounds, 0.9f);
+
+    const float innerR    = capR * 0.42f;
+    const float notchOutR = capR * 1.00f;
+    const float thickness = std::max(2.5f, radius * 0.14f);
+    const float sinA      = std::sin(angle);
+    const float cosA      = -std::cos(angle);
+
+    juce::Path notch;
+    notch.startNewSubPath(centre.x + innerR * sinA, centre.y + innerR * cosA);
+    notch.lineTo(centre.x + notchOutR * sinA, centre.y + notchOutR * cosA);
+    g.setColour(juce::Colour(0xff202328));
+    g.strokePath(notch, juce::PathStrokeType(thickness, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+}
+
+void BD2LookAndFeel::drawBossFlatBlackRedKnob(juce::Graphics& g,
+                                              juce::Rectangle<float> bounds,
+                                              float angle)
+{
+    // Exact 1:1 Pinterest CE-3 matte charcoal knob with bold red pill pointer
+    const float diameter = std::min(bounds.getWidth(), bounds.getHeight()) - 3.0f;
+    if (diameter <= 6.0f)
+        return;
+
+    const float radius = diameter * 0.5f;
+    const auto centre  = bounds.getCentre();
+
+    // Subtle notched charcoal rim (#282A2D)
+    const float outerR = radius * 0.94f;
+    g.setColour(juce::Colour(0xff282a2d));
+    g.fillEllipse(centre.x - outerR, centre.y - outerR, outerR * 2.0f, outerR * 2.0f);
+
+    // Smooth horizontal matte charcoal disc face (#4D4F53 -> #333538 -> #4D4F53)
+    const float faceR = radius * 0.84f;
+    juce::ColourGradient faceGrad(
+        juce::Colour(0xff4c4e52), centre.x - faceR, centre.y,
+        juce::Colour(0xff4c4e52), centre.x + faceR, centre.y,
+        false);
+    faceGrad.addColour(0.5, juce::Colour(0xff333538));
+    g.setGradientFill(faceGrad);
+    g.fillEllipse(centre.x - faceR, centre.y - faceR, faceR * 2.0f, faceR * 2.0f);
+
+    // Crisp bright red rounded pill indicator (#E52624)
+    const float innerR    = faceR * 0.52f;
+    const float tipR      = faceR * 0.92f;
+    const float thickness = std::max(2.6f, radius * 0.145f);
+    const float sinA      = std::sin(angle);
+    const float cosA      = -std::cos(angle);
+
+    juce::Path ptr;
+    ptr.startNewSubPath(centre.x + innerR * sinA, centre.y + innerR * cosA);
+    ptr.lineTo(centre.x + tipR * sinA, centre.y + tipR * cosA);
+    g.setColour(juce::Colour(0xffe52624));
+    g.strokePath(ptr, juce::PathStrokeType(thickness, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
 void BD2LookAndFeel::drawRT2ConcentricOuter(juce::Graphics& g,

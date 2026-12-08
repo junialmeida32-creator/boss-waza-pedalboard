@@ -6,6 +6,9 @@
 #include "BossCEB3.h"
 #include "BossNS1X.h"
 #include "BossGraphicEQ.h"
+#include "BossIR2.h"
+#include "BossIR200.h"
+#include "BossOverdrive.h"
 #include "BossOC2.h"
 #include "BossBP1w.h"
 #include "BossCE2w.h"
@@ -46,11 +49,13 @@ public:
     /** Per-block AMP / CAB / FX LOOP snapshot. Call before process(). */
     void setAmpCabSettings(const AmpCabSettings& settings) noexcept;
     [[nodiscard]] AmpCabStage& getAmpStage() noexcept { return ampStage; }
+    [[nodiscard]] const AmpCabStage& getAmpStage() const noexcept { return ampStage; }
     [[nodiscard]] juce::String getUserIRName() const { return ampStage.getCab().getUserIRName(); }
 
     void setInitialSlots(const std::array<PedalID, kNumModularSlots>& slots) noexcept;
     void process(juce::AudioBuffer<float>& buffer,
                  const std::array<PedalID, kNumModularSlots>& targetSlots);
+    void processNamSolo(juce::AudioBuffer<float>& buffer);
 
     [[nodiscard]] int getLatencySamples(const std::array<PedalID, kNumModularSlots>& slots) const noexcept;
     [[nodiscard]] int getSoloLatencySamples(PedalID id) const noexcept;
@@ -78,6 +83,11 @@ public:
     [[nodiscard]] BossCEB3* getCEB3() noexcept { return ceb3Pedal; }
     [[nodiscard]] BossNS1X* getNS1X() noexcept { return ns1xPedal; }
     [[nodiscard]] BossGE7*  getGE7()  noexcept { return ge7Pedal; }
+    [[nodiscard]] BossIR2*   getIR2()   noexcept { return ir2Pedal; }
+    [[nodiscard]] BossIR200* getIR200() noexcept { return ir200Pedal; }
+    [[nodiscard]] BossOD1*  getOD1()  noexcept { return od1Pedal; }
+    [[nodiscard]] BossSD1*  getSD1()  noexcept { return sd1Pedal; }
+    [[nodiscard]] BossSD1w* getSD1w() noexcept { return sd1wPedal; }
     /** Copies the pre-board guitar input into a preallocated buffer (no allocation) for NS-1X 4CM key. */
     void captureKeyInput(const juce::AudioBuffer<float>& input) noexcept;
 
@@ -93,6 +103,8 @@ public:
     [[nodiscard]] const BossCEB3* getCEB3() const noexcept { return ceb3Pedal; }
     [[nodiscard]] const BossNS1X* getNS1X() const noexcept { return ns1xPedal; }
     [[nodiscard]] const BossGE7*  getGE7()  const noexcept { return ge7Pedal; }
+    [[nodiscard]] const BossIR2*   getIR2()   const noexcept { return ir2Pedal; }
+    [[nodiscard]] const BossIR200* getIR200() const noexcept { return ir200Pedal; }
 
 private:
     enum class FadePhase
@@ -131,6 +143,11 @@ private:
     BossCEB3* ceb3Pedal = nullptr;
     BossNS1X* ns1xPedal = nullptr;
     BossGE7*  ge7Pedal  = nullptr;
+    BossIR2*   ir2Pedal   = nullptr;
+    BossIR200* ir200Pedal = nullptr;
+    BossOD1*  od1Pedal  = nullptr;
+    BossSD1*  sd1Pedal  = nullptr;
+    BossSD1w* sd1wPedal = nullptr;
     juce::AudioBuffer<float> keyInputBuffer;
 
     std::array<PedalID, kNumModularSlots> activeSlots  = kDefaultModularSlots;

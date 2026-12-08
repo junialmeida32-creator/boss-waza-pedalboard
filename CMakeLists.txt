@@ -21,6 +21,46 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(JUCE)
 
+add_library(NeuralAmpModelerCore OBJECT
+    ThirdParty/NeuralAmpModelerCore/NAM/activations.cpp
+    ThirdParty/NeuralAmpModelerCore/NAM/container.cpp
+    ThirdParty/NeuralAmpModelerCore/NAM/conv1d.cpp
+    ThirdParty/NeuralAmpModelerCore/NAM/convnet.cpp
+    ThirdParty/NeuralAmpModelerCore/NAM/dsp.cpp
+    ThirdParty/NeuralAmpModelerCore/NAM/get_dsp.cpp
+    ThirdParty/NeuralAmpModelerCore/NAM/linear.cpp
+    ThirdParty/NeuralAmpModelerCore/NAM/lstm.cpp
+    ThirdParty/NeuralAmpModelerCore/NAM/nam_file.cpp
+    ThirdParty/NeuralAmpModelerCore/NAM/ring_buffer.cpp
+    ThirdParty/NeuralAmpModelerCore/NAM/sequential.cpp
+    ThirdParty/NeuralAmpModelerCore/NAM/util.cpp
+    ThirdParty/NeuralAmpModelerCore/NAM/wav.cpp
+    ThirdParty/NeuralAmpModelerCore/NAM/wavenet/a2_fast.cpp
+    ThirdParty/NeuralAmpModelerCore/NAM/wavenet/model.cpp
+    ThirdParty/NeuralAmpModelerCore/NAM/wavenet/slimmable.cpp
+)
+
+target_include_directories(NeuralAmpModelerCore
+    PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/NeuralAmpModelerCore
+        ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/NeuralAmpModelerCore/Dependencies/eigen
+        ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/NeuralAmpModelerCore/Dependencies/nlohmann
+)
+
+target_compile_definitions(NeuralAmpModelerCore
+    PUBLIC
+        NAM_SAMPLE_FLOAT=1
+        NAM_ENABLE_A2_FAST=1
+)
+
+target_compile_options(NeuralAmpModelerCore
+    PRIVATE
+        -O3
+        -Wno-unused-parameter
+        -Wno-sign-conversion
+        -Wno-shadow
+)
+
 juce_add_plugin(BossBD2Sim
     COMPANY_NAME "JuniorAlmeidaAudio"
     PLUGIN_MANUFACTURER_CODE JAAu
@@ -68,6 +108,8 @@ target_sources(BossBD2Sim
         Source/DSP/Amp/BossKatanaBassAmp.h
         Source/DSP/Amp/CabProcessor.cpp
         Source/DSP/Amp/CabProcessor.h
+        Source/DSP/Amp/NamProcessor.cpp
+        Source/DSP/Amp/NamProcessor.h
         Source/DSP/Amp/AmpCabStage.cpp
         Source/DSP/Amp/AmpCabStage.h
         Source/DSP/ModularPedalboard.cpp
@@ -85,6 +127,12 @@ target_sources(BossBD2Sim
         Source/DSP/BossNS1X.h
         Source/DSP/BossGraphicEQ.cpp
         Source/DSP/BossGraphicEQ.h
+        Source/DSP/BossIR2.cpp
+        Source/DSP/BossIR2.h
+        Source/DSP/BossIR200.cpp
+        Source/DSP/BossIR200.h
+        Source/DSP/BossOverdrive.cpp
+        Source/DSP/BossOverdrive.h
         Source/DSP/BossOC2.cpp
         Source/DSP/BossOC2.h
         Source/DSP/BossTU3w.cpp
@@ -128,11 +176,12 @@ target_compile_definitions(BossBD2Sim
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0
         JUCE_DISPLAY_SPLASH_SCREEN=0
-        BOSS_BUILD_CODENAME="Complete Studio • NS-1X • GE-7 • 20 Pedals"
+        BOSS_BUILD_CODENAME="Complete Studio • 26 Pedals • IR-200 • NAM-1"
 )
 
 target_link_libraries(BossBD2Sim
     PRIVATE
+        NeuralAmpModelerCore
         juce::juce_audio_utils
         juce::juce_dsp
     PUBLIC
@@ -143,6 +192,13 @@ target_link_libraries(BossBD2Sim
 
 if(TARGET BossBD2Sim_Standalone)
     target_sources(BossBD2Sim_Standalone PRIVATE Source/StandaloneMuteBridge.cpp)
+    target_link_libraries(BossBD2Sim_Standalone PRIVATE NeuralAmpModelerCore)
+endif()
+if(TARGET BossBD2Sim_AU)
+    target_link_libraries(BossBD2Sim_AU PRIVATE NeuralAmpModelerCore)
+endif()
+if(TARGET BossBD2Sim_VST3)
+    target_link_libraries(BossBD2Sim_VST3 PRIVATE NeuralAmpModelerCore)
 endif()
 
 # --- Automated DSP Test Suite (CTest) ---
@@ -164,6 +220,8 @@ add_executable(BossBD2Tests
     Source/DSP/Amp/BossKatanaBassAmp.h
     Source/DSP/Amp/CabProcessor.cpp
     Source/DSP/Amp/CabProcessor.h
+    Source/DSP/Amp/NamProcessor.cpp
+    Source/DSP/Amp/NamProcessor.h
     Source/DSP/Amp/AmpCabStage.cpp
     Source/DSP/Amp/AmpCabStage.h
     Source/DSP/ModularPedalboard.cpp
@@ -179,6 +237,12 @@ add_executable(BossBD2Tests
     Source/DSP/BossNS1X.h
     Source/DSP/BossGraphicEQ.cpp
     Source/DSP/BossGraphicEQ.h
+    Source/DSP/BossIR2.cpp
+    Source/DSP/BossIR2.h
+    Source/DSP/BossIR200.cpp
+    Source/DSP/BossIR200.h
+    Source/DSP/BossOverdrive.cpp
+    Source/DSP/BossOverdrive.h
     Source/DSP/BossOC2.cpp
     Source/DSP/BossOC2.h
     Source/DSP/BossTU3w.cpp
@@ -225,6 +289,7 @@ target_compile_definitions(BossBD2Tests
 
 target_link_libraries(BossBD2Tests
     PRIVATE
+        NeuralAmpModelerCore
         juce::juce_audio_processors
         juce::juce_dsp
         juce::juce_audio_basics

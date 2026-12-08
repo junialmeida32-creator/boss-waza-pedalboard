@@ -46,16 +46,18 @@ private:
     bool bypassed      = true;
     bool wasBypassed   = true;
 
-    // Monophonic pitch-tracking front-end (~220 Hz LPF + subsonic HPF)
+    // Monophonic pitch-tracking front-end (~240 Hz LPF + subsonic HPF) + 4th-order analog sub LPFs
     Biquad detectHp;
     Biquad detectLp;
     Biquad oct1PostLp;
+    Biquad oct1PostLp2;
     Biquad oct2PostLp;
+    Biquad oct2PostLp2;
+    Biquad subOutHp;
 
     float envFollower   = 0.0f;
     float envAtkCoeff   = 0.99f;
     float envRelCoeff   = 0.999f;
-    float prevDetect    = 0.0f;
     bool prevPositive   = false;
     bool oct1Flip       = false;
     bool oct2Flip       = false;

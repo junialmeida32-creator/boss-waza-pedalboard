@@ -31,10 +31,12 @@ void BossCEB3::prepare(double sampleRate, int maxBlockSize, int numChannels)
         lowCrossoverLP[ch].prepare(spec);
         lowCrossoverLP[ch].setType(juce::dsp::StateVariableTPTFilterType::lowpass);
         lowCrossoverLP[ch].setCutoffFrequency(initHz);
+        lowCrossoverLP[ch].setResonance(0.5f);
 
         highCrossoverHP[ch].prepare(spec);
         highCrossoverHP[ch].setType(juce::dsp::StateVariableTPTFilterType::highpass);
         highCrossoverHP[ch].setCutoffFrequency(initHz);
+        highCrossoverHP[ch].setResonance(0.5f);
     }
 
     for (auto* sm : { &eLevelSm, &lowFilterSm, &rateSm, &depthSm })
@@ -181,9 +183,9 @@ void BossCEB3::process(juce::AudioBuffer<float>& buffer)
         const float lowR = (ch1 != nullptr) ? lowCrossoverLP[1].processSample(0, inR) : lowL;
         const float lowMono = (ch1 != nullptr) ? 0.5f * (lowL + lowR) : lowL;
 
-        // High band (> crossover): stereo chorus delay
-        const float highL = highCrossoverHP[0].processSample(0, inL);
-        const float highR = (ch1 != nullptr) ? highCrossoverHP[1].processSample(0, inR) : highL;
+        // High band (> crossover, Linkwitz-Riley 2nd-order HP inverted): stereo chorus delay
+        const float highL = -highCrossoverHP[0].processSample(0, inL);
+        const float highR = (ch1 != nullptr) ? -highCrossoverHP[1].processSample(0, inR) : highL;
 
         delayLines[0][static_cast<std::size_t>(writePos)] = highL;
         delayLines[1][static_cast<std::size_t>(writePos)] = highR;

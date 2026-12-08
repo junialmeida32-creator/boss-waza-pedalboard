@@ -5,6 +5,7 @@
 #include "BossKatanaBassAmp.h"
 #include "CabProcessor.h"
 #include "IAmpModel.h"
+#include "NamProcessor.h"
 #include "RolandJC120Amp.h"
 
 #include <array>
@@ -78,6 +79,16 @@ struct AmpCabSettings
     float lowCutHz       = 80.0f;
     float highCutHz      = 11000.0f;
     int fxLoopMode       = 0;
+
+    bool namEnabled         = false;
+    float namInputDb        = 0.0f;
+    float namOutputDb       = 0.0f;
+    bool namGateEnabled     = false;
+    float namGateThreshDb   = -80.0f;
+    bool namEqEnabled       = false;
+    float namBass           = 5.0f;
+    float namMid            = 5.0f;
+    float namTreble         = 5.0f;
 };
 
 /**
@@ -102,11 +113,15 @@ public:
 
     void processPreamp(juce::AudioBuffer<float>& buffer);
     void processPowerAndCab(juce::AudioBuffer<float>& buffer);
+    void setSkipNamInPreamp(bool shouldSkip) noexcept { skipNamInPreamp = shouldSkip; }
+    void processNamOnly(juce::AudioBuffer<float>& buffer);
 
     [[nodiscard]] int getLatencySamples(const AmpCabSettings& s) const noexcept;
 
     CabProcessor& getCab() noexcept { return cab; }
     const CabProcessor& getCab() const noexcept { return cab; }
+    NamProcessor& getNam() noexcept { return nam; }
+    const NamProcessor& getNam() const noexcept { return nam; }
     BossKatanaAmp& getKatana() noexcept { return katana; }
     RolandJC120Amp& getJC120() noexcept { return jc120; }
     BossAC22LXAmp& getAC22LX() noexcept { return ac22lx; }
@@ -132,6 +147,7 @@ private:
     BossAcousticSingerAmp acousticSinger;
     BossKatanaBassAmp katanaBass;
     CabProcessor cab;
+    NamProcessor nam;
 
     AmpCabSettings target;
     int activeModel   = 0;
@@ -144,8 +160,9 @@ private:
     int maxBlock  = 512;
     int numCh     = 2;
 
-    bool preIdle   = true;
-    bool powerIdle = true;
+    bool preIdle         = true;
+    bool powerIdle       = true;
+    bool skipNamInPreamp = false;
 
     juce::AudioBuffer<float> dryScratch;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> preMix, powerMix;
