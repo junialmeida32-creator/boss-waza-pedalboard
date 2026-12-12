@@ -2399,6 +2399,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     presetSaveBtn.setTooltip("Save Preset — Salva as configurações atuais como um novo preset.");
     presetMenuBtn.setTooltip("Preset Menu — Opções extras de preset (renomear, excluir, importar/exportar).");
     cleanResetBtn.setTooltip("Clean Reset — Desliga TODOS os pedais, amp, cab, NAM e limpa delays/reverbs instantaneamente.");
+    updateAvailableBtn.setTooltip("Nova versão disponível no GitHub — Clique para abrir a página de download.");
     ampTogglePillBtn.setTooltip("Amp Power — Liga ou desliga o estágio de amplificador.");
     cabTogglePillBtn.setTooltip("Quick Cabinet / IR — Liga/desliga o gabinete ou troca o Impulse Response.");
     fxLoopPillBtn.setTooltip("FX Loop — Alterna o envio de efeitos (modulação/delay/reverb) entre Pre e Post Amp.");
@@ -2537,6 +2538,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     styleUtilityButton(presetSaveBtn, juce::Colour(0xff262c36), juce::Colour(0xffe0e8f5));
     styleUtilityButton(presetMenuBtn, juce::Colour(0x00000000), juce::Colour(0xff9aa5b5));
     styleUtilityButton(cleanResetBtn, juce::Colour(0xff172a36), juce::Colour(0xff7de8d0));
+    styleUtilityButton(updateAvailableBtn, juce::Colour(0xff1e4d7b), juce::Colour(0xffeaf6ff));
     styleUtilityButton(ampTogglePillBtn);
     styleUtilityButton(cabTogglePillBtn);
     styleUtilityButton(fxLoopPillBtn);
@@ -2775,6 +2777,15 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     addAndMakeVisible(presetSaveBtn);
     addAndMakeVisible(presetMenuBtn);
     addAndMakeVisible(cleanResetBtn);
+    updateAvailableBtn.onClick = [this]
+    {
+        const auto target = latestUpdateInfo.releaseUrl.isNotEmpty()
+                                ? latestUpdateInfo.releaseUrl
+                                : juce::String(BossBD2Sim::UpdateChecker::kReleasesFallbackUrl);
+        juce::URL(target).launchInDefaultBrowser();
+    };
+    addChildComponent(updateAvailableBtn);
+    triggerUpdateCheck(false);
     addAndMakeVisible(ampTogglePillBtn);
     addAndMakeVisible(cabTogglePillBtn);
     addAndMakeVisible(fxLoopPillBtn);
@@ -8170,6 +8181,7 @@ void BossBD2AudioProcessorEditor::resized()
     presetSaveBtn.setBounds(257, 45, 44, 24);
     presetMenuBtn.setBounds(303, 45, 22, 24);
     cleanResetBtn.setBounds(331, 45, 58, 24);
+    updateAvailableBtn.setBounds(kLogicalW - 216, kLogicalH - 46, 204, 22);
 
     ampTogglePillBtn.setBounds(0, 0, 0, 0);
     cabTogglePillBtn.setBounds(0, 0, 0, 0);
@@ -8693,6 +8705,7 @@ void BossBD2AudioProcessorEditor::showSoloHeaderMenu()
     menu.addItem(4, "Salvar Preset...");
     menu.addItem(5, "Abrir Library Drawer");
     menu.addItem(7, "Clean Reset (Zerar Tudo)");
+    menu.addItem(8, "Verificar Atualizações (GitHub)...");
     menu.addSeparator();
     menu.addItem(6, proEditOpen ? "Fechar Pro Edit" : "Abrir Pro Edit");
 
@@ -8709,6 +8722,7 @@ void BossBD2AudioProcessorEditor::showSoloHeaderMenu()
                                case 4: safeThis->presetSaveBtn.triggerClick(); break;
                                case 5: safeThis->libraryToggleBtn.triggerClick(); break;
                                case 7: safeThis->cleanResetBtn.triggerClick(); break;
+                               case 8: safeThis->triggerUpdateCheck(true); break;
                                case 6:
                                    safeThis->proEditOpen = !safeThis->proEditOpen;
                                    safeThis->updateUtilityBarLabels();
@@ -8718,4 +8732,51 @@ void BossBD2AudioProcessorEditor::showSoloHeaderMenu()
                                default: break;
                            }
                        });
+}
+
+void BossBD2AudioProcessorEditor::triggerUpdateCheck(bool manualUserTrigger)
+{
+    juce::Component::SafePointer<BossBD2AudioProcessorEditor> safeThis(this);
+    const juce::String curVer(JucePlugin_VersionString);
+
+    BossBD2Sim::UpdateChecker::checkAsync(curVer, manualUserTrigger, [safeThis, manualUserTrigger](const BossBD2Sim::UpdateInfo& info)
+    {
+        if (safeThis == nullptr)
+            return;
+
+        safeThis->latestUpdateInfo = info;
+        if (info.checkSucceeded && info.updateAvailable)
+        {
+            safeThis->updateAvailableBtn.setButtonText("NOVA VERSAO " + info.latestVersion + " — BAIXAR");
+            safeThis->updateAvailableBtn.setVisible(true);
+            safeThis->updateAvailableBtn.toFront(false);
+            safeThis->repaint();
+
+            if (manualUserTrigger)
+            {
+                juce::AlertWindow::showOkCancelBox(
+                    juce::MessageBoxIconType::InfoIcon,
+                    "Atualização Disponível",
+                    "Uma nova versão do Boss Waza Pedalboard (" + info.latestVersion
+                        + ") está disponível no GitHub.\nVersão atual: v" + info.currentVersion
+                        + "\n\nDeseja abrir a página de download agora?",
+                    "Abrir Download", "Depois", safeThis.getComponent(),
+                    juce::ModalCallbackFunction::create([url = info.releaseUrl](int res)
+                    {
+                        if (res == 1 && url.isNotEmpty())
+                            juce::URL(url).launchInDefaultBrowser();
+                    }));
+            }
+        }
+        else if (manualUserTrigger)
+        {
+            const juce::String msg = info.checkSucceeded
+                ? ("Você já está na versão mais recente (v" + info.currentVersion + ").")
+                : "Não foi possível verificar atualizações no GitHub agora. Confira sua conexão com a internet.";
+            juce::AlertWindow::showMessageBoxAsync(
+                juce::MessageBoxIconType::InfoIcon,
+                "Boss Waza Pedalboard",
+                msg, "OK", safeThis.getComponent());
+        }
+    });
 }

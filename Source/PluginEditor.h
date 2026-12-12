@@ -1,6 +1,7 @@
 #pragma once
 
 #include "PluginProcessor.h"
+#include "UpdateChecker.h"
 #include "UI/AmpCabPanelComponent.h"
 #include "UI/BD2LookAndFeel.h"
 #include "UI/BossSoloHeaderBar.h"
@@ -251,6 +252,7 @@ private:
     juce::TextButton presetSaveBtn     { "SAVE" };
     juce::TextButton presetMenuBtn     { "..." };
     juce::TextButton cleanResetBtn     { "CLEAN" };
+    juce::TextButton updateAvailableBtn { "UPDATE" };
     juce::TextButton ampTogglePillBtn  { "AMP: OFF" };
     juce::TextButton cabTogglePillBtn  { "CAB: OFF" };
     juce::TextButton fxLoopPillBtn     { "FX LOOP: OFF" };
@@ -798,6 +800,9 @@ private:
     void performRedo();
     void showSoloHeaderMenu();
     void syncSoloHeaderBar();
+    void triggerUpdateCheck(bool manualUserTrigger);
+
+    BossBD2Sim::UpdateInfo latestUpdateInfo;
 
     // Solo A/B Compare + Undo/Redo snapshot history
     int soloCompareSlot = 0;

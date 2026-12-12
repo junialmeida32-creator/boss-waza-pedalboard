@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION="2.3.1"
+VERSION="2.3.2"
 BUILD_REL="$ROOT_DIR/build/BossBD2Sim_artefacts/Release"
 DIST_DIR="$ROOT_DIR/dist"
 WORK_DIR="$DIST_DIR/_pkg_work"
