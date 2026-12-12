@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION="2.3.0"
+VERSION="2.3.1"
 BUILD_REL="$ROOT_DIR/build/BossBD2Sim_artefacts/Release"
 DIST_DIR="$ROOT_DIR/dist"
 WORK_DIR="$DIST_DIR/_pkg_work"
@@ -27,6 +27,16 @@ mkdir -p "$WORK_DIR/app_root/Applications" \
 cp -R "$APP_SRC"  "$WORK_DIR/app_root/Applications/"
 cp -R "$AU_SRC"   "$WORK_DIR/au_root/Library/Audio/Plug-Ins/Components/"
 cp -R "$VST3_SRC" "$WORK_DIR/vst3_root/Library/Audio/Plug-Ins/VST3/"
+
+# Bundle factory NAM captures & IRs into Contents/Resources so NAM-1 works on every Mac
+if [[ -d "$ROOT_DIR/Resources/NAM" ]]; then
+    mkdir -p "$WORK_DIR/app_root/Applications/Boss Waza Pedalboard.app/Contents/Resources" \
+             "$WORK_DIR/au_root/Library/Audio/Plug-Ins/Components/Boss Waza Pedalboard.component/Contents/Resources" \
+             "$WORK_DIR/vst3_root/Library/Audio/Plug-Ins/VST3/Boss Waza Pedalboard.vst3/Contents/Resources"
+    cp -R "$ROOT_DIR/Resources/NAM" "$WORK_DIR/app_root/Applications/Boss Waza Pedalboard.app/Contents/Resources/"
+    cp -R "$ROOT_DIR/Resources/NAM" "$WORK_DIR/au_root/Library/Audio/Plug-Ins/Components/Boss Waza Pedalboard.component/Contents/Resources/"
+    cp -R "$ROOT_DIR/Resources/NAM" "$WORK_DIR/vst3_root/Library/Audio/Plug-Ins/VST3/Boss Waza Pedalboard.vst3/Contents/Resources/"
+fi
 
 # Ad-hoc sign bundles cleanly so macOS verifies bundle integrity
 codesign --force --deep --sign - "$WORK_DIR/app_root/Applications/Boss Waza Pedalboard.app"

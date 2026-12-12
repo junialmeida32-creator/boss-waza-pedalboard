@@ -149,6 +149,10 @@ public:
     {
         return outputLevelLinear.load(std::memory_order_relaxed);
     }
+    void requestDspReset() noexcept
+    {
+        pendingDspReset.store(true, std::memory_order_release);
+    }
     void setLastEditorSize(int w, int h) noexcept
     {
         lastEditorWidth  = std::clamp(w, 735, 2940);
@@ -240,6 +244,7 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> outputGainSmooth;
     std::atomic<float> inputLevelLinear       { 0.0f };
     std::atomic<float> outputLevelLinear      { 0.0f };
+    std::atomic<bool>  pendingDspReset        { false };
     int lastEditorWidth                       = 1470;
     int lastEditorHeight                      = 1080;
     std::atomic<float>* bypassParam           = nullptr;

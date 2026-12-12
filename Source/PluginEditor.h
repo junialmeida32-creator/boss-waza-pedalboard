@@ -250,6 +250,7 @@ private:
     juce::TextButton presetNextBtn     { ">" };
     juce::TextButton presetSaveBtn     { "SAVE" };
     juce::TextButton presetMenuBtn     { "..." };
+    juce::TextButton cleanResetBtn     { "CLEAN" };
     juce::TextButton ampTogglePillBtn  { "AMP: OFF" };
     juce::TextButton cabTogglePillBtn  { "CAB: OFF" };
     juce::TextButton fxLoopPillBtn     { "FX LOOP: OFF" };

@@ -1675,12 +1675,12 @@ bool testPresetManagerV2()
     auto& apvts = proc.apvts;
     PresetManager pm(apvts, tempDir);
 
-    // 1. Verify exact 199-parameter count + full round-trip XML serialization
+    // 1. Verify exact 214-parameter count + full round-trip XML serialization
     std::vector<juce::String> allIds = PresetManager::getAllMusicalParameterIds();
     allIds.emplace_back("pedalRouting");
-    if (allIds.size() != 199)
+    if (allIds.size() != 214)
     {
-        std::cerr << "[FAIL] PresetManagerV2: expected 199 parameters, got " << allIds.size() << "\n";
+        std::cerr << "[FAIL] PresetManagerV2: expected 214 parameters, got " << allIds.size() << "\n";
         return false;
     }
 

@@ -77,6 +77,7 @@ public:
     const juce::String& getUserIrPath() const noexcept { return userIrPath; }
     void setUserIrPath(const juce::String& path, bool notify = false);
     std::function<void(const juce::File&)> onUserIrPathChanged;
+    std::function<void()> onPresetLoaded;
 
     int countActivePedals() const;
     static const std::vector<juce::String>& getAllMusicalParameterIds();

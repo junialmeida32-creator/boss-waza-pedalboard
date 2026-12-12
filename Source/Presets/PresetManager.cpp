@@ -18,7 +18,7 @@ struct DefaultParamEntry
     float neutralValue;
 };
 
-constexpr std::array<DefaultParamEntry, 199> kAllParamDefaults {{
+constexpr std::array<DefaultParamEntry, 214> kAllParamDefaults {{
     // BD-2w + Global (9)
     { "gain",             0.5f },
     { "tone",             0.5f },
@@ -45,9 +45,12 @@ constexpr std::array<DefaultParamEntry, 199> kAllParamDefaults {{
     { "px1_position",     1.0f },
     { "px1_bypass",       1.0f },
 
-    // TU-3W (2)
+    // TU-3W (5)
     { "tu3wBypass",       1.0f },
     { "tu3wDisplayMode",  0.0f },
+    { "tu3wTuningMode",   0.0f },
+    { "tu3wRefPitch",     440.0f },
+    { "tu3wHighBright",   0.0f },
 
     // BP-1W (4)
     { "bp1wLevel",        0.5f },
@@ -255,6 +258,20 @@ constexpr std::array<DefaultParamEntry, 199> kAllParamDefaults {{
     { "cab_low_cut",           80.0f },
     { "cab_high_cut",          11000.0f },
     { "fx_loop_mode",          0.0f },
+
+    // NAM-1 Neural Amp Modeler (9) + Global Pro Edit (3) — always reset cleanly on preset load
+    { "nam_enabled",        0.0f },
+    { "nam_input_db",       0.0f },
+    { "nam_output_db",      0.0f },
+    { "nam_gate_enabled",   0.0f },
+    { "nam_gate_threshold", -80.0f },
+    { "nam_eq_enabled",     0.0f },
+    { "nam_bass",           5.0f },
+    { "nam_mid",            5.0f },
+    { "nam_treble",         5.0f },
+    { "global_stereo_mode", 0.0f },
+    { "tempo_sync_enabled", 0.0f },
+    { "tempo_sync_subdiv",  0.0f },
 
     // Modular Board 8 Slots (8) — default: TU3W, CP1X, BP1W, BD2W, PX1, CE2W, RT2, DM2W
     { "slot_0_id", static_cast<float>(static_cast<int>(BossBD2Sim::kDefaultModularSlots[0])) },
@@ -1886,6 +1903,9 @@ void PresetManager::applyParameterSetWithDefaults(const std::vector<ParamPair>& 
 
         applyPlainValue(d.id, targetValues[d.id]);
     }
+
+    if (onPresetLoaded != nullptr)
+        onPresetLoaded();
 }
 
 void PresetManager::applySnapshotValues(const std::vector<std::pair<juce::String, float>>& snapshot,

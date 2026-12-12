@@ -270,6 +270,10 @@ BossBD2SimAudioProcessor::BossBD2SimAudioProcessor()
     {
         modularBoard.getAmpStage().getCab().loadUserIR(f);
     };
+    presetManager.onPresetLoaded = [this]()
+    {
+        requestDspReset();
+    };
 
     presetManager.loadFactoryPreset(0, false); // Pure pedalboard boot (no separate amp stage)
 
@@ -521,6 +525,9 @@ void BossBD2SimAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 {
     juce::ignoreUnused(midiMessages);
     juce::ScopedNoDenormals noDenormals;
+
+    if (pendingDspReset.exchange(false, std::memory_order_acq_rel))
+        modularBoard.reset();
 
     const int totalNumInputChannels  = getTotalNumInputChannels();
     const int totalNumOutputChannels = getTotalNumOutputChannels();

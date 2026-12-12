@@ -2398,6 +2398,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     presetNextBtn.setTooltip("Next Preset — Carrega o próximo preset da lista.");
     presetSaveBtn.setTooltip("Save Preset — Salva as configurações atuais como um novo preset.");
     presetMenuBtn.setTooltip("Preset Menu — Opções extras de preset (renomear, excluir, importar/exportar).");
+    cleanResetBtn.setTooltip("Clean Reset — Desliga TODOS os pedais, amp, cab, NAM e limpa delays/reverbs instantaneamente.");
     ampTogglePillBtn.setTooltip("Amp Power — Liga ou desliga o estágio de amplificador.");
     cabTogglePillBtn.setTooltip("Quick Cabinet / IR — Liga/desliga o gabinete ou troca o Impulse Response.");
     fxLoopPillBtn.setTooltip("FX Loop — Alterna o envio de efeitos (modulação/delay/reverb) entre Pre e Post Amp.");
@@ -2535,6 +2536,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     styleUtilityButton(presetNextBtn, juce::Colour(0x00000000), juce::Colour(0xff9aa5b5));
     styleUtilityButton(presetSaveBtn, juce::Colour(0xff262c36), juce::Colour(0xffe0e8f5));
     styleUtilityButton(presetMenuBtn, juce::Colour(0x00000000), juce::Colour(0xff9aa5b5));
+    styleUtilityButton(cleanResetBtn, juce::Colour(0xff172a36), juce::Colour(0xff7de8d0));
     styleUtilityButton(ampTogglePillBtn);
     styleUtilityButton(cabTogglePillBtn);
     styleUtilityButton(fxLoopPillBtn);
@@ -2740,6 +2742,15 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     };
 
     presetMenuBtn.onClick = [this] { showPresetActionsMenu(); };
+    cleanResetBtn.onClick = [this]
+    {
+        audioProcessor.getPresetManager().loadInitPreset(true);
+        audioProcessor.requestDspReset();
+        updatePedalLayoutAndVisibility();
+        updateUtilityBarLabels();
+        syncSoloHeaderBar();
+        repaint();
+    };
 
     inputTrimSlider.setSliderStyle(juce::Slider::LinearVertical);
     inputTrimSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
@@ -2763,6 +2774,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     addAndMakeVisible(presetNextBtn);
     addAndMakeVisible(presetSaveBtn);
     addAndMakeVisible(presetMenuBtn);
+    addAndMakeVisible(cleanResetBtn);
     addAndMakeVisible(ampTogglePillBtn);
     addAndMakeVisible(cabTogglePillBtn);
     addAndMakeVisible(fxLoopPillBtn);
@@ -5026,6 +5038,7 @@ void BossBD2AudioProcessorEditor::updatePedalLayoutAndVisibility()
     presetNextBtn.setVisible(true);
     presetSaveBtn.setVisible(true);
     presetMenuBtn.setVisible(true);
+    cleanResetBtn.setVisible(true);
     ampTogglePillBtn.setVisible(false);
     cabTogglePillBtn.setVisible(false);
     fxLoopPillBtn.setVisible(false);
@@ -8156,6 +8169,7 @@ void BossBD2AudioProcessorEditor::resized()
     presetNextBtn.setBounds(233, 45, 20, 24);
     presetSaveBtn.setBounds(257, 45, 44, 24);
     presetMenuBtn.setBounds(303, 45, 22, 24);
+    cleanResetBtn.setBounds(331, 45, 58, 24);
 
     ampTogglePillBtn.setBounds(0, 0, 0, 0);
     cabTogglePillBtn.setBounds(0, 0, 0, 0);
@@ -8678,6 +8692,7 @@ void BossBD2AudioProcessorEditor::showSoloHeaderMenu()
     menu.addItem(3, "Copiar A <-> B");
     menu.addItem(4, "Salvar Preset...");
     menu.addItem(5, "Abrir Library Drawer");
+    menu.addItem(7, "Clean Reset (Zerar Tudo)");
     menu.addSeparator();
     menu.addItem(6, proEditOpen ? "Fechar Pro Edit" : "Abrir Pro Edit");
 
@@ -8693,6 +8708,7 @@ void BossBD2AudioProcessorEditor::showSoloHeaderMenu()
                                case 3: safeThis->copyCompareSlot(); break;
                                case 4: safeThis->presetSaveBtn.triggerClick(); break;
                                case 5: safeThis->libraryToggleBtn.triggerClick(); break;
+                               case 7: safeThis->cleanResetBtn.triggerClick(); break;
                                case 6:
                                    safeThis->proEditOpen = !safeThis->proEditOpen;
                                    safeThis->updateUtilityBarLabels();

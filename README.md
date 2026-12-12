@@ -1,4 +1,4 @@
-# Boss Waza Pedalboard (v2.3.0)
+# Boss Waza Pedalboard (v2.3.1)
 
 Simulador de pedalboard modular de estúdio em **C++ / JUCE** para **macOS (Apple Silicon / arm64)** nos formatos **Standalone App**, **Audio Unit (AU)** e **VST3**.
 
@@ -6,8 +6,8 @@ Simulador de pedalboard modular de estúdio em **C++ / JUCE** para **macOS (Appl
 
 Baixe o instalador pronto na aba **[Releases](../../releases/latest)**:
 
-- **`Boss-Waza-Pedalboard-v2.3.0-macOS-arm64.dmg`** — Imagem de disco com o app para arrastar para `Applications` + instalador completo `.pkg` (App + AU + VST3) + guia `LEIA-ME`.
-- **`Boss-Waza-Pedalboard-v2.3.0-macOS-arm64.pkg`** — Instalador direto de duplo clique (instala Standalone em `/Applications`, AU em `/Library/Audio/Plug-Ins/Components` e VST3 em `/Library/Audio/Plug-Ins/VST3`).
+- **`Boss-Waza-Pedalboard-v2.3.1-macOS-arm64.dmg`** — Imagem de disco com o app para arrastar para `Applications` + instalador completo `.pkg` (App + AU + VST3) + guia `LEIA-ME`.
+- **`Boss-Waza-Pedalboard-v2.3.1-macOS-arm64.pkg`** — Instalador direto de duplo clique (instala Standalone em `/Applications`, AU em `/Library/Audio/Plug-Ins/Components` e VST3 em `/Library/Audio/Plug-Ins/VST3`).
 
 > **Nota sobre macOS Gatekeeper:** por ser um build comunitário sem notarização Apple Developer, na primeira abertura clique com o botão direito no app/instalador e escolha **Abrir** (ou execute `xattr -cr "/Applications/Boss Waza Pedalboard.app"` no Terminal).
 
