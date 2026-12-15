@@ -1,28 +1,54 @@
 # Boss Waza Pedalboard (v2.3.2)
 
-Simulador de pedalboard modular de estúdio em **C++ / JUCE** para **macOS (Apple Silicon / arm64)** nos formatos **Standalone App**, **Audio Unit (AU)** e **VST3**.
+Simulador de pedalboard modular de estúdio em **C++20 / JUCE** para **macOS (Apple Silicon `arm64`)** e **Windows (`64-bit x64`)**, com **26 pedais**, **38 presets de fábrica**, **IR-200** e **NAM-1**.
 
-## Download & Instalação (macOS)
+---
 
-Baixe o instalador pronto na aba **[Releases](../../releases/latest)**:
+## Download & Instalação
 
-- **`Boss-Waza-Pedalboard-v2.3.2-macOS-arm64.dmg`** — Imagem de disco com o app para arrastar para `Applications` + instalador completo `.pkg` (App + AU + VST3) + guia `LEIA-ME`.
-- **`Boss-Waza-Pedalboard-v2.3.2-macOS-arm64.pkg`** — Instalador direto de duplo clique (instala Standalone em `/Applications`, AU em `/Library/Audio/Plug-Ins/Components` e VST3 em `/Library/Audio/Plug-Ins/VST3`).
+Baixe o arquivo correspondente ao seu sistema operacional na aba **[Releases](../../releases/latest)**:
 
-> **Nota sobre macOS Gatekeeper:** por ser um build comunitário sem notarização Apple Developer, na primeira abertura clique com o botão direito no app/instalador e escolha **Abrir** (ou execute `xattr -cr "/Applications/Boss Waza Pedalboard.app"` no Terminal).
+### macOS (Apple Silicon — M1 / M2 / M3 / M4)
+- **`Boss-Waza-Pedalboard-v2.3.2-macOS-arm64.dmg`** *(Recomendado)* — Imagem de disco contendo o app para arrastar para `Applications`, o instalador completo `.pkg` (App + AU + VST3) e o guia `LEIA-ME`.
+- **`Boss-Waza-Pedalboard-v2.3.2-macOS-arm64.pkg`** — Instalador direto de duplo clique:
+  - Standalone em `/Applications/Boss Waza Pedalboard.app`
+  - Audio Unit (AU — Logic Pro / GarageBand) em `/Library/Audio/Plug-Ins/Components`
+  - VST3 em `/Library/Audio/Plug-Ins/VST3`
+
+> **Aviso do macOS Gatekeeper:** na primeira abertura, clique com o botão direito no app/instalador e escolha **Abrir** (ou execute `xattr -cr "/Applications/Boss Waza Pedalboard.app"` no Terminal).
+
+### Windows (64-bit `x64` — Windows 10 / 11)
+- **`Boss-Waza-Pedalboard-v2.3.2-Windows-x64.zip`** — Pacote completo com **Standalone (`.exe`)**, **VST3 (`.vst3`)**, capturas de fábrica do **NAM-1** e guia `LEIA-ME`:
+  - **Standalone:** extraia o `.zip` e abra `Standalone\Boss Waza Pedalboard.exe` *(mantenha a pasta `Resources` ao lado do `.exe`)*.
+  - **Plugin VST3 (Reaper, Ableton, Cubase, FL Studio, Studio One):** clique com o botão direito em `Instalar-VST3.bat` → **Executar como administrador** (ou copie `VST3\Boss Waza Pedalboard.vst3` para `C:\Program Files\Common Files\VST3\`).
+
+> **Aviso do Windows SmartScreen:** na primeira abertura, clique em **Mais informações** → **Executar assim mesmo**.
+
+---
 
 ## Destaques
 
 - **26 pedais modelados**: `TU-3W`, `XS-1`, `CP-1X`, `MO-2`, `BP-1W`, `BD-2w`, `OD-1`, `SD-1`, `SD-1W`, `PX-1`, `CE-2w`, `DC-2W`, `RT-2`, `DM-2w`, `RV-6`, `AC-2`, `BC-1X`, `BB-1X`, `OC-2`, `GEB-7`, `CEB-3`, `NS-1X`, `GE-7`, `IR-2`, `IR-200` e `NAM-1` (Neural Amp Modeler).
-- **Board modular de 8 slots** + **Palco Solo** com barra superior integrada (`A | B Compare`, `Undo / Redo`, medidores `IN / OUT` em tempo real e `PRO EDIT`).
-- **38 presets de fábrica** cobrindo guitarra, baixo e violão, com amplificadores/IRs (`IR-2`, `IR-200` e `NAM-1`) posicionados no final da cadeia.
+- **Board modular de 8 slots** + **Palco Solo** estilo BOSS Effects Pedals (`A | B Compare`, `Undo / Redo`, medidores `IN / OUT` em tempo real, `PRO EDIT` e afinador `TU-3W` ao abrir).
+- **38 presets de fábrica** (guitarra, baixo e violão) com reset completo dos 214 parâmetros, limpeza instantânea de caudas de DSP e botão **`CLEAN`** de 1 clique.
+- **Verificador automático de atualizações** via GitHub Releases integrado ao aplicativo.
 - **Prioridade automática de interface externa** (Yamaha / Steinberg / interfaces USB) com detecção de *hot-plug* no modo Standalone.
+
+---
 
 ## Compilação local
 
+### macOS
 ```bash
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release -j 4
 ctest --test-dir build --output-on-failure
 ./scripts/package_macos.sh
+```
+
+### Windows (Visual Studio 2022 / MSVC x64)
+```powershell
+cmake -B build -G "Visual Studio 17 2022" -A x64
+cmake --build build --config Release --parallel
+ctest --test-dir build -C Release --output-on-failure
 ```

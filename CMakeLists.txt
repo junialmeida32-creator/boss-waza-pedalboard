@@ -8,7 +8,12 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 if(APPLE)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS deployment target" FORCE)
+    set(BOSS_PLUGIN_FORMATS AU VST3 Standalone)
+else()
+    set(BOSS_PLUGIN_FORMATS VST3 Standalone)
 endif()
+
+option(BOSS_COPY_PLUGIN_AFTER_BUILD "Copy built plugins to system plugin directories" ON)
 
 include(FetchContent)
 
@@ -21,30 +26,42 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(JUCE)
 
+set(NAM_CORE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/NeuralAmpModelerCore")
+if(NOT EXISTS "${NAM_CORE_DIR}/NAM/dsp.cpp")
+    FetchContent_Declare(
+        NeuralAmpModelerCoreSrc
+        GIT_REPOSITORY https://github.com/sdatkinson/NeuralAmpModelerCore.git
+        GIT_TAG        0b3d3c97b0859a3a8c92a8628c4dd89a25eb5842
+        GIT_SUBMODULES_RECURSE TRUE
+    )
+    FetchContent_Populate(NeuralAmpModelerCoreSrc)
+    set(NAM_CORE_DIR "${neuralampmodelercoresrc_SOURCE_DIR}")
+endif()
+
 add_library(NeuralAmpModelerCore OBJECT
-    ThirdParty/NeuralAmpModelerCore/NAM/activations.cpp
-    ThirdParty/NeuralAmpModelerCore/NAM/container.cpp
-    ThirdParty/NeuralAmpModelerCore/NAM/conv1d.cpp
-    ThirdParty/NeuralAmpModelerCore/NAM/convnet.cpp
-    ThirdParty/NeuralAmpModelerCore/NAM/dsp.cpp
-    ThirdParty/NeuralAmpModelerCore/NAM/get_dsp.cpp
-    ThirdParty/NeuralAmpModelerCore/NAM/linear.cpp
-    ThirdParty/NeuralAmpModelerCore/NAM/lstm.cpp
-    ThirdParty/NeuralAmpModelerCore/NAM/nam_file.cpp
-    ThirdParty/NeuralAmpModelerCore/NAM/ring_buffer.cpp
-    ThirdParty/NeuralAmpModelerCore/NAM/sequential.cpp
-    ThirdParty/NeuralAmpModelerCore/NAM/util.cpp
-    ThirdParty/NeuralAmpModelerCore/NAM/wav.cpp
-    ThirdParty/NeuralAmpModelerCore/NAM/wavenet/a2_fast.cpp
-    ThirdParty/NeuralAmpModelerCore/NAM/wavenet/model.cpp
-    ThirdParty/NeuralAmpModelerCore/NAM/wavenet/slimmable.cpp
+    ${NAM_CORE_DIR}/NAM/activations.cpp
+    ${NAM_CORE_DIR}/NAM/container.cpp
+    ${NAM_CORE_DIR}/NAM/conv1d.cpp
+    ${NAM_CORE_DIR}/NAM/convnet.cpp
+    ${NAM_CORE_DIR}/NAM/dsp.cpp
+    ${NAM_CORE_DIR}/NAM/get_dsp.cpp
+    ${NAM_CORE_DIR}/NAM/linear.cpp
+    ${NAM_CORE_DIR}/NAM/lstm.cpp
+    ${NAM_CORE_DIR}/NAM/nam_file.cpp
+    ${NAM_CORE_DIR}/NAM/ring_buffer.cpp
+    ${NAM_CORE_DIR}/NAM/sequential.cpp
+    ${NAM_CORE_DIR}/NAM/util.cpp
+    ${NAM_CORE_DIR}/NAM/wav.cpp
+    ${NAM_CORE_DIR}/NAM/wavenet/a2_fast.cpp
+    ${NAM_CORE_DIR}/NAM/wavenet/model.cpp
+    ${NAM_CORE_DIR}/NAM/wavenet/slimmable.cpp
 )
 
 target_include_directories(NeuralAmpModelerCore
     PUBLIC
-        ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/NeuralAmpModelerCore
-        ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/NeuralAmpModelerCore/Dependencies/eigen
-        ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/NeuralAmpModelerCore/Dependencies/nlohmann
+        ${NAM_CORE_DIR}
+        ${NAM_CORE_DIR}/Dependencies/eigen
+        ${NAM_CORE_DIR}/Dependencies/nlohmann
 )
 
 target_compile_definitions(NeuralAmpModelerCore
@@ -53,21 +70,35 @@ target_compile_definitions(NeuralAmpModelerCore
         NAM_ENABLE_A2_FAST=1
 )
 
-target_compile_options(NeuralAmpModelerCore
-    PRIVATE
-        -O3
-        -Wno-unused-parameter
-        -Wno-sign-conversion
-        -Wno-shadow
-)
+if(MSVC)
+    target_compile_options(NeuralAmpModelerCore
+        PRIVATE
+            /O2
+            /W0
+            /bigobj
+    )
+    target_compile_definitions(NeuralAmpModelerCore
+        PUBLIC
+            NOMINMAX
+            _USE_MATH_DEFINES
+    )
+else()
+    target_compile_options(NeuralAmpModelerCore
+        PRIVATE
+            -O3
+            -Wno-unused-parameter
+            -Wno-sign-conversion
+            -Wno-shadow
+    )
+endif()
 
 juce_add_plugin(BossBD2Sim
     COMPANY_NAME "JuniorAlmeidaAudio"
     PLUGIN_MANUFACTURER_CODE JAAu
     PLUGIN_CODE BD2S
-    FORMATS AU VST3 Standalone
+    FORMATS ${BOSS_PLUGIN_FORMATS}
     PRODUCT_NAME "Boss Waza Pedalboard"
-    COPY_PLUGIN_AFTER_BUILD TRUE
+    COPY_PLUGIN_AFTER_BUILD ${BOSS_COPY_PLUGIN_AFTER_BUILD}
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE
@@ -121,8 +152,6 @@ target_sources(BossBD2Sim
         Source/DSP/BossBassDynamics.h
         Source/DSP/BossCEB3.cpp
         Source/DSP/BossCEB3.h
-    Source/DSP/BossNS1X.cpp
-    Source/DSP/BossNS1X.h
         Source/DSP/BossNS1X.cpp
         Source/DSP/BossNS1X.h
         Source/DSP/BossGraphicEQ.cpp
@@ -176,8 +205,12 @@ target_compile_definitions(BossBD2Sim
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0
         JUCE_DISPLAY_SPLASH_SCREEN=0
-        BOSS_BUILD_CODENAME="Complete Studio • 26 Pedals • IR-200 • NAM-1"
+        BOSS_BUILD_CODENAME="Complete Studio - 26 Pedals - IR-200 - NAM-1"
 )
+
+if(MSVC)
+    target_compile_options(BossBD2Sim PRIVATE /utf-8 /bigobj /wd4100 /wd4244 /wd4305 /wd4458)
+endif()
 
 target_link_libraries(BossBD2Sim
     PRIVATE
@@ -297,5 +330,9 @@ target_link_libraries(BossBD2Tests
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags
 )
+
+if(MSVC)
+    target_compile_options(BossBD2Tests PRIVATE /utf-8 /bigobj /wd4100 /wd4244 /wd4305 /wd4458)
+endif()
 
 add_test(NAME BossBD2DSPTests COMMAND BossBD2Tests)

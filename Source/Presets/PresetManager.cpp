@@ -1731,11 +1731,17 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
 
 juce::File PresetManager::getDefaultUserPresetsDirectory()
 {
-    return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("Application Support")
+    auto base = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
+#if JUCE_MAC
+    return base.getChildFile("Application Support")
         .getChildFile("JuniorAlmeidaAudio")
         .getChildFile("BossWazaPedalboard")
         .getChildFile("Presets");
+#else
+    return base.getChildFile("JuniorAlmeidaAudio")
+        .getChildFile("BossWazaPedalboard")
+        .getChildFile("Presets");
+#endif
 }
 
 const std::vector<juce::String>& PresetManager::getAllMusicalParameterIds()

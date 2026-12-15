@@ -1,0 +1,131 @@
+name: Build & Test (macOS + Windows)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    name: Windows x64 (VST3 + Standalone)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake (MSVC x64)
+        run: >
+          cmake -B build -G "Visual Studio 17 2022" -A x64
+          -DBOSS_COPY_PLUGIN_AFTER_BUILD=OFF
+
+      - name: Build Release (Standalone, VST3, DSP Tests)
+        run: >
+          cmake --build build --config Release
+          --target BossBD2Sim_Standalone BossBD2Sim_VST3 BossBD2Tests
+          --parallel
+
+      - name: Run DSP Test Suite (CTest)
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Package Windows x64 ZIP (Standalone + VST3 + NAM Captures)
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path CMakeLists.txt -Pattern 'project\(BossBD2Sim VERSION ([0-9.]+)').Matches.Groups[1].Value
+          $stage = "dist\Boss-Waza-Pedalboard-v$version-Windows-x64"
+          $zipPath = "dist\Boss-Waza-Pedalboard-v$version-Windows-x64.zip"
+
+          New-Item -ItemType Directory -Force -Path "$stage\Standalone", "$stage\VST3" | Out-Null
+
+          $exeSrc = "build\BossBD2Sim_artefacts\Release\Standalone\Boss Waza Pedalboard.exe"
+          $vst3Src = "build\BossBD2Sim_artefacts\Release\VST3\Boss Waza Pedalboard.vst3"
+
+          if (-not (Test-Path $exeSrc)) { throw "Missing Standalone exe: $exeSrc" }
+          if (-not (Test-Path $vst3Src)) { throw "Missing VST3 bundle: $vst3Src" }
+
+          Copy-Item $exeSrc "$stage\Standalone\"
+          Copy-Item -Recurse $vst3Src "$stage\VST3\"
+
+          if (Test-Path "Resources\NAM") {
+            New-Item -ItemType Directory -Force -Path "$stage\Standalone\Resources" | Out-Null
+            Copy-Item -Recurse "Resources\NAM" "$stage\Standalone\Resources\NAM"
+
+            New-Item -ItemType Directory -Force -Path "$stage\VST3\Boss Waza Pedalboard.vst3\Contents\Resources" | Out-Null
+            Copy-Item -Recurse "Resources\NAM" "$stage\VST3\Boss Waza Pedalboard.vst3\Contents\Resources\NAM"
+          }
+
+          @"
+          @echo off
+          setlocal
+          set "DST=%COMMONPROGRAMFILES%\VST3\Boss Waza Pedalboard.vst3"
+          echo Instalando Boss Waza Pedalboard VST3 em "%DST%"...
+          if exist "%DST%" rmdir /s /q "%DST%"
+          xcopy /E /I /Y "%~dp0VST3\Boss Waza Pedalboard.vst3" "%DST%"
+          if %ERRORLEVEL% EQU 0 (
+            echo.
+            echo [OK] VST3 instalado com sucesso! Reescaneie plugins na sua DAW.
+          ) else (
+            echo.
+            echo [AVISO] Execute este arquivo como Administrador (clique direito -> Executar como administrador).
+          )
+          pause
+          "@ | Set-Content -Encoding ASCII "$stage\Instalar-VST3.bat"
+
+          @"
+          BOSS WAZA PEDALBOARD v$version (Windows 64-bit / x64)
+          ======================================================
+
+          CONTEUDO DESTE PACOTE:
+            - Standalone\Boss Waza Pedalboard.exe  (Aplicativo independente + capturas NAM de fabrica)
+            - VST3\Boss Waza Pedalboard.vst3       (Plugin VST3 para Reaper, Ableton, Cubase, FL Studio, Studio One)
+            - Instalar-VST3.bat                    (Atalho para instalar o plugin VST3 automaticamente)
+
+          COMO USAR:
+          1) STANDALONE (sem DAW):
+             Extraia toda a pasta ZIP e abra "Standalone\Boss Waza Pedalboard.exe".
+             (Mantenha a pasta "Resources" ao lado do .exe para as capturas do NAM-1.)
+
+          2) PLUGIN VST3 (em DAWs):
+             Clique com o botao direito em "Instalar-VST3.bat" -> "Executar como administrador"
+             OU copie manualmente "VST3\Boss Waza Pedalboard.vst3" para:
+             C:\Program Files\Common Files\VST3\
+
+          AVISO DO WINDOWS SMARTSCREEN:
+             Por ser um build comunitario sem assinatura paga, na primeira abertura o Windows
+             pode exibir "O Windows protegeu o computador". Clique em "Mais informacoes" ->
+             "Executar assim mesmo".
+          "@ | Set-Content -Encoding UTF8 "$stage\LEIA-ME (Como Instalar - Windows).txt"
+
+          Compress-Archive -Path "$stage\*" -DestinationPath $zipPath -Force
+          Get-Item $zipPath | Format-List Name, Length
+
+      - name: Upload Windows x64 Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Boss-Waza-Pedalboard-Windows-x64
+          path: dist/Boss-Waza-Pedalboard-v*-Windows-x64.zip
+          if-no-files-found: error
+
+  build-macos:
+    name: macOS arm64 (AU + VST3 + Standalone)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake (macOS)
+        run: >
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+          -DBOSS_COPY_PLUGIN_AFTER_BUILD=OFF
+
+      - name: Build Release (Standalone, AU, VST3, DSP Tests)
+        run: >
+          cmake --build build --config Release
+          --target BossBD2Sim_Standalone BossBD2Sim_AU BossBD2Sim_VST3 BossBD2Tests
+          -j 4
+
+      - name: Run DSP Test Suite (CTest)
+        run: ctest --test-dir build --output-on-failure

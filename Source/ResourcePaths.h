@@ -7,8 +7,12 @@ namespace BossBD2Sim::ResourcePaths
 
 inline juce::File getAppDataDir()
 {
-    return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("Application Support/JuniorAlmeidaAudio/BossWazaPedalboard");
+    auto base = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
+#if JUCE_MAC
+    return base.getChildFile("Application Support/JuniorAlmeidaAudio/BossWazaPedalboard");
+#else
+    return base.getChildFile("JuniorAlmeidaAudio/BossWazaPedalboard");
+#endif
 }
 
 inline juce::File getUserNamDir()
@@ -33,7 +37,13 @@ inline juce::File getUserIrDir()
 inline juce::File getBundleResourcesDir()
 {
     const auto exe = juce::File::getSpecialLocation(juce::File::currentExecutableFile);
-    // macOS bundle layout: <Bundle>/Contents/MacOS/<binary> -> <Bundle>/Contents/Resources
+    // macOS bundle: <Bundle>/Contents/MacOS/<bin> -> ../Resources
+    // Windows VST3: <Bundle>.vst3/Contents/x86_64-win/<bin> -> ../Resources
+    // Windows Standalone: <Dir>/Boss Waza Pedalboard.exe -> ./Resources
+    const auto siblingRes = exe.getParentDirectory().getChildFile("Resources");
+    if (siblingRes.getChildFile("NAM").isDirectory() || siblingRes.getChildFile("IR").isDirectory())
+        return siblingRes;
+
     const auto bundleRes = exe.getParentDirectory().getParentDirectory().getChildFile("Resources");
     if (bundleRes.getChildFile("NAM").isDirectory() || bundleRes.getChildFile("IR").isDirectory())
         return bundleRes;

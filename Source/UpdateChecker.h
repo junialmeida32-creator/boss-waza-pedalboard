@@ -110,7 +110,12 @@ public:
                                     {
                                         const auto name = aObj->getProperty("name").toString();
                                         const auto dl   = aObj->getProperty("browser_download_url").toString();
-                                        if (name.endsWithIgnoreCase(".dmg") && dl.isNotEmpty())
+#if JUCE_WINDOWS
+                                        const bool matchesPlatform = name.endsWithIgnoreCase(".zip") && name.containsIgnoreCase("Windows");
+#else
+                                        const bool matchesPlatform = name.endsWithIgnoreCase(".dmg");
+#endif
+                                        if (matchesPlatform && dl.isNotEmpty())
                                         {
                                             info.dmgDownloadUrl = dl;
                                             break;

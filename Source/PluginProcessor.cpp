@@ -282,8 +282,7 @@ BossBD2SimAudioProcessor::BossBD2SimAudioProcessor()
         routeParam->setValueNotifyingHost(routeParam->convertTo0to1(static_cast<float>(static_cast<int>(BossBD2Sim::PedalRoute::TU3w))));
 
     {
-        const auto appDataDir = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-                                    .getChildFile("Application Support/JuniorAlmeidaAudio/BossWazaPedalboard");
+        const auto appDataDir = BossBD2Sim::ResourcePaths::getAppDataDir();
         const auto lastNamState = appDataDir.getChildFile("last_nam.txt");
         if (lastNamState.existsAsFile())
         {
@@ -403,8 +402,7 @@ bool BossBD2SimAudioProcessor::loadNamModel(const juce::File& file)
 void BossBD2SimAudioProcessor::clearNamModel()
 {
     modularBoard.getAmpStage().getNam().clearModel();
-    const auto lastNamState = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-                                  .getChildFile("Application Support/JuniorAlmeidaAudio/BossWazaPedalboard/last_nam.txt");
+    const auto lastNamState = BossBD2Sim::ResourcePaths::getAppDataDir().getChildFile("last_nam.txt");
     lastNamState.deleteFile();
 }
 
