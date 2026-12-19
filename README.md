@@ -4,9 +4,18 @@ Simulador de pedalboard modular de estúdio em **C++20 / JUCE** para **macOS (Ap
 
 ---
 
-## Download & Instalação
+## ⬇️ Download (versão mais recente)
 
-Baixe o arquivo correspondente ao seu sistema operacional na aba **[Releases](../../releases/latest)**:
+| Sistema | Baixar |
+|---|---|
+| **macOS** (Apple Silicon M1/M2/M3/M4) | [**Baixar .dmg**](https://github.com/junialmeida32-creator/boss-waza-pedalboard/releases/latest/download/Boss-Waza-Pedalboard-macOS-arm64.dmg) · [instalador .pkg](https://github.com/junialmeida32-creator/boss-waza-pedalboard/releases/latest/download/Boss-Waza-Pedalboard-macOS-arm64.pkg) |
+| **Windows** 10/11 (64-bit) | [**Baixar .zip**](https://github.com/junialmeida32-creator/boss-waza-pedalboard/releases/latest/download/Boss-Waza-Pedalboard-Windows-x64.zip) |
+
+Os links acima sempre apontam para a última versão publicada. Versões anteriores ficam na página de [Releases](https://github.com/junialmeida32-creator/boss-waza-pedalboard/releases).
+
+---
+
+## Instalação
 
 ### macOS (Apple Silicon — M1 / M2 / M3 / M4)
 - **`Boss-Waza-Pedalboard-v2.3.3-macOS-arm64.dmg`** *(Recomendado)* — Imagem de disco contendo o app para arrastar para `Applications`, o instalador completo `.pkg` (App + AU + VST3) e o guia `LEIA-ME`.

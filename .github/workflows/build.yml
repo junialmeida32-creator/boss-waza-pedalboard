@@ -194,6 +194,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
+          # Version-less copies give the README permanent links:
+          # https://github.com/<repo>/releases/latest/download/Boss-Waza-Pedalboard-macOS-arm64.dmg
+          for f in dist/Boss-Waza-Pedalboard-v*; do
+            cp "$f" "dist/$(basename "$f" | sed -E 's/-v[0-9]+\.[0-9]+\.[0-9]+//')"
+          done
           ls -lh dist
           gh release create "$TAG" dist/* \
             --repo "$GITHUB_REPOSITORY" \
