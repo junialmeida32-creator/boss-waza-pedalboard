@@ -3,18 +3,27 @@ name: Build & Test (macOS + Windows)
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PLUGINVAL_STRICTNESS: 5
 
 jobs:
   build-windows:
     name: Windows x64 (VST3 + Standalone)
     runs-on: windows-latest
+    timeout-minutes: 60
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Configure CMake (MSVC x64)
         run: >
@@ -29,6 +38,15 @@ jobs:
 
       - name: Run DSP Test Suite (CTest)
         run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Validate VST3 with pluginval
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip" -OutFile pluginval.zip
+          Expand-Archive pluginval.zip -DestinationPath pluginval -Force
+          $exe = Get-ChildItem -Recurse -Filter pluginval.exe pluginval | Select-Object -First 1
+          & $exe.FullName --strictness-level $env:PLUGINVAL_STRICTNESS --skip-gui-tests --timeout-ms 900000 --validate "build\BossBD2Sim_artefacts\Release\VST3\Boss Waza Pedalboard.vst3"
+          if ($LASTEXITCODE -ne 0) { throw "pluginval failed with exit code $LASTEXITCODE" }
 
       - name: Package Windows x64 ZIP (Standalone + VST3 + NAM Captures)
         shell: pwsh
@@ -110,11 +128,14 @@ jobs:
 
   build-macos:
     name: macOS arm64 (AU + VST3 + Standalone)
-    runs-on: macos-14
+    # macos-14 images are no longer offered ("configuration not supported"); macos-latest had
+    # arm64 capacity problems. Pin the current arm64 image explicitly.
+    runs-on: macos-15
+    timeout-minutes: 90
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Configure CMake (macOS)
         run: >
@@ -129,3 +150,48 @@ jobs:
 
       - name: Run DSP Test Suite (CTest)
         run: ctest --test-dir build --output-on-failure
+
+      - name: Validate VST3 with pluginval
+        run: |
+          curl -fsSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip
+          unzip -q -o pluginval.zip -d pluginval
+          ./pluginval/pluginval.app/Contents/MacOS/pluginval \
+            --strictness-level "$PLUGINVAL_STRICTNESS" --skip-gui-tests --timeout-ms 900000 \
+            --validate "build/BossBD2Sim_artefacts/Release/VST3/Boss Waza Pedalboard.vst3"
+
+      - name: Package macOS .pkg + .dmg
+        run: ./scripts/package_macos.sh
+
+      - name: Upload macOS arm64 Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Boss-Waza-Pedalboard-macOS-arm64
+          path: |
+            dist/Boss-Waza-Pedalboard-v*-macOS-arm64.dmg
+            dist/Boss-Waza-Pedalboard-v*-macOS-arm64.pkg
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release (tags v*)
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [ build-windows, build-macos ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create release and upload installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          ls -lh dist
+          gh release create "$TAG" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Boss Waza Pedalboard $TAG — macOS (arm64) & Windows (x64)" \
+            --generate-notes
