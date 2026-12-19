@@ -19,6 +19,7 @@
 #include "DSP/BossMO2.h"
 #include "DSP/BossDM2w.h"
 #include "DSP/BossOverdrive.h"
+#include "DSP/Amp/NamProcessor.h"
 #include "DSP/ModularPedalboard.h"
 #include "DSP/PedalID.h"
 #include "DSP/PedalboardChain.h"
@@ -28,6 +29,7 @@
 #include <cstdint>
 #include <iostream>
 #include <numbers>
+#include <memory>
 #include <vector>
 
 namespace
@@ -4262,6 +4264,190 @@ static bool testBossIR200DualIRAndBass()
     return ok;
 }
 
+// ---------------------------------------------------------------------------------------------
+// Host robustness: every pedal, un-bypassed, at common session rates and irregular block sizes.
+// Real hosts call processBlock with blocks smaller than prepareToPlay() announced, of varying size.
+// ---------------------------------------------------------------------------------------------
+static void unbypassAllPedals(BossBD2Sim::DSP::ModularPedalboard& b)
+{
+    b.getTU3w()->setBypassed(false);  b.getXS1()->setBypassed(false);  b.getCP1X()->setBypassed(false);
+    b.getMO2()->setBypassed(false);   b.getBP1w()->setBypassed(false); b.getBD2()->setBypassed(false);
+    b.getPX1()->setBypassed(false);   b.getCE2w()->setBypassed(false); b.getDC2w()->setBypassed(false);
+    b.getRT2()->setBypassed(false);   b.getDM2w()->setBypassed(false); b.getRV6()->setBypassed(false);
+    b.getAC2()->setBypassed(false);   b.getBC1X()->setBypassed(false); b.getBB1X()->setBypassed(false);
+    b.getOC2()->setBypassed(false);   b.getGEB7()->setBypassed(false); b.getCEB3()->setBypassed(false);
+    b.getNS1X()->setBypassed(false);  b.getGE7()->setBypassed(false);  b.getIR2()->setBypassed(false);
+    b.getIR200()->setBypassed(false); b.getOD1()->setBypassed(false);  b.getSD1()->setBypassed(false);
+    b.getSD1w()->setBypassed(false);
+}
+
+static bool testHostRatesAndBlockSizes()
+{
+    using namespace BossBD2Sim;
+    using namespace BossBD2Sim::DSP;
+
+    constexpr double kRates[]     = { 44100.0, 48000.0, 88200.0, 96000.0 };
+    constexpr int kBlockPattern[] = { 1, 7, 64, 333, 512, 2, 511, 128 };
+    constexpr int kPrepared       = 512;
+
+    // Three boards that together mount all 25 slot pedals.
+    const std::array<std::array<PedalID, kNumModularSlots>, 4> boards {{
+        {{ PedalID::TU3W, PedalID::XS1, PedalID::CP1X, PedalID::MO2, PedalID::BP1W, PedalID::BD2W, PedalID::PX1, PedalID::CE2W }},
+        {{ PedalID::DC2W, PedalID::RT2, PedalID::DM2W, PedalID::RV6, PedalID::AC2, PedalID::BC1X, PedalID::BB1X, PedalID::OC2 }},
+        {{ PedalID::GEB7, PedalID::CEB3, PedalID::NS1X, PedalID::GE7, PedalID::IR2, PedalID::OD1, PedalID::SD1, PedalID::SD1W }},
+        {{ PedalID::IR200, PedalID::Empty, PedalID::Empty, PedalID::Empty, PedalID::Empty, PedalID::Empty, PedalID::Empty, PedalID::Empty }},
+    }};
+
+    for (const double sr : kRates)
+    {
+        for (std::size_t bi = 0; bi < boards.size(); ++bi)
+        {
+            auto board = std::make_unique<ModularPedalboard>();
+            board->prepare(sr, kPrepared, 2);
+            board->setInitialSlots(boards[bi]);
+            unbypassAllPedals(*board);
+
+            juce::AudioBuffer<float> buf(2, kPrepared);
+            double phase = 0.0;
+            const double inc = 2.0 * std::numbers::pi * 196.0 / sr;
+            float peak = 0.0f;
+            const int totalSamples = static_cast<int>(sr * 0.5); // half a second
+            int done = 0, patternIdx = 0;
+            while (done < totalSamples)
+            {
+                const int n = std::min(kBlockPattern[patternIdx++ % 8], totalSamples - done);
+                buf.setSize(2, n, false, false, true);
+                for (int i = 0; i < n; ++i)
+                {
+                    const float x = 0.3f * static_cast<float>(std::sin(phase));
+                    phase += inc;
+                    buf.setSample(0, i, x);
+                    buf.setSample(1, i, x);
+                }
+                board->process(buf, boards[bi]);
+                for (int ch = 0; ch < 2; ++ch)
+                    for (int i = 0; i < n; ++i)
+                    {
+                        const float v = buf.getSample(ch, i);
+                        if (!std::isfinite(v))
+                        {
+                            std::cerr << "[FAIL] HostRatesAndBlockSizes: non-finite output (sr=" << sr
+                                      << ", board=" << bi << ")\n";
+                            return false;
+                        }
+                        peak = std::max(peak, std::abs(v));
+                    }
+                done += n;
+            }
+            if (peak > 16.0f)
+            {
+                std::cerr << "[FAIL] HostRatesAndBlockSizes: runaway level " << peak << " (sr=" << sr
+                          << ", board=" << bi << ")\n";
+                return false;
+            }
+        }
+    }
+    std::cout << "[PASS] HostRatesAndBlockSizes (25 pedals x 4 rates x 8 irregular block sizes)\n";
+    return true;
+}
+
+// ---------------------------------------------------------------------------------------------
+// NAM: load a factory capture shipped in the repository and verify the sample-rate conversion.
+// The capture is trained at 48 kHz; at 44.1 / 96 kHz it must sound the same (similar level and
+// brightness), not be fed at the wrong rate.
+// ---------------------------------------------------------------------------------------------
+struct NamRunResult
+{
+    bool ok = false;
+    float rms = 0.0f;
+    float zeroCrossRateHz = 0.0f; // proxy for brightness / harmonic content
+};
+
+static NamRunResult runNamAt(const juce::File& model, double sr, int blockSize)
+{
+    NamRunResult r;
+    BossBD2Sim::DSP::NamProcessor nam;
+    nam.prepare(sr, blockSize, 2);
+    if (!nam.loadModel(model))
+        return r;
+    nam.setBypassed(false);
+    nam.reset();
+
+    const int total   = static_cast<int>(sr * 1.0);
+    const int skip    = static_cast<int>(sr * 0.25);
+    const double inc  = 2.0 * std::numbers::pi * 220.0 / sr;
+    double phase      = 0.0, sumSq = 0.0;
+    int counted = 0, crossings = 0;
+    float prev = 0.0f;
+    juce::AudioBuffer<float> buf(2, blockSize);
+    for (int done = 0; done < total; done += blockSize)
+    {
+        const int n = std::min(blockSize, total - done);
+        buf.setSize(2, n, false, false, true);
+        for (int i = 0; i < n; ++i)
+        {
+            const float x = 0.2f * static_cast<float>(std::sin(phase));
+            phase += inc;
+            buf.setSample(0, i, x);
+            buf.setSample(1, i, x);
+        }
+        nam.process(buf);
+        for (int i = 0; i < n; ++i)
+        {
+            const float v = buf.getSample(0, i);
+            if (!std::isfinite(v))
+                return r;
+            if (done + i >= skip)
+            {
+                sumSq += static_cast<double>(v) * v;
+                if ((v >= 0.0f) != (prev >= 0.0f))
+                    ++crossings;
+                ++counted;
+            }
+            prev = v;
+        }
+    }
+    r.ok = counted > 0;
+    r.rms = static_cast<float>(std::sqrt(sumSq / std::max(1, counted)));
+    r.zeroCrossRateHz = static_cast<float>(0.5 * crossings * sr / std::max(1, counted));
+    return r;
+}
+
+static int testNamSampleRateConversion()
+{
+    const juce::File model = juce::File(BOSS_SOURCE_DIR)
+                                 .getChildFile("Resources/NAM/FenderTwin67_SRV/BF_TWIN_67_clean_Lenny_Dirty_Pool.nam");
+    if (!model.existsAsFile())
+    {
+        std::cerr << "[FAIL] NamProcessor: factory capture missing at " << model.getFullPathName() << "\n";
+        return 0;
+    }
+
+    const auto ref = runNamAt(model, 48000.0, 256);
+    if (!ref.ok || ref.rms < 1.0e-4f)
+    {
+        std::cerr << "[FAIL] NamProcessor: native 48 kHz run produced no signal\n";
+        return 0;
+    }
+
+    struct Case { double sr; int block; };
+    const Case cases[] = { { 44100.0, 256 }, { 96000.0, 512 }, { 88200.0, 64 }, { 44100.0, 1 } };
+    for (const auto& c : cases)
+    {
+        const auto r = runNamAt(model, c.sr, c.block);
+        const float levelDb = juce::Decibels::gainToDecibels(r.rms / ref.rms);
+        const float brightRatio = r.zeroCrossRateHz / std::max(1.0f, ref.zeroCrossRateHz);
+        if (!r.ok || std::abs(levelDb) > 1.5f || brightRatio < 0.85f || brightRatio > 1.15f)
+        {
+            std::cerr << "[FAIL] NamProcessor SRC @" << c.sr << " Hz/" << c.block << ": level " << levelDb
+                      << " dB, brightness ratio " << brightRatio << "\n";
+            return 0;
+        }
+    }
+    std::cout << "[PASS] NamProcessor (48k ref rms=" << ref.rms << "; 44.1k/88.2k/96k within 1.5 dB and 15% brightness)\n";
+    return 1;
+}
+
 int main()
 {
     const juce::ScopedJuceInitialiser_GUI juceInit;
@@ -4294,44 +4480,8 @@ int main()
     allPassed &= testBossOverdriveTriplet();
     allPassed &= testBossIR200DualIRAndBass();
 
-    // Neural Amp Modeler (NAM) integration smoke test
-    {
-        BossBD2Sim::DSP::NamProcessor nam;
-        nam.prepare(48000.0, 256, 2);
-        const juce::File sampleNam("/Users/j32/ProjetosAudio/BossBD2Sim/Resources/NAM/FenderTwin67_SRV/BF_TWIN_67_clean_Lenny_Dirty_Pool.nam");
-        if (sampleNam.existsAsFile())
-        {
-            const bool loaded = nam.loadModel(sampleNam);
-            allPassed &= loaded;
-            allPassed &= nam.hasModel();
-            nam.setBypassed(false);
-
-            juce::AudioBuffer<float> buf(2, 256);
-            for (int i = 0; i < 256; ++i)
-            {
-                const float x = 0.25f * std::sin(2.0f * 3.14159265f * 220.0f * static_cast<float>(i) / 48000.0f);
-                buf.setSample(0, i, x);
-                buf.setSample(1, i, x);
-            }
-            nam.process(buf);
-
-            float peak = 0.0f;
-            bool finite = true;
-            for (int c = 0; c < 2; ++c)
-                for (int i = 0; i < 256; ++i)
-                {
-                    const float v = buf.getSample(c, i);
-                    if (!std::isfinite(v)) finite = false;
-                    peak = std::max(peak, std::abs(v));
-                }
-            allPassed &= (finite && peak > 0.001f && peak < 10.0f);
-            std::cout << "[PASS] NamProcessor (loaded=" << (loaded ? 1 : 0) << ", peak=" << peak << ")\n";
-        }
-        else
-        {
-            std::cout << "[SKIP] NamProcessor (sample file not found)\n";
-        }
-    }
+    allPassed &= testHostRatesAndBlockSizes();
+    allPassed &= (testNamSampleRateConversion() == 1);
 
     return allPassed ? 0 : 1;
 }
