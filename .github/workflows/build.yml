@@ -45,8 +45,12 @@ jobs:
           Invoke-WebRequest -Uri "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip" -OutFile pluginval.zip
           Expand-Archive pluginval.zip -DestinationPath pluginval -Force
           $exe = Get-ChildItem -Recurse -Filter pluginval.exe pluginval | Select-Object -First 1
-          & $exe.FullName --strictness-level $env:PLUGINVAL_STRICTNESS --skip-gui-tests --timeout-ms 900000 --validate "build\BossBD2Sim_artefacts\Release\VST3\Boss Waza Pedalboard.vst3"
-          if ($LASTEXITCODE -ne 0) { throw "pluginval failed with exit code $LASTEXITCODE" }
+          # pluginval.exe is a GUI-subsystem app: invoked with '&' PowerShell doesn't wait for it and
+          # $LASTEXITCODE stays empty. Start-Process -Wait gives the real exit code.
+          $pvArgs = @("--strictness-level", "$env:PLUGINVAL_STRICTNESS", "--skip-gui-tests", "--timeout-ms", "900000",
+                    "--validate", "`"$PWD\build\BossBD2Sim_artefacts\Release\VST3\Boss Waza Pedalboard.vst3`"")
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList $pvArgs -Wait -NoNewWindow -PassThru
+          if ($p.ExitCode -ne 0) { throw "pluginval failed with exit code $($p.ExitCode)" }
 
       - name: Package Windows x64 ZIP (Standalone + VST3 + NAM Captures)
         shell: pwsh
