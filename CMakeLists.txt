@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(BossBD2Sim VERSION 2.3.2 LANGUAGES C CXX)
+project(BossBD2Sim VERSION 2.3.3 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -56,6 +56,9 @@ add_library(NeuralAmpModelerCore OBJECT
     ${NAM_CORE_DIR}/NAM/wavenet/model.cpp
     ${NAM_CORE_DIR}/NAM/wavenet/slimmable.cpp
 )
+
+# Linked into shared plugin modules (VST3/AU), so it must be position independent.
+set_target_properties(NeuralAmpModelerCore PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 target_include_directories(NeuralAmpModelerCore
     PUBLIC
@@ -318,6 +321,7 @@ target_compile_definitions(BossBD2Tests
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
         JUCE_STANDALONE_APPLICATION=0
+        BOSS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
 )
 
 target_link_libraries(BossBD2Tests

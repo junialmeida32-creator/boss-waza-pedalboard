@@ -468,7 +468,8 @@ void BossBD2SimAudioProcessor::changeProgramName(int index, const juce::String& 
 void BossBD2SimAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
     const int numChannels = std::max(getTotalNumInputChannels(), getTotalNumOutputChannels());
-    modularBoard.prepare(sampleRate, samplesPerBlock, std::max(1, numChannels));
+    preparedBlockSize = std::max(1, samplesPerBlock);
+    modularBoard.prepare(sampleRate, preparedBlockSize, std::max(1, numChannels));
 
     if (bd2Pedal != nullptr && oversamplingModeParam != nullptr)
     {
@@ -491,6 +492,7 @@ void BossBD2SimAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBl
     modularBoard.setAmpCabSettings(readAmpCabSettings());
     modularBoard.setInitialSlots(slots);
     lastReportedLatency = modularBoard.getLatencySamples(slots);
+    pendingLatency.store(lastReportedLatency, std::memory_order_release);
     setLatencySamples(lastReportedLatency);
 
     outputGainSmooth.reset(sampleRate, 0.010);
@@ -523,6 +525,33 @@ void BossBD2SimAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 {
     juce::ignoreUnused(midiMessages);
     juce::ScopedNoDenormals noDenormals;
+
+    // Hosts may deliver blocks larger than the size announced in prepareToPlay() (FL Studio, offline
+    // renders, some standalone drivers). Every DSP stage sizes its scratch buffers from that announced
+    // size, so split oversized blocks into chunks that are guaranteed to fit.
+    const int totalSamples = buffer.getNumSamples();
+    const int chunkSize    = std::max(1, preparedBlockSize);
+    if (totalSamples <= chunkSize)
+    {
+        processChunk(buffer);
+        return;
+    }
+
+    float inPeak = 0.0f, outPeak = 0.0f;
+    for (int offset = 0; offset < totalSamples; offset += chunkSize)
+    {
+        const int n = std::min(chunkSize, totalSamples - offset);
+        juce::AudioBuffer<float> sub(buffer.getArrayOfWritePointers(), buffer.getNumChannels(), offset, n);
+        processChunk(sub);
+        inPeak  = std::max(inPeak, inputLevelLinear.load(std::memory_order_relaxed));
+        outPeak = std::max(outPeak, outputLevelLinear.load(std::memory_order_relaxed));
+    }
+    inputLevelLinear.store(inPeak, std::memory_order_relaxed);
+    outputLevelLinear.store(outPeak, std::memory_order_relaxed);
+}
+
+void BossBD2SimAudioProcessor::processChunk(juce::AudioBuffer<float>& buffer)
+{
 
     if (pendingDspReset.exchange(false, std::memory_order_acq_rel))
         modularBoard.reset();
@@ -951,9 +980,19 @@ void BossBD2SimAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
     if (activeLatency != lastReportedLatency)
     {
+        // setLatencySamples() notifies the host (VST3 restartComponent / AU property change), which many
+        // hosts only accept from the message thread. Publish the value and report it asynchronously.
         lastReportedLatency = activeLatency;
-        setLatencySamples(activeLatency);
+        pendingLatency.store(activeLatency, std::memory_order_release);
+        triggerAsyncUpdate();
     }
+}
+
+void BossBD2SimAudioProcessor::handleAsyncUpdate()
+{
+    const int latency = pendingLatency.load(std::memory_order_acquire);
+    if (latency >= 0 && latency != getLatencySamples())
+        setLatencySamples(latency);
 }
 
 bool BossBD2SimAudioProcessor::hasEditor() const

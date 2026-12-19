@@ -57,8 +57,21 @@ private:
     struct LoadedModel
     {
         std::unique_ptr<nam::DSP> dsp;
+        double processRate = 48000.0; // rate the network runs at (host rate, or its training rate)
+        bool resample      = false;   // true when host rate != training rate and the model can't adapt
+        int modelChunkCap  = 512;     // max frames per dsp->process() call at processRate
         LoadedModel* nextRetired = nullptr;
     };
+
+    /** Message thread: picks the processing rate for the current host rate and resets the network. */
+    void configureModel(LoadedModel& model) const;
+    /** Audio thread: clears resampler state when a model is swapped in. */
+    void resetResampler(const LoadedModel& model) noexcept;
+    /** Audio thread: runs the network on n host-rate samples in inScratch, writes n samples to outScratch. */
+    void runModelResampled(LoadedModel& model, int n) noexcept;
+    void runModelChunked(LoadedModel& model, float* in, float* out, int n) noexcept;
+
+    static constexpr int kMaxRateRatio = 8; // supports e.g. 48 kHz models in 8 kHz..384 kHz sessions
 
     void pushRetired(LoadedModel* model) noexcept;
     void reclaimRetired() noexcept;
@@ -108,6 +121,15 @@ private:
     std::vector<float> outScratch;
     std::vector<float> dryScratchL;
     std::vector<float> dryScratchR;
+
+    // Sample-rate conversion (host <-> model training rate)
+    juce::LagrangeInterpolator hostToModel; // ~2 samples of latency (windowed sinc would add ~100 per side)
+    juce::LagrangeInterpolator modelToHost;
+    std::vector<float> hostInFifo;     // host-rate input awaiting conversion
+    int hostInCount = 0;
+    std::vector<float> modelInScratch; // converted input at model rate
+    std::vector<float> modelOutFifo;   // network output at model rate awaiting conversion
+    int modelOutCount = 0;
 
     LoadedModel* activeModel = nullptr;
     std::atomic<LoadedModel*> pendingModel { nullptr };

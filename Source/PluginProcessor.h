@@ -62,11 +62,12 @@ enum class PedalRoute : int
 };
 } // namespace BossBD2Sim
 
-class BossBD2SimAudioProcessor final : public juce::AudioProcessor
+class BossBD2SimAudioProcessor final : public juce::AudioProcessor,
+                                       private juce::AsyncUpdater
 {
 public:
     BossBD2SimAudioProcessor();
-    ~BossBD2SimAudioProcessor() override = default;
+    ~BossBD2SimAudioProcessor() override { cancelPendingUpdate(); }
 
     void prepareToPlay(double sampleRate, int samplesPerBlock) override;
     void releaseResources() override;
@@ -434,6 +435,11 @@ private:
     [[nodiscard]] BossBD2Sim::DSP::AmpCabSettings readAmpCabSettings() const noexcept;
 
     int lastReportedLatency = -1;
+    int preparedBlockSize   = 512;
+    std::atomic<int> pendingLatency { -1 };
+
+    void processChunk(juce::AudioBuffer<float>& buffer);
+    void handleAsyncUpdate() override;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(BossBD2SimAudioProcessor)
 };

@@ -2,8 +2,10 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION="2.3.2"
-BUILD_REL="$ROOT_DIR/build/BossBD2Sim_artefacts/Release"
+# Single source of truth: the project() version in CMakeLists.txt
+VERSION="$(sed -nE 's/^project\(BossBD2Sim VERSION ([0-9.]+).*/\1/p' "$ROOT_DIR/CMakeLists.txt")"
+BUILD_REL_DIR="${BUILD_DIR:-$ROOT_DIR/build}"
+BUILD_REL="$BUILD_REL_DIR/BossBD2Sim_artefacts/Release"
 DIST_DIR="$ROOT_DIR/dist"
 WORK_DIR="$DIST_DIR/_pkg_work"
 
@@ -112,17 +114,31 @@ OPÇÃO 2 (Somente App Standalone):
   Arraste "Boss Waza Pedalboard.app" para a pasta "Applications".
 
 SE O macOS EXIBIR AVISO DE DESENVOLVEDOR NÃO VERIFICADO:
-  1. Clique com o botão direito no app ou instalador e escolha "Abrir".
-  2. Ou abra o Terminal e execute:
+  1. macOS 14 ou anterior: clique com o botão direito no app ou instalador e escolha "Abrir".
+  2. macOS 15 (Sequoia) ou posterior: tente abrir uma vez, depois vá em
+     Ajustes do Sistema > Privacidade e Segurança e clique em "Abrir Mesmo Assim".
+  3. Ou abra o Terminal e execute:
        xattr -cr "/Applications/Boss Waza Pedalboard.app"
 EOF
 
 DMG_OUT="$DIST_DIR/Boss-Waza-Pedalboard-v${VERSION}-macOS-arm64.dmg"
 rm -f "$DMG_OUT"
-hdiutil create -volname "Boss Waza Pedalboard v${VERSION}" \
-               -srcfolder "$WORK_DIR/dmg_stage" \
-               -ov -format UDZO \
-               "$DMG_OUT"
+# hdiutil intermittently fails with "Resource busy" (Spotlight/XProtect scanning the freshly written
+# stage, common on CI runners). Retry a few times before giving up.
+for attempt in 1 2 3 4 5; do
+    if hdiutil create -volname "Boss Waza Pedalboard v${VERSION}" \
+                      -srcfolder "$WORK_DIR/dmg_stage" \
+                      -ov -format UDZO \
+                      "$DMG_OUT"; then
+        break
+    fi
+    if [[ $attempt -eq 5 ]]; then
+        echo "hdiutil create failed after $attempt attempts" >&2
+        exit 1
+    fi
+    echo "hdiutil create failed (attempt $attempt), retrying in $((attempt * 5)) s..." >&2
+    sleep $((attempt * 5))
+done
 
 rm -rf "$WORK_DIR"
 ls -lh "$PKG_OUT" "$DMG_OUT"

@@ -1,24 +1,33 @@
-# Boss Waza Pedalboard (v2.3.2)
+# Boss Waza Pedalboard (v2.3.3)
 
 Simulador de pedalboard modular de estúdio em **C++20 / JUCE** para **macOS (Apple Silicon `arm64`)** e **Windows (`64-bit x64`)**, com **26 pedais**, **38 presets de fábrica**, **IR-200** e **NAM-1**.
 
 ---
 
-## Download & Instalação
+## ⬇️ Download (versão mais recente)
 
-Baixe o arquivo correspondente ao seu sistema operacional na aba **[Releases](../../releases/latest)**:
+| Sistema | Baixar |
+|---|---|
+| **macOS** (Apple Silicon M1/M2/M3/M4) | [**Baixar .dmg**](https://github.com/junialmeida32-creator/boss-waza-pedalboard/releases/latest/download/Boss-Waza-Pedalboard-macOS-arm64.dmg) · [instalador .pkg](https://github.com/junialmeida32-creator/boss-waza-pedalboard/releases/latest/download/Boss-Waza-Pedalboard-macOS-arm64.pkg) |
+| **Windows** 10/11 (64-bit) | [**Baixar .zip**](https://github.com/junialmeida32-creator/boss-waza-pedalboard/releases/latest/download/Boss-Waza-Pedalboard-Windows-x64.zip) |
+
+Os links acima sempre apontam para a última versão publicada. Versões anteriores ficam na página de [Releases](https://github.com/junialmeida32-creator/boss-waza-pedalboard/releases).
+
+---
+
+## Instalação
 
 ### macOS (Apple Silicon — M1 / M2 / M3 / M4)
-- **`Boss-Waza-Pedalboard-v2.3.2-macOS-arm64.dmg`** *(Recomendado)* — Imagem de disco contendo o app para arrastar para `Applications`, o instalador completo `.pkg` (App + AU + VST3) e o guia `LEIA-ME`.
-- **`Boss-Waza-Pedalboard-v2.3.2-macOS-arm64.pkg`** — Instalador direto de duplo clique:
+- **`Boss-Waza-Pedalboard-v2.3.3-macOS-arm64.dmg`** *(Recomendado)* — Imagem de disco contendo o app para arrastar para `Applications`, o instalador completo `.pkg` (App + AU + VST3) e o guia `LEIA-ME`.
+- **`Boss-Waza-Pedalboard-v2.3.3-macOS-arm64.pkg`** — Instalador direto de duplo clique:
   - Standalone em `/Applications/Boss Waza Pedalboard.app`
   - Audio Unit (AU — Logic Pro / GarageBand) em `/Library/Audio/Plug-Ins/Components`
   - VST3 em `/Library/Audio/Plug-Ins/VST3`
 
-> **Aviso do macOS Gatekeeper:** na primeira abertura, clique com o botão direito no app/instalador e escolha **Abrir** (ou execute `xattr -cr "/Applications/Boss Waza Pedalboard.app"` no Terminal).
+> **Aviso do macOS Gatekeeper:** o app não é notarizado pela Apple. No macOS 14 ou anterior, clique com o botão direito no app/instalador e escolha **Abrir**. No macOS 15 (Sequoia) ou posterior, tente abrir uma vez, depois vá em **Ajustes do Sistema → Privacidade e Segurança** e clique em **Abrir Mesmo Assim**. Alternativa no Terminal: `xattr -cr "/Applications/Boss Waza Pedalboard.app"`.
 
 ### Windows (64-bit `x64` — Windows 10 / 11)
-- **`Boss-Waza-Pedalboard-v2.3.2-Windows-x64.zip`** — Pacote completo com **Standalone (`.exe`)**, **VST3 (`.vst3`)**, capturas de fábrica do **NAM-1** e guia `LEIA-ME`:
+- **`Boss-Waza-Pedalboard-v2.3.3-Windows-x64.zip`** — Pacote completo com **Standalone (`.exe`)**, **VST3 (`.vst3`)**, capturas de fábrica do **NAM-1** e guia `LEIA-ME`:
   - **Standalone:** extraia o `.zip` e abra `Standalone\Boss Waza Pedalboard.exe` *(mantenha a pasta `Resources` ao lado do `.exe`)*.
   - **Plugin VST3 (Reaper, Ableton, Cubase, FL Studio, Studio One):** clique com o botão direito em `Instalar-VST3.bat` → **Executar como administrador** (ou copie `VST3\Boss Waza Pedalboard.vst3` para `C:\Program Files\Common Files\VST3\`).
 

@@ -4,6 +4,7 @@
 #include <NAM/get_dsp.h>
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <filesystem>
 
 namespace BossBD2Sim::DSP
@@ -29,12 +30,20 @@ void NamProcessor::prepare(double sr, int maxBlockSize, int numChannels)
     dryScratchL.assign(static_cast<std::size_t>(maxBlock), 0.0f);
     dryScratchR.assign(static_cast<std::size_t>(maxBlock), 0.0f);
 
+    const auto rsCap = static_cast<std::size_t>(maxBlock * kMaxRateRatio + 256);
+    hostInFifo.assign(static_cast<std::size_t>(maxBlock + 256), 0.0f);
+    modelInScratch.assign(rsCap, 0.0f);
+    modelOutFifo.assign(rsCap * 2, 0.0f);
+
     if (activeModel != nullptr && activeModel->dsp != nullptr)
-        activeModel->dsp->Reset(sampleRate, maxBlock);
+    {
+        configureModel(*activeModel);
+        resetResampler(*activeModel);
+    }
     if (auto* pending = pendingModel.load(std::memory_order_acquire))
     {
         if (pending->dsp != nullptr)
-            pending->dsp->Reset(sampleRate, maxBlock);
+            configureModel(*pending);
     }
     reclaimRetired();
 
@@ -42,6 +51,89 @@ void NamProcessor::prepare(double sr, int maxBlockSize, int numChannels)
     inGainSm.reset(sampleRate, 0.010);
     outGainSm.reset(sampleRate, 0.010);
     reset();
+}
+
+void NamProcessor::configureModel(LoadedModel& model) const
+{
+    const double trained = model.dsp->GetExpectedSampleRate();
+    const bool rateKnown = trained > 0.0;
+    const bool differs   = rateKnown && std::abs(trained - sampleRate) > 0.5;
+    const double ratio   = differs ? trained / sampleRate : 1.0;
+
+    model.resample = differs && !model.dsp->SupportsArbitrarySampleRate()
+                  && ratio <= static_cast<double>(kMaxRateRatio)
+                  && ratio >= 1.0 / static_cast<double>(kMaxRateRatio);
+    model.processRate   = model.resample ? trained : sampleRate;
+    model.modelChunkCap = model.resample
+                              ? static_cast<int>(std::ceil(static_cast<double>(maxBlock) * ratio)) + 16
+                              : maxBlock;
+    model.dsp->Reset(model.processRate, model.modelChunkCap);
+}
+
+void NamProcessor::resetResampler(const LoadedModel& model) noexcept
+{
+    hostToModel.reset();
+    modelToHost.reset();
+    hostInCount = 0;
+    // Prime the output FIFO with a few silent model-rate samples so the host-rate converter never
+    // starves because of the +/-1 sample jitter of the input converter. Costs < 0.5 ms of latency.
+    modelOutCount = model.resample ? 16 : 0;
+    std::fill(modelOutFifo.begin(), modelOutFifo.end(), 0.0f);
+}
+
+void NamProcessor::runModelChunked(LoadedModel& model, float* in, float* out, int n) noexcept
+{
+    for (int off = 0; off < n;)
+    {
+        const int len = std::min(model.modelChunkCap, n - off);
+        float* inPtr  = in + off;
+        float* outPtr = out + off;
+        model.dsp->process(&inPtr, &outPtr, len);
+        off += len;
+    }
+}
+
+void NamProcessor::runModelResampled(LoadedModel& model, int n) noexcept
+{
+    const double speedIn  = sampleRate / model.processRate; // host samples consumed per model sample
+    const double speedOut = model.processRate / sampleRate; // model samples consumed per host sample
+
+    // 1. Queue host-rate input.
+    const int room = static_cast<int>(hostInFifo.size()) - hostInCount;
+    const int push = std::min(n, room);
+    std::copy_n(inScratch.data(), push, hostInFifo.data() + hostInCount);
+    hostInCount += push;
+
+    // 2. Convert as much as is safely available to the model rate (keep a small guard for the kernel).
+    constexpr int kGuard = 2;
+    const int modelRoom  = static_cast<int>(modelOutFifo.size()) - modelOutCount;
+    int numModel = static_cast<int>(std::floor(static_cast<double>(std::max(0, hostInCount - kGuard)) / speedIn));
+    numModel     = std::clamp(numModel, 0, std::min(static_cast<int>(modelInScratch.size()), modelRoom));
+    if (numModel > 0)
+    {
+        const int used = hostToModel.process(speedIn, hostInFifo.data(), modelInScratch.data(), numModel);
+        const int keep = std::max(0, hostInCount - used);
+        std::memmove(hostInFifo.data(), hostInFifo.data() + used, static_cast<std::size_t>(keep) * sizeof(float));
+        hostInCount = keep;
+
+        // 3. Run the network at its training rate.
+        runModelChunked(model, modelInScratch.data(), modelOutFifo.data() + modelOutCount, numModel);
+        modelOutCount += numModel;
+    }
+
+    // 4. Convert back to exactly n host-rate samples.
+    const int needed = static_cast<int>(std::ceil(static_cast<double>(n) * speedOut)) + kGuard;
+    if (modelOutCount >= needed)
+    {
+        const int used = modelToHost.process(speedOut, modelOutFifo.data(), outScratch.data(), n);
+        const int keep = std::max(0, modelOutCount - used);
+        std::memmove(modelOutFifo.data(), modelOutFifo.data() + used, static_cast<std::size_t>(keep) * sizeof(float));
+        modelOutCount = keep;
+    }
+    else
+    {
+        std::fill_n(outScratch.data(), n, 0.0f); // only while the converters are priming
+    }
 }
 
 void NamProcessor::reset()
@@ -190,11 +282,10 @@ bool NamProcessor::loadModel(const juce::File& namFile)
         if (dsp == nullptr)
             return false;
 
-        dsp->Reset(sampleRate, maxBlock);
-        dsp->prewarm();
-
         auto* next = new LoadedModel();
         next->dsp  = std::move(dsp);
+        configureModel(*next); // Reset() at the right processing rate (prewarms by default)
+        next->dsp->prewarm();
         expectedSampleRate.store(next->dsp->GetExpectedSampleRate(), std::memory_order_relaxed);
 
         if (auto* unconsumed = pendingModel.exchange(next, std::memory_order_acq_rel))
@@ -240,6 +331,7 @@ void NamProcessor::process(juce::AudioBuffer<float>& buffer)
         if (activeModel != nullptr)
             pushRetired(activeModel);
         activeModel = next;
+        resetResampler(*activeModel);
     }
 
     if (activeModel == nullptr || activeModel->dsp == nullptr)
@@ -306,9 +398,10 @@ void NamProcessor::process(juce::AudioBuffer<float>& buffer)
             inScratch[static_cast<std::size_t>(i)] = x;
         }
 
-        float* inPtr  = inScratch.data();
-        float* outPtr = outScratch.data();
-        activeModel->dsp->process(&inPtr, &outPtr, n);
+        if (activeModel->resample)
+            runModelResampled(*activeModel, n);
+        else
+            runModelChunked(*activeModel, inScratch.data(), outScratch.data(), n);
 
         for (int i = 0; i < n; ++i)
         {
