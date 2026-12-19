@@ -123,10 +123,22 @@ EOF
 
 DMG_OUT="$DIST_DIR/Boss-Waza-Pedalboard-v${VERSION}-macOS-arm64.dmg"
 rm -f "$DMG_OUT"
-hdiutil create -volname "Boss Waza Pedalboard v${VERSION}" \
-               -srcfolder "$WORK_DIR/dmg_stage" \
-               -ov -format UDZO \
-               "$DMG_OUT"
+# hdiutil intermittently fails with "Resource busy" (Spotlight/XProtect scanning the freshly written
+# stage, common on CI runners). Retry a few times before giving up.
+for attempt in 1 2 3 4 5; do
+    if hdiutil create -volname "Boss Waza Pedalboard v${VERSION}" \
+                      -srcfolder "$WORK_DIR/dmg_stage" \
+                      -ov -format UDZO \
+                      "$DMG_OUT"; then
+        break
+    fi
+    if [[ $attempt -eq 5 ]]; then
+        echo "hdiutil create failed after $attempt attempts" >&2
+        exit 1
+    fi
+    echo "hdiutil create failed (attempt $attempt), retrying in $((attempt * 5)) s..." >&2
+    sleep $((attempt * 5))
+done
 
 rm -rf "$WORK_DIR"
 ls -lh "$PKG_OUT" "$DMG_OUT"
