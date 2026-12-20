@@ -2379,35 +2379,35 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     addAndMakeVisible(libraryToggleBtn);
 
     // Concise, descriptive tooltips for all top header & Pro Edit controls
-    routeChainBtn.setTooltip("Pedalboard (8 Slots) — Exibe os 8 slots em cadeia na ordem do sinal.");
-    ampViewBtn.setTooltip("Amplifiers & Cabinets — Abre o painel de amplificadores, gabinetes, IRs e NAM.");
-    pedalPrevBtn.setTooltip("Previous Pedal — Seleciona o pedal anterior para visualização solo.");
-    pedalSelectBtn.setTooltip("Select Solo Pedal — Abre a lista para visualizar ou montar um pedal específico.");
-    pedalNextBtn.setTooltip("Next Pedal — Seleciona o próximo pedal para visualização solo.");
-    proEditToggleBtn.setTooltip("Pro Edit — Mostra ou oculta controles extras (Stereo, Tempo Sync e Amp).");
-    proEditStereoBtn.setTooltip("Stereo / Mono — Alterna o processamento de saída entre estéreo e mono.");
-    proEditSyncBtn.setTooltip("DAW Tempo Sync — Sincroniza delays e modulações com o BPM do projeto.");
-    proEditSubdivBtn.setTooltip("Tempo Subdivision — Define a figura rítmica (1/4, 1/8, etc.) do Tempo Sync.");
-    proEditAmpBtn.setTooltip("Open Amps & Cabs — Atalho direto para a tela de amplificadores e gabinetes.");
-    px1PositionBtn.setTooltip("PX-1 Position — Alterna o PX-1 entre Pré (antes do drive) e Pós (depois).");
-    oversamplingBtn.setTooltip("Oversampling Quality — Aumenta a taxa interna (4x = mais fiel e menos aliasing; 1x = menor uso de CPU).");
-    muteLoopbackBtn.setTooltip("Input Mute / Loopback — Silencia a entrada ou ativa loopback para evitar microfonia.");
-    libraryToggleBtn.setTooltip("Pedal Library — Abre a biblioteca para montar ou trocar pedais nos 8 slots.");
-    presetPrevBtn.setTooltip("Previous Preset — Carrega o preset anterior da lista.");
-    presetNameBtn.setTooltip("Select Preset — Abre o menu de presets de fábrica e do usuário.");
-    presetNextBtn.setTooltip("Next Preset — Carrega o próximo preset da lista.");
-    presetSaveBtn.setTooltip("Save Preset — Salva as configurações atuais como um novo preset.");
-    presetMenuBtn.setTooltip("Preset Menu — Opções extras de preset (renomear, excluir, importar/exportar).");
-    cleanResetBtn.setTooltip("Clean Reset — Desliga TODOS os pedais, amp, cab, NAM e limpa delays/reverbs instantaneamente.");
-    updateAvailableBtn.setTooltip("Nova versão disponível no GitHub — Clique para abrir a página de download.");
-    ampTogglePillBtn.setTooltip("Amp Power — Liga ou desliga o estágio de amplificador.");
-    cabTogglePillBtn.setTooltip("Quick Cabinet / IR — Liga/desliga o gabinete ou troca o Impulse Response.");
-    fxLoopPillBtn.setTooltip("FX Loop — Alterna o envio de efeitos (modulação/delay/reverb) entre Pre e Post Amp.");
-    topBypassBtn.setTooltip("Pedal Bypass — Ativa ou coloca em bypass o pedal em foco no modo solo.");
-    outputGainSlider.setTooltip("Output Gain — Ajusta o volume final de saída do pedalboard.");
-    trimDownBtn.setTooltip("Input Trim - — Reduz o ganho de entrada em passos.");
-    inputTrimSlider.setTooltip("Input Trim — Ajusta o nível do sinal da guitarra antes do primeiro pedal.");
-    trimUpBtn.setTooltip("Input Trim + — Aumenta o ganho de entrada em passos.");
+    routeChainBtn.setTooltip(juce::String::fromUTF8 ("Pedalboard (8 Slots) — Exibe os 8 slots em cadeia na ordem do sinal."));
+    ampViewBtn.setTooltip(juce::String::fromUTF8 ("Amplifiers & Cabinets — Abre o painel de amplificadores, gabinetes, IRs e NAM."));
+    pedalPrevBtn.setTooltip(juce::String::fromUTF8 ("Previous Pedal — Seleciona o pedal anterior para visualização solo."));
+    pedalSelectBtn.setTooltip(juce::String::fromUTF8 ("Select Solo Pedal — Abre a lista para visualizar ou montar um pedal específico."));
+    pedalNextBtn.setTooltip(juce::String::fromUTF8 ("Next Pedal — Seleciona o próximo pedal para visualização solo."));
+    proEditToggleBtn.setTooltip(juce::String::fromUTF8 ("Pro Edit — Mostra ou oculta controles extras (Stereo, Tempo Sync e Amp)."));
+    proEditStereoBtn.setTooltip(juce::String::fromUTF8 ("Stereo / Mono — Alterna o processamento de saída entre estéreo e mono."));
+    proEditSyncBtn.setTooltip(juce::String::fromUTF8 ("DAW Tempo Sync — Sincroniza delays e modulações com o BPM do projeto."));
+    proEditSubdivBtn.setTooltip(juce::String::fromUTF8 ("Tempo Subdivision — Define a figura rítmica (1/4, 1/8, etc.) do Tempo Sync."));
+    proEditAmpBtn.setTooltip(juce::String::fromUTF8 ("Open Amps & Cabs — Atalho direto para a tela de amplificadores e gabinetes."));
+    px1PositionBtn.setTooltip(juce::String::fromUTF8 ("PX-1 Position — Alterna o PX-1 entre Pré (antes do drive) e Pós (depois)."));
+    oversamplingBtn.setTooltip(juce::String::fromUTF8 ("Oversampling Quality — Aumenta a taxa interna (4x = mais fiel e menos aliasing; 1x = menor uso de CPU)."));
+    muteLoopbackBtn.setTooltip(juce::String::fromUTF8 ("Input Mute / Loopback — Silencia a entrada ou ativa loopback para evitar microfonia."));
+    libraryToggleBtn.setTooltip(juce::String::fromUTF8 ("Pedal Library — Abre a biblioteca para montar ou trocar pedais nos 8 slots."));
+    presetPrevBtn.setTooltip(juce::String::fromUTF8 ("Previous Preset — Carrega o preset anterior da lista."));
+    presetNameBtn.setTooltip(juce::String::fromUTF8 ("Select Preset — Abre o menu de presets de fábrica e do usuário."));
+    presetNextBtn.setTooltip(juce::String::fromUTF8 ("Next Preset — Carrega o próximo preset da lista."));
+    presetSaveBtn.setTooltip(juce::String::fromUTF8 ("Save Preset — Salva as configurações atuais como um novo preset."));
+    presetMenuBtn.setTooltip(juce::String::fromUTF8 ("Preset Menu — Opções extras de preset (renomear, excluir, importar/exportar)."));
+    cleanResetBtn.setTooltip(juce::String::fromUTF8 ("Clean Reset — Desliga TODOS os pedais, amp, cab, NAM e limpa delays/reverbs instantaneamente."));
+    updateAvailableBtn.setTooltip(juce::String::fromUTF8 ("Nova versão disponível no GitHub — Clique para abrir a página de download."));
+    ampTogglePillBtn.setTooltip(juce::String::fromUTF8 ("Amp Power — Liga ou desliga o estágio de amplificador."));
+    cabTogglePillBtn.setTooltip(juce::String::fromUTF8 ("Quick Cabinet / IR — Liga/desliga o gabinete ou troca o Impulse Response."));
+    fxLoopPillBtn.setTooltip(juce::String::fromUTF8 ("FX Loop — Alterna o envio de efeitos (modulação/delay/reverb) entre Pre e Post Amp."));
+    topBypassBtn.setTooltip(juce::String::fromUTF8 ("Pedal Bypass — Ativa ou coloca em bypass o pedal em foco no modo solo."));
+    outputGainSlider.setTooltip(juce::String::fromUTF8 ("Output Gain — Ajusta o volume final de saída do pedalboard."));
+    trimDownBtn.setTooltip(juce::String::fromUTF8 ("Input Trim - — Reduz o ganho de entrada em passos."));
+    inputTrimSlider.setTooltip(juce::String::fromUTF8 ("Input Trim — Ajusta o nível do sinal da guitarra antes do primeiro pedal."));
+    trimUpBtn.setTooltip(juce::String::fromUTF8 ("Input Trim + — Aumenta o ganho de entrada em passos."));
     addChildComponent(muteLoopbackBtn);
     muteLoopbackBtn.setVisible(BossBD2Sim::StandaloneMuteBridge::isAvailable());
     {
@@ -3329,13 +3329,13 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         BossBD2Sim::UI::BD2LookAndFeel::setKnobStyle(*s, BossBD2Sim::UI::BD2LookAndFeel::KnobStyle::BossBlackSilverCap);
         addAndMakeVisible(*s);
     }
-    ir200AmpSlider.setTooltip("IR-200 AMP — Clique para abrir a lista numerada (01–11) ou gire para trocar o amplificador.");
-    ir200CabSlider.setTooltip("IR-200 CABINET — Clique para abrir a lista numerada (001–154 + User WAV) ou gire para trocar o gabinete.");
-    ir200IrMixSlider.setTooltip("IR-200 MEMORY / IR MIX — Clique para abrir os 32 presets oficiais numerados (001–032); gire para ajustar o Mix dos IRs A/B.");
+    ir200AmpSlider.setTooltip(juce::String::fromUTF8 ("IR-200 AMP — Clique para abrir a lista numerada (01–11) ou gire para trocar o amplificador."));
+    ir200CabSlider.setTooltip(juce::String::fromUTF8 ("IR-200 CABINET — Clique para abrir a lista numerada (001–154 + User WAV) ou gire para trocar o gabinete."));
+    ir200IrMixSlider.setTooltip(juce::String::fromUTF8 ("IR-200 MEMORY / IR MIX — Clique para abrir os 32 presets oficiais numerados (001–032); gire para ajustar o Mix dos IRs A/B."));
 
     ir200AmbButton.setButtonText("AMB");
     styleUtilityButton(ir200AmbButton, juce::Colour(0xff14171c), juce::Colour(0xffeef3fa));
-    ir200AmbButton.setTooltip("IR-200 Ambience — Alterna entre Room, Studio e Hall.");
+    ir200AmbButton.setTooltip(juce::String::fromUTF8 ("IR-200 Ambience — Alterna entre Room, Studio e Hall."));
     ir200AmbButton.onClick = [this]
     {
         if (auto* p = audioProcessor.getAPVTS().getParameter("ir200_amb_type"))
@@ -3354,7 +3354,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     ir200MenuButton.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
     ir200MenuButton.setColour(juce::TextButton::buttonOnColourId, juce::Colours::transparentBlack);
     ir200MenuButton.setAlpha(0.01f);
-    ir200MenuButton.setTooltip("IR-200 MENU — Alterna entre telas do display (Play, EQ Curve, Dual IR, Ambience).");
+    ir200MenuButton.setTooltip(juce::String::fromUTF8 ("IR-200 MENU — Alterna entre telas do display (Play, EQ Curve, Dual IR, Ambience)."));
     ir200MenuButton.onClick = [this]
     {
         ir200LcdPage = (ir200LcdPage + 1) % 4;
@@ -3366,7 +3366,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     ir200ExitButton.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
     ir200ExitButton.setColour(juce::TextButton::buttonOnColourId, juce::Colours::transparentBlack);
     ir200ExitButton.setAlpha(0.01f);
-    ir200ExitButton.setTooltip("IR-200 EXIT — Volta para a tela principal (Play) do display.");
+    ir200ExitButton.setTooltip(juce::String::fromUTF8 ("IR-200 EXIT — Volta para a tela principal (Play) do display."));
     ir200ExitButton.onClick = [this]
     {
         ir200LcdPage = 0;
@@ -3376,7 +3376,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
 
     ir200MemSwitch.setChromeMetalStyle(true);
     ir200MemSwitch.setMomentaryMode(true);
-    ir200MemSwitch.setTooltip("IR-200 MEMORY — Avança entre os 32 presets oficiais numerados (001–032: Guitarra e Baixo).");
+    ir200MemSwitch.setTooltip(juce::String::fromUTF8 ("IR-200 MEMORY — Avança entre os 32 presets oficiais numerados (001–032: Guitarra e Baixo)."));
     ir200MemSwitch.onMomentaryPressChanged = [this](bool pressed)
     {
         if (!pressed)
@@ -3398,18 +3398,18 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         BossBD2Sim::UI::BD2LookAndFeel::setKnobStyle(*s, BossBD2Sim::UI::BD2LookAndFeel::KnobStyle::BossBlackSilverCap);
         addAndMakeVisible(*s);
     }
-    namPedalInputSlider.setTooltip("NAM-1 INPUT — Ganho de entrada na rede neural (-18 a +18 dB).");
-    namPedalOutputSlider.setTooltip("NAM-1 OUTPUT — Volume de saída do pedal NAM-1 (-18 a +18 dB).");
-    namPedalBassSlider.setTooltip("NAM-1 BASS — Graves do EQ pós-captura.");
-    namPedalMidSlider.setTooltip("NAM-1 MIDDLE — Médios do EQ pós-captura.");
-    namPedalTrebleSlider.setTooltip("NAM-1 TREBLE — Agudos do EQ pós-captura.");
+    namPedalInputSlider.setTooltip(juce::String::fromUTF8 ("NAM-1 INPUT — Ganho de entrada na rede neural (-18 a +18 dB)."));
+    namPedalOutputSlider.setTooltip(juce::String::fromUTF8 ("NAM-1 OUTPUT — Volume de saída do pedal NAM-1 (-18 a +18 dB)."));
+    namPedalBassSlider.setTooltip(juce::String::fromUTF8 ("NAM-1 BASS — Graves do EQ pós-captura."));
+    namPedalMidSlider.setTooltip(juce::String::fromUTF8 ("NAM-1 MIDDLE — Médios do EQ pós-captura."));
+    namPedalTrebleSlider.setTooltip(juce::String::fromUTF8 ("NAM-1 TREBLE — Agudos do EQ pós-captura."));
 
     styleUtilityButton(namPedalPrevBtn, juce::Colour(0xff131a26), juce::Colour(0xff8eefff));
     styleUtilityButton(namPedalLoadBtn, juce::Colour(0xff0f2736), juce::Colour(0xff7ef0ff));
     styleUtilityButton(namPedalNextBtn, juce::Colour(0xff131a26), juce::Colour(0xff8eefff));
     namPedalPrevBtn.setTooltip("Captura .nam anterior.");
     namPedalLoadBtn.setTooltip("Escolher ou carregar captura .nam.");
-    namPedalNextBtn.setTooltip("Próxima captura .nam.");
+    namPedalNextBtn.setTooltip(juce::String::fromUTF8 ("Próxima captura .nam."));
     namPedalPrevBtn.onClick = [this] { stepNamPedalCapture(-1); };
     namPedalNextBtn.onClick = [this] { stepNamPedalCapture(1); };
     namPedalLoadBtn.onClick = [this] { showNamPedalCaptureMenu(); };
@@ -3421,14 +3421,14 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     namPedalEqBtn.setClickingTogglesState(true);
     styleUtilityButton(namPedalGateBtn, juce::Colour(0xff151c27), juce::Colour(0xffcfd8e6));
     styleUtilityButton(namPedalEqBtn,   juce::Colour(0xff151c27), juce::Colour(0xffcfd8e6));
-    namPedalGateBtn.setTooltip("NAM-1 NOISE GATE — Liga/desliga o gate de entrada.");
-    namPedalEqBtn.setTooltip("NAM-1 3-BAND EQ — Liga/desliga o equalizador pós-captura.");
+    namPedalGateBtn.setTooltip(juce::String::fromUTF8 ("NAM-1 NOISE GATE — Liga/desliga o gate de entrada."));
+    namPedalEqBtn.setTooltip(juce::String::fromUTF8 ("NAM-1 3-BAND EQ — Liga/desliga o equalizador pós-captura."));
     addAndMakeVisible(namPedalGateBtn);
     addAndMakeVisible(namPedalEqBtn);
 
     namPedalFootswitchButton.setShowWazaBadge(false);
     namPedalFootswitchButton.setChromeMetalStyle(true);
-    namPedalFootswitchButton.setTooltip("NAM-1 BYPASS — Liga/desliga o pedal Neural Amp Modeler.");
+    namPedalFootswitchButton.setTooltip(juce::String::fromUTF8 ("NAM-1 BYPASS — Liga/desliga o pedal Neural Amp Modeler."));
     addAndMakeVisible(namPedalFootswitchButton);
 
     auto& apvts = audioProcessor.getAPVTS();
@@ -4144,7 +4144,7 @@ void BossBD2AudioProcessorEditor::showSlotMoveMenu(int srcSlotIdx)
         const auto dstId    = slots[static_cast<std::size_t>(dst)];
         const auto* dstMeta = BossBD2Sim::getPedalMetadata(dstId);
         const juce::String dstDesc = (dstMeta != nullptr) ? ("Swap with " + juce::String(dstMeta->shortName)) : "Move to Empty Slot";
-        menu.addItem(dst + 1, "Slot " + juce::String(dst + 1) + "  —  " + dstDesc);
+        menu.addItem(dst + 1, "Slot " + juce::String(dst + 1) + juce::String::fromUTF8 ("  —  ") + dstDesc);
     }
 
     juce::Component::SafePointer<BossBD2AudioProcessorEditor> safeThis(this);
@@ -4305,14 +4305,14 @@ void BossBD2AudioProcessorEditor::showIr200MemoryMenu()
     for (int i = 0; i < 28; ++i)
     {
         const auto& m = memories[static_cast<std::size_t>(i)];
-        const auto label = juce::String::formatted("%03d  ", m.number) + m.name + "  —  " + m.description;
+        const auto label = juce::String::formatted("%03d  ", m.number) + m.name + juce::String::fromUTF8 ("  —  ") + m.description;
         menu.addItem(i + 1, label, true, ir200MemoryIndex == i);
     }
     menu.addSectionHeader("IR-200 BASS MEMORIES (029-032)");
     for (int i = 28; i < BossBD2Sim::DSP::BossIR200::kNumFactoryMemories; ++i)
     {
         const auto& m = memories[static_cast<std::size_t>(i)];
-        const auto label = juce::String::formatted("%03d  ", m.number) + m.name + "  —  " + m.description;
+        const auto label = juce::String::formatted("%03d  ", m.number) + m.name + juce::String::fromUTF8 ("  —  ") + m.description;
         menu.addItem(i + 1, label, true, ir200MemoryIndex == i);
     }
 
@@ -4409,7 +4409,7 @@ void BossBD2AudioProcessorEditor::showIr200CabMenu()
         {
             const auto itemLabel = juce::String::formatted("%03d  ", c + 1)
                                  + BossBD2Sim::DSP::BossIR200::getIrPresetCabDescription(c)
-                                 + " — " + BossBD2Sim::DSP::BossIR200::getIrPresetMicDescription(c);
+                                 + juce::String::fromUTF8 (" — ") + BossBD2Sim::DSP::BossIR200::getIrPresetMicDescription(c);
             celMenu.addItem(baseId + c, itemLabel, true, currentIdx == c);
         }
         slotMenu.addSubMenu("145-154  Celestion Digital (10 IRs)", celMenu);
@@ -8705,7 +8705,7 @@ void BossBD2AudioProcessorEditor::showSoloHeaderMenu()
     menu.addItem(4, "Salvar Preset...");
     menu.addItem(5, "Abrir Library Drawer");
     menu.addItem(7, "Clean Reset (Zerar Tudo)");
-    menu.addItem(8, "Verificar Atualizações (GitHub)...");
+    menu.addItem(8, juce::String::fromUTF8 ("Verificar Atualizações (GitHub)..."));
     menu.addSeparator();
     menu.addItem(6, proEditOpen ? "Fechar Pro Edit" : "Abrir Pro Edit");
 
@@ -8747,7 +8747,7 @@ void BossBD2AudioProcessorEditor::triggerUpdateCheck(bool manualUserTrigger)
         safeThis->latestUpdateInfo = info;
         if (info.checkSucceeded && info.updateAvailable)
         {
-            safeThis->updateAvailableBtn.setButtonText("NOVA VERSAO " + info.latestVersion + " — BAIXAR");
+            safeThis->updateAvailableBtn.setButtonText("NOVA VERSAO " + info.latestVersion + juce::String::fromUTF8 (" — BAIXAR"));
             safeThis->updateAvailableBtn.setVisible(true);
             safeThis->updateAvailableBtn.toFront(false);
             safeThis->repaint();
@@ -8756,10 +8756,10 @@ void BossBD2AudioProcessorEditor::triggerUpdateCheck(bool manualUserTrigger)
             {
                 juce::AlertWindow::showOkCancelBox(
                     juce::MessageBoxIconType::InfoIcon,
-                    "Atualização Disponível",
-                    "Uma nova versão do Boss Waza Pedalboard (" + info.latestVersion
-                        + ") está disponível no GitHub.\nVersão atual: v" + info.currentVersion
-                        + "\n\nDeseja abrir a página de download agora?",
+                    juce::String::fromUTF8 ("Atualização Disponível"),
+                    juce::String::fromUTF8 ("Uma nova versão do Boss Waza Pedalboard (") + info.latestVersion
+                        + juce::String::fromUTF8 (") está disponível no GitHub.\nVersão atual: v") + info.currentVersion
+                        + juce::String::fromUTF8 ("\n\nDeseja abrir a página de download agora?"),
                     "Abrir Download", "Depois", safeThis.getComponent(),
                     juce::ModalCallbackFunction::create([url = info.releaseUrl](int res)
                     {
@@ -8771,8 +8771,8 @@ void BossBD2AudioProcessorEditor::triggerUpdateCheck(bool manualUserTrigger)
         else if (manualUserTrigger)
         {
             const juce::String msg = info.checkSucceeded
-                ? ("Você já está na versão mais recente (v" + info.currentVersion + ").")
-                : "Não foi possível verificar atualizações no GitHub agora. Confira sua conexão com a internet.";
+                ? (juce::String::fromUTF8 ("Você já está na versão mais recente (v") + info.currentVersion + ").")
+                : juce::String::fromUTF8 ("Não foi possível verificar atualizações no GitHub agora. Confira sua conexão com a internet.");
             juce::AlertWindow::showMessageBoxAsync(
                 juce::MessageBoxIconType::InfoIcon,
                 "Boss Waza Pedalboard",

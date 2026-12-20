@@ -82,7 +82,7 @@ public:
         g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
         const juce::String sub = (targetSlot >= 0)
                                      ? ("Select pedal for Slot " + juce::String(targetSlot + 1) + " (or drag)")
-                                     : "Hover for details • Click or drag to mount";
+                                     : juce::String::fromUTF8 ("Hover for details • Click or drag to mount");
         g.drawFittedText(sub, 14, 27, getWidth() - 52, 16, juce::Justification::centredLeft, 1, 0.75f);
     }
 

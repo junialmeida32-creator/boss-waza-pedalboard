@@ -43,8 +43,8 @@ public:
             addAndMakeVisible(s);
         };
 
-        configureFlatKnob(inKnob,  "Input Trim (dB) — Ajusta o nível de entrada do pedal (duplo clique = 0 dB).");
-        configureFlatKnob(outKnob, "Output Gain (dB) — Ajusta o nível de saída do pedal (duplo clique = 0 dB).");
+        configureFlatKnob(inKnob,  juce::String::fromUTF8 ("Input Trim (dB) — Ajusta o nível de entrada do pedal (duplo clique = 0 dB)."));
+        configureFlatKnob(outKnob, juce::String::fromUTF8 ("Output Gain (dB) — Ajusta o nível de saída do pedal (duplo clique = 0 dB)."));
 
         inAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvtsRef, "inputTrim",  inKnob);
         outAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvtsRef, "outputGain", outKnob);
@@ -58,17 +58,17 @@ public:
         };
 
         configureBtn(pedalUpBtn,   IconButton::Kind::TriUp,    "Pedal Anterior",     [this] { if (onPrevPedal) onPrevPedal(); });
-        configureBtn(pedalDownBtn, IconButton::Kind::TriDown,  "Próximo Pedal",      [this] { if (onNextPedal) onNextPedal(); });
+        configureBtn(pedalDownBtn, IconButton::Kind::TriDown,  juce::String::fromUTF8 ("Próximo Pedal"),      [this] { if (onNextPedal) onNextPedal(); });
         configureBtn(presetUpBtn,  IconButton::Kind::MiniUp,   "Preset Anterior",    [this] { if (onPrevPreset) onPrevPreset(); });
-        configureBtn(presetDownBtn,IconButton::Kind::MiniDown, "Próximo Preset",     [this] { if (onNextPreset) onNextPreset(); });
+        configureBtn(presetDownBtn,IconButton::Kind::MiniDown, juce::String::fromUTF8 ("Próximo Preset"),     [this] { if (onNextPreset) onNextPreset(); });
 
         configureBtn(menuBtn,      IconButton::Kind::Menu,     "Menu do Pedal (Board, Trocar Pedal, Library)", [this] { if (onMenuClick) onMenuClick(); });
-        configureBtn(copyAbBtn,    IconButton::Kind::CopyAB,   "Copiar A ↔ B — Copia os ajustes do slot atual para o outro slot.", [this] { if (onCopyAB) onCopyAB(); });
+        configureBtn(copyAbBtn,    IconButton::Kind::CopyAB,   juce::String::fromUTF8 ("Copiar A ↔ B — Copia os ajustes do slot atual para o outro slot."), [this] { if (onCopyAB) onCopyAB(); });
         configureBtn(slotABtn,     IconButton::Kind::SlotA,    "Comparar Slot A",    [this] { if (onSelectSlotAB) onSelectSlotAB(0); });
         configureBtn(slotBBtn,     IconButton::Kind::SlotB,    "Comparar Slot B",    [this] { if (onSelectSlotAB) onSelectSlotAB(1); });
         configureBtn(undoBtn,      IconButton::Kind::Undo,     "Desfazer (Undo)",    [this] { if (onUndo) onUndo(); });
         configureBtn(redoBtn,      IconButton::Kind::Redo,     "Refazer (Redo)",     [this] { if (onRedo) onRedo(); });
-        configureBtn(proEditBtn,   IconButton::Kind::ProEdit,  "Pro Edit — Abre/fecha a barra de controles avançados (Stereo, Sync, Amp).", [this] { if (onToggleProEdit) onToggleProEdit(); });
+        configureBtn(proEditBtn,   IconButton::Kind::ProEdit,  juce::String::fromUTF8 ("Pro Edit — Abre/fecha a barra de controles avançados (Stereo, Sync, Amp)."), [this] { if (onToggleProEdit) onToggleProEdit(); });
 
         slotABtn.isActive = true;
     }
