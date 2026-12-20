@@ -1,0 +1,394 @@
+#pragma once
+
+#include "../DSP/PedalID.h"
+
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include <memory>
+#include <vector>
+
+namespace BossBD2Sim::UI
+{
+
+// Docked editor shown under the board when a pedal is clicked: the pedal's knobs at a
+// comfortable size, its mode selectors and an on/off switch, without leaving the board.
+// Controls are bound straight to the APVTS, so they stay in sync with the pedal drawings.
+class BoardQuickEditor final : public juce::Component,
+                               private juce::Timer
+{
+public:
+    explicit BoardQuickEditor(juce::AudioProcessorValueTreeState& state)
+        : apvts(state)
+    {
+        auto styleButton = [](juce::TextButton& b, juce::Colour bg, juce::Colour ink)
+        {
+            b.setColour(juce::TextButton::buttonColourId, bg);
+            b.setColour(juce::TextButton::buttonOnColourId, bg);
+            b.setColour(juce::TextButton::textColourOffId, ink);
+            b.setColour(juce::TextButton::textColourOnId, ink);
+            b.setWantsKeyboardFocus(false);
+            b.setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        };
+
+        styleButton(closeBtn, juce::Colour(0xff222832), juce::Colour(0xffc9d2de));
+        closeBtn.setButtonText("X");
+        closeBtn.setTooltip("Fechar o editor");
+        closeBtn.onClick = [this] { if (onClose) onClose(); };
+        addAndMakeVisible(closeBtn);
+
+        styleButton(soloBtn, juce::Colour(0xff1e3754), juce::Colour(0xffd2e8ff));
+        soloBtn.setButtonText("ABRIR SOZINHO");
+        soloBtn.setTooltip(juce::String::fromUTF8 ("Abre este pedal em tela cheia, com todos os controles do original."));
+        soloBtn.onClick = [this] { if (onOpenSolo) onOpenSolo(pedal); };
+        addAndMakeVisible(soloBtn);
+
+        powerBtn.setTooltip("Liga ou desliga o pedal (o mesmo que pisar no footswitch).");
+        powerBtn.onClick = [this] { togglePower(); };
+        addAndMakeVisible(powerBtn);
+    }
+
+    ~BoardQuickEditor() override
+    {
+        clearControls();
+    }
+
+    std::function<void()> onClose;
+    std::function<void(BossBD2Sim::PedalID)> onOpenSolo;
+
+    [[nodiscard]] BossBD2Sim::PedalID getPedal() const noexcept { return pedal; }
+
+    void showPedal(BossBD2Sim::PedalID id)
+    {
+        if (id == pedal && !knobs.empty())
+            return;
+
+        clearControls();
+        pedal = id;
+        meta  = BossBD2Sim::getPedalMetadata(id);
+
+        for (const auto& spec : getSpecs(id))
+        {
+            auto* param = apvts.getParameter(spec.paramId);
+            if (param == nullptr)
+                continue;
+
+            if (auto* choice = dynamic_cast<juce::AudioParameterChoice*>(param))
+            {
+                auto c = std::make_unique<ChoiceControl>();
+                c->label = juce::String::fromUTF8(spec.label);
+                c->box.addItemList(choice->choices, 1);
+                c->box.setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff11151b));
+                c->box.setColour(juce::ComboBox::outlineColourId, juce::Colour(0xff2f3742));
+                c->box.setColour(juce::ComboBox::textColourId, juce::Colour(0xffe8eef6));
+                c->box.setColour(juce::ComboBox::arrowColourId, juce::Colour(0xff9aa6b8));
+                c->attachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(apvts, spec.paramId, c->box);
+                addAndMakeVisible(c->box);
+                choices.push_back(std::move(c));
+            }
+            else
+            {
+                auto k = std::make_unique<KnobControl>();
+                k->label = juce::String::fromUTF8(spec.label);
+                k->param = param;
+                k->slider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
+                k->slider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+                k->slider.setRotaryParameters(juce::degreesToRadians(225.0f), juce::degreesToRadians(495.0f), true);
+                k->slider.setLookAndFeel(&knobLnf);
+                k->slider.setMouseCursor(juce::MouseCursor::UpDownResizeCursor);
+                k->slider.setDoubleClickReturnValue(true, param->convertFrom0to1(param->getDefaultValue()));
+                k->slider.setTooltip(k->label + juce::String::fromUTF8(" · arraste para cima ou para baixo, duplo clique volta ao padrão"));
+                k->attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, spec.paramId, k->slider);
+                k->slider.onValueChange = [this] { repaint(); };
+                addAndMakeVisible(k->slider);
+                knobs.push_back(std::move(k));
+            }
+        }
+
+        refreshPower();
+        resized();
+        repaint();
+    }
+
+    void setVisible(bool shouldBeVisible) override
+    {
+        juce::Component::setVisible(shouldBeVisible);
+        if (shouldBeVisible)
+            startTimerHz(10);
+        else
+            stopTimer();
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto b      = getLocalBounds().toFloat();
+        const auto accent = meta != nullptr ? juce::Colour(meta->accentArgb) : juce::Colour(0xff5b9aff);
+
+        g.setColour(juce::Colour(0xaa000000));
+        g.fillRoundedRectangle(b.translated(0.0f, 3.0f), 12.0f);
+        g.setColour(juce::Colour(0xff181c24));
+        g.fillRoundedRectangle(b, 12.0f);
+        g.setColour(accent.withAlpha(0.55f));
+        g.drawRoundedRectangle(b.reduced(0.5f), 12.0f, 1.2f);
+
+        if (meta == nullptr)
+            return;
+
+        g.setColour(accent.brighter(0.4f));
+        g.setFont(juce::Font(juce::FontOptions(10.0f).withStyle("Bold")));
+        g.drawText(juce::String::fromUTF8(BossBD2Sim::categoryDisplayName(meta->category)), 18, 12, 190, 14, juce::Justification::centredLeft, false);
+
+        g.setColour(juce::Colours::white);
+        g.setFont(juce::Font(juce::FontOptions(24.0f).withStyle("Bold")));
+        g.drawText(meta->shortName, 18, 28, 190, 28, juce::Justification::centredLeft, false);
+
+        g.setColour(juce::Colour(0xffaab5c4));
+        g.setFont(juce::Font(juce::FontOptions(11.5f)));
+        g.drawFittedText(meta->subtitle, 18, 58, 190, 30, juce::Justification::topLeft, 2, 0.85f);
+
+        // Knob captions and values
+        for (const auto& k : knobs)
+        {
+            const auto r = k->slider.getBounds();
+            g.setColour(juce::Colour(0xffc9d2de));
+            g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
+            g.drawFittedText(k->label, r.getX() - 14, r.getBottom() + 2, r.getWidth() + 28, 14, juce::Justification::centred, 1, 0.75f);
+            g.setColour(juce::Colours::white);
+            g.setFont(juce::Font(juce::FontOptions(13.0f).withStyle("Bold")));
+            g.drawText(formatValue(*k), r.getX() - 14, r.getBottom() + 16, r.getWidth() + 28, 16, juce::Justification::centred, false);
+        }
+
+        for (const auto& c : choices)
+        {
+            const auto r = c->box.getBounds();
+            g.setColour(juce::Colour(0xff9aa6b8));
+            g.setFont(juce::Font(juce::FontOptions(10.0f).withStyle("Bold")));
+            g.drawText(c->label, r.getX(), r.getY() - 15, r.getWidth(), 13, juce::Justification::centredLeft, false);
+        }
+
+        if (knobs.empty() && choices.empty())
+        {
+            g.setColour(juce::Colour(0xff9aa6b8));
+            g.setFont(juce::Font(juce::FontOptions(13.0f)));
+            g.drawText(juce::String::fromUTF8("Este pedal se ajusta pelo próprio display. Use \"Abrir sozinho\"."),
+                       230, 0, getWidth() - 400, getHeight(), juce::Justification::centredLeft, false);
+        }
+    }
+
+    void resized() override
+    {
+        const int w = getWidth();
+        const int h = getHeight();
+
+        closeBtn.setBounds(w - 40, 10, 28, 24);
+        soloBtn.setBounds(w - 150, h - 36, 138, 26);
+        powerBtn.setBounds(18, h - 38, 124, 28);
+
+        const int choiceColW = choices.empty() ? 0 : 150;
+        const int knobAreaX  = 220;
+        const int knobAreaR  = w - 160 - choiceColW;
+        const int n          = static_cast<int>(knobs.size());
+        if (n > 0)
+        {
+            const int areaW = knobAreaR - knobAreaX;
+            const int cellW = std::min(100, areaW / n);
+            const int dia   = juce::jlimit(40, 64, cellW - 26);
+            int x           = knobAreaX + (areaW - cellW * n) / 2;
+            for (auto& k : knobs)
+            {
+                k->slider.setBounds(x + (cellW - dia) / 2, 16, dia, dia);
+                x += cellW;
+            }
+        }
+
+        int cy = 30;
+        for (auto& c : choices)
+        {
+            c->box.setBounds(w - 160 - choiceColW + 6, cy, choiceColW - 12, 24);
+            cy += 44;
+        }
+    }
+
+private:
+    struct Spec
+    {
+        const char* paramId;
+        const char* label;
+    };
+
+    struct KnobControl
+    {
+        juce::String label;
+        juce::RangedAudioParameter* param = nullptr;
+        juce::Slider slider;
+        std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
+    };
+
+    struct ChoiceControl
+    {
+        juce::String label;
+        juce::ComboBox box;
+        std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> attachment;
+    };
+
+    // Same flat rotary as the rest of the app's chrome, sized up, with a value arc.
+    struct QuickKnobLnf final : public juce::LookAndFeel_V4
+    {
+        juce::Colour accent { 0xff5b9aff };
+
+        void drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height,
+                              float pos, float startAngle, float endAngle, juce::Slider&) override
+        {
+            const float cx = static_cast<float>(x) + static_cast<float>(width) * 0.5f;
+            const float cy = static_cast<float>(y) + static_cast<float>(height) * 0.5f;
+            const float r  = static_cast<float>(std::min(width, height)) * 0.5f - 4.0f;
+            const float angle = startAngle + pos * (endAngle - startAngle);
+
+            juce::Path track;
+            track.addCentredArc(cx, cy, r + 2.0f, r + 2.0f, 0.0f, startAngle, endAngle, true);
+            g.setColour(juce::Colour(0xff262c36));
+            g.strokePath(track, juce::PathStrokeType(3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+            juce::Path value;
+            value.addCentredArc(cx, cy, r + 2.0f, r + 2.0f, 0.0f, startAngle, angle, true);
+            g.setColour(accent);
+            g.strokePath(value, juce::PathStrokeType(3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+            const float kr = r - 4.0f;
+            juce::ColourGradient cap(juce::Colour(0xff4a4f58), cx - kr * 0.4f, cy - kr * 0.5f,
+                                     juce::Colour(0xff15171b), cx + kr * 0.5f, cy + kr * 0.7f, false);
+            g.setGradientFill(cap);
+            g.fillEllipse(cx - kr, cy - kr, kr * 2.0f, kr * 2.0f);
+            g.setColour(juce::Colour(0x22ffffff));
+            g.drawEllipse(cx - kr, cy - kr, kr * 2.0f, kr * 2.0f, 1.0f);
+
+            juce::Path pointer;
+            pointer.addRoundedRectangle(-2.0f, -kr + 4.0f, 4.0f, kr * 0.45f, 2.0f);
+            g.setColour(juce::Colours::white);
+            g.fillPath(pointer, juce::AffineTransform::rotation(angle).translated(cx, cy));
+        }
+    };
+
+    static std::vector<Spec> getSpecs(BossBD2Sim::PedalID id)
+    {
+        using P = BossBD2Sim::PedalID;
+        switch (id)
+        {
+            case P::TU3W:  return { { "tu3wRefPitch", "PITCH (Hz)" }, { "tu3wTuningMode", "MODO" }, { "tu3wDisplayMode", "DISPLAY" } };
+            case P::XS1:   return { { "xs1_balance", "BALANCE" }, { "xs1_shift", "SHIFT" }, { "xs1_direction", "DIREÇÃO" }, { "xs1_switch_mode", "FOOTSWITCH" } };
+            case P::MO2:   return { { "mo2_balance", "BALANCE" }, { "mo2_tone", "TONE" }, { "mo2_detune", "DETUNE" }, { "mo2_mode", "MODO" } };
+            case P::CP1X:  return { { "cp1xLevel", "LEVEL" }, { "cp1xAttack", "ATTACK" }, { "cp1xRatio", "RATIO" }, { "cp1xComp", "COMP" } };
+            case P::BP1W:  return { { "bp1wLevel", "LEVEL" }, { "bp1wGain", "GAIN" }, { "bp1wMode", "VOZ" } };
+            case P::BD2W:  return { { "level", "LEVEL" }, { "tone", "TONE" }, { "gain", "GAIN" }, { "wazaMode", "MODO" } };
+            case P::PX1:   return { { "px1_p1", "P1" }, { "px1_p2", "P2" }, { "px1_p3", "P3" }, { "px1_model", "EFEITO" } };
+            case P::CE2W:  return { { "ce2wRate", "RATE" }, { "ce2wDepth", "DEPTH" }, { "ce2wMode", "MODO" } };
+            case P::DC2W:  return { { "dc2w_mode", "VOICING" }, { "dc2w_button", "MODO" } };
+            case P::RT2:   return { { "rt2_level", "LEVEL" }, { "rt2_drive", "DRIVE" }, { "rt2_slow", "SLOW" }, { "rt2_fast", "FAST" }, { "rt2_mode", "MODO" } };
+            case P::DM2W:  return { { "dm2wRepeatRate", "REPEAT RATE" }, { "dm2wEcho", "ECHO" }, { "dm2wIntensity", "INTENSITY" }, { "dm2wMode", "MODO" } };
+            case P::RV6:   return { { "rv6_e_level", "E.LEVEL" }, { "rv6_tone", "TONE" }, { "rv6_time", "TIME" }, { "rv6_mode", "MODO" } };
+            case P::AC2:   return { { "ac2_level", "LEVEL" }, { "ac2_top", "TOP" }, { "ac2_body", "BODY" }, { "ac2_mode", "MODO" } };
+            case P::BC1X:  return { { "bc1x_level", "LEVEL" }, { "bc1x_release", "RELEASE" }, { "bc1x_ratio", "RATIO" }, { "bc1x_threshold", "THRESHOLD" } };
+            case P::BB1X:  return { { "bb1x_level", "LEVEL" }, { "bb1x_blend", "BLEND" }, { "bb1x_low", "LOW" }, { "bb1x_high", "HIGH" }, { "bb1x_drive", "DRIVE" } };
+            case P::OC2:   return { { "oc2_direct_level", "DIRECT" }, { "oc2_oct1_level", "OCT 1" }, { "oc2_oct2_level", "OCT 2" } };
+            case P::GEB7:  return { { "geb7_b50", "50" }, { "geb7_b120", "120" }, { "geb7_b400", "400" }, { "geb7_b500", "500" },
+                                    { "geb7_b800", "800" }, { "geb7_b4500", "4.5k" }, { "geb7_b10000", "10k" }, { "geb7_level", "LEVEL" } };
+            case P::CEB3:  return { { "ceb3_e_level", "E.LEVEL" }, { "ceb3_low_filter", "LOW FILTER" }, { "ceb3_rate", "RATE" }, { "ceb3_depth", "DEPTH" } };
+            case P::NS1X:  return { { "ns1x_threshold", "THRESHOLD" }, { "ns1x_decay", "DECAY" }, { "ns1x_damp", "DAMP" }, { "ns1x_mode", "MODO" } };
+            case P::GE7:   return { { "ge7_b100", "100" }, { "ge7_b200", "200" }, { "ge7_b400", "400" }, { "ge7_b800", "800" },
+                                    { "ge7_b1600", "1.6k" }, { "ge7_b3200", "3.2k" }, { "ge7_b6400", "6.4k" }, { "ge7_level", "LEVEL" } };
+            case P::IR2:   return { { "ir2_gain", "GAIN" }, { "ir2_bass", "BASS" }, { "ir2_middle", "MIDDLE" }, { "ir2_treble", "TREBLE" },
+                                    { "ir2_ambience", "AMBIENCE" }, { "ir2_level", "LEVEL" }, { "ir2_type", "AMP/CAB" } };
+            case P::OD1:   return { { "od1_level", "LEVEL" }, { "od1_drive", "OVER DRIVE" } };
+            case P::SD1:   return { { "sd1_level", "LEVEL" }, { "sd1_tone", "TONE" }, { "sd1_drive", "DRIVE" } };
+            case P::SD1W:  return { { "sd1w_level", "LEVEL" }, { "sd1w_tone", "TONE" }, { "sd1w_drive", "DRIVE" } };
+            case P::IR200: return { { "ir200_gain", "GAIN" }, { "ir200_bass", "BASS" }, { "ir200_middle", "MIDDLE" }, { "ir200_treble", "TREBLE" },
+                                    { "ir200_ambience", "AMBIENCE" }, { "ir200_ir_mix", "IR MIX" }, { "ir200_level", "LEVEL" }, { "ir200_amp_type", "AMP" } };
+            case P::NAM:   return { { "nam_input_db", "INPUT" }, { "nam_bass", "BASS" }, { "nam_mid", "MIDDLE" }, { "nam_treble", "TREBLE" }, { "nam_output_db", "OUTPUT" } };
+            case P::Empty:
+            case P::Count:
+            default:       return {};
+        }
+    }
+
+    static juce::String formatValue(const KnobControl& k)
+    {
+        if (k.param == nullptr)
+            return {};
+        const auto range = k.param->getNormalisableRange();
+        const float v    = static_cast<float>(k.slider.getValue());
+        // 0..1 knobs read like the pedal's own 0..10 scale; others use the parameter's text (dB, Hz).
+        if (juce::approximatelyEqual (range.start, 0.0f) && juce::approximatelyEqual (range.end, 1.0f))
+            return juce::String(v * 10.0f, 1);
+        return k.param->getText(k.param->convertTo0to1(v), 8) + (k.param->getLabel().isNotEmpty() ? " " + k.param->getLabel() : juce::String());
+    }
+
+    [[nodiscard]] bool isOn() const
+    {
+        if (meta == nullptr)
+            return false;
+        if (const auto* p = apvts.getRawParameterValue(meta->bypassParamId))
+        {
+            const float v = p->load(std::memory_order_relaxed);
+            return (pedal == BossBD2Sim::PedalID::NAM) ? (v >= 0.5f) : (v < 0.5f);
+        }
+        return false;
+    }
+
+    void togglePower()
+    {
+        if (meta == nullptr)
+            return;
+        if (auto* p = apvts.getParameter(meta->bypassParamId))
+        {
+            const float next = p->getValue() < 0.5f ? 1.0f : 0.0f;
+            p->beginChangeGesture();
+            p->setValueNotifyingHost(next);
+            p->endChangeGesture();
+        }
+        refreshPower();
+    }
+
+    void refreshPower()
+    {
+        const bool on = isOn();
+        const auto accent = meta != nullptr ? juce::Colour(meta->accentArgb) : juce::Colour(0xff5b9aff);
+        knobLnf.accent = on ? accent : juce::Colour(0xff4a525e);
+        powerBtn.setButtonText(on ? "LIGADO" : "DESLIGADO");
+        powerBtn.setColour(juce::TextButton::buttonColourId, on ? juce::Colour(0xff1f5c39) : juce::Colour(0xff2a2f38));
+        powerBtn.setColour(juce::TextButton::textColourOffId, on ? juce::Colour(0xffc6ffe0) : juce::Colour(0xffaab4c2));
+        lastOn = on;
+    }
+
+    void timerCallback() override
+    {
+        if (isOn() != lastOn)
+        {
+            refreshPower();
+            repaint();
+        }
+    }
+
+    void clearControls()
+    {
+        for (auto& k : knobs)
+        {
+            k->attachment.reset();
+            k->slider.setLookAndFeel(nullptr);
+        }
+        knobs.clear();
+        for (auto& c : choices)
+            c->attachment.reset();
+        choices.clear();
+    }
+
+    juce::AudioProcessorValueTreeState& apvts;
+    BossBD2Sim::PedalID pedal = BossBD2Sim::PedalID::Empty;
+    const BossBD2Sim::PedalMetadata* meta = nullptr;
+    QuickKnobLnf knobLnf;
+    std::vector<std::unique_ptr<KnobControl>> knobs;
+    std::vector<std::unique_ptr<ChoiceControl>> choices;
+    juce::TextButton closeBtn, soloBtn, powerBtn;
+    bool lastOn = false;
+};
+
+} // namespace BossBD2Sim::UI

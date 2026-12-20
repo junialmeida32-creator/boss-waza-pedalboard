@@ -124,6 +124,7 @@ target_sources(BossBD2Sim
         Source/Presets/PresetManager.h
         Source/UI/BD2LookAndFeel.cpp
         Source/UI/BD2LookAndFeel.h
+        Source/UI/BoardQuickEditor.h
         Source/UI/AmpCabPanelComponent.h
         Source/UI/FootswitchButton.h
         Source/UI/GraphicEQSliderBank.h

@@ -4,6 +4,7 @@
 #include "UpdateChecker.h"
 #include "UI/AmpCabPanelComponent.h"
 #include "UI/BD2LookAndFeel.h"
+#include "UI/BoardQuickEditor.h"
 #include "UI/BossSoloHeaderBar.h"
 #include "UI/FootswitchButton.h"
 #include "UI/GraphicEQSliderBank.h"
@@ -248,6 +249,13 @@ private:
 
     // Roland Cloud "BOSS Effects Pedals" Solo Control Header Bar
     BossBD2Sim::UI::BossSoloHeaderBar soloHeaderBar;
+
+    // Board view: docked editor for the clicked pedal (see openQuickEditor()).
+    BossBD2Sim::UI::BoardQuickEditor quickEditor;
+    bool quickEditorOpen = false;
+    void openQuickEditor(BossBD2Sim::PedalID id);
+    void closeQuickEditor();
+    [[nodiscard]] float boardPedalScale() const noexcept { return quickEditorOpen ? 0.335f : 0.43f; }
 
     // Top header - Row 2 (40 px): Presets v2 + Quick AMP/CAB/FX LOOP pills + Trim
     juce::TextButton presetPrevBtn     { "<" };

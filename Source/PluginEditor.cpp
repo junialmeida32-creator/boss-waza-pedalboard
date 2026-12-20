@@ -2053,6 +2053,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
                     { "100", "200", "400", "800", "1.6k", "3.2k", "6.4k", "Level" },
                     false),
       soloHeaderBar(p.getAPVTS()),
+      quickEditor(p.getAPVTS()),
       ampCabPanel(p, lookAndFeel)
 {
     setLookAndFeel(&lookAndFeel);
@@ -2072,6 +2073,16 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     settingsBtn.setTooltip(juce::String::fromUTF8 ("Oversampling, posição do PX-1, silenciar a entrada, controles avançados e zerar a pedaleira."));
     settingsBtn.onClick = [this] { showSettingsMenu(); };
     addAndMakeVisible(settingsBtn);
+
+    quickEditor.onClose = [this] { closeQuickEditor(); };
+    quickEditor.onOpenSolo = [this](BossBD2Sim::PedalID id)
+    {
+        closeQuickEditor();
+        const int routeIdx = BossBD2Sim::pedalIdToRouteIndex(id);
+        if (auto* param = audioProcessor.getAPVTS().getParameter("pedalRouting"); param != nullptr && routeIdx >= 0)
+            param->setValueNotifyingHost(param->convertTo0to1(static_cast<float>(routeIdx)));
+    };
+    addChildComponent(quickEditor);
 
     auto setRouting = [this](int modeIdx)
     {
@@ -3781,6 +3792,13 @@ juce::Rectangle<int> BossBD2AudioProcessorEditor::getModularSlotRect(int slotInd
     const int s   = juce::jlimit(0, BossBD2Sim::kNumModularSlots - 1, slotIndex);
     const int row = (s < 4) ? 0 : 1;
     const int col = s % 4;                        // L -> R visual & shortcut flow (Slot 1..4 top, 5..8 bottom)
+    if (quickEditorOpen)
+    {
+        // Compact board while the quick editor is docked underneath (pedal scale 0.335).
+        const int w = 148, h = 227;
+        const int centreX = 163 + col * 218;
+        return { centreX - w / 2, (row == 0) ? 86 : 86 + h + 12, w, h };
+    }
     const int x   = 68 + col * 218;               // 190 px slot centered over 179 px full-bleed Pinterest card
     const int y   = (row == 0) ? 94 : 406;        // 292 px card + 20 px row gap
     return { x, y, 190, 292 };
@@ -4218,6 +4236,14 @@ void BossBD2AudioProcessorEditor::parentHierarchyChanged()
 
 void BossBD2AudioProcessorEditor::mouseUp(const juce::MouseEvent& e)
 {
+    if (pendingDragSlot >= 0 && e.originalComponent == this && !e.mouseWasDraggedSinceMouseDown())
+    {
+        const int slot = pendingDragSlot;
+        pendingDragSlot = -1;
+        openQuickEditor(audioProcessor.getPresetManager().getCurrentSlots()[static_cast<std::size_t>(slot)]);
+        return;
+    }
+
     if (e.eventComponent == &ir2TypeSlider && !e.mouseWasDraggedSinceMouseDown())
         showIr2TypeMenu();
     else if (e.eventComponent == &ir200IrMixSlider && !e.mouseWasDraggedSinceMouseDown())
@@ -5030,6 +5056,15 @@ void BossBD2AudioProcessorEditor::updatePedalLayoutAndVisibility()
     pedalNextBtn.setVisible(true);
     oversamplingBtn.setVisible(false); // moved into the AJUSTES menu
     settingsBtn.setVisible(true);
+    {
+        // The quick editor belongs to the board view only; drop it if its pedal left the board.
+        const bool chainView = (lastRoutingMode == static_cast<int>(BossBD2Sim::PedalRoute::AllChain));
+        if (quickEditorOpen && (!chainView || audioProcessor.getPresetManager().findPedalSlot(quickEditor.getPedal()) < 0))
+            quickEditorOpen = false;
+        quickEditor.setVisible(quickEditorOpen && chainView && !ampViewOpen && !libraryOpen && !pedalSelectorOpen);
+        if (quickEditor.isVisible())
+            quickEditor.toFront(false);
+    }
     libraryToggleBtn.setVisible(true);
     presetPrevBtn.setVisible(true);
     presetNameBtn.setVisible(true);
@@ -6755,7 +6790,7 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
     const bool isChain    = (lastRoutingMode == static_cast<int>(PR::AllChain));
     constexpr float kTopH           = 76.0f;
     constexpr float kPedalTopOffset = 66.0f;
-    const float pedScale            = isChain ? 0.43f : 0.74f;
+    const float pedScale            = isChain ? boardPedalScale() : 0.74f;
     const float singleX             = (static_cast<float>(kLogicalW) - 440.0f * pedScale) * 0.5f;
     const float singleOriginY       = 198.0f + (498.0f - 678.0f * pedScale) * 0.5f - kPedalTopOffset * pedScale;
 
@@ -7653,6 +7688,13 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                         g.setColour(glow.withAlpha(0.85f));
                         g.drawRoundedRectangle(card.expanded(2.5f), 11.5f, 1.6f);
                     }
+                    if (quickEditorOpen && quickEditor.getPedal() == id)
+                    {
+                        const juce::Rectangle<float> card(orig.x + 12.0f * pedScale, orig.y + 66.0f * pedScale,
+                                                          416.0f * pedScale, 678.0f * pedScale);
+                        g.setColour(juce::Colours::white);
+                        g.drawRoundedRectangle(card.expanded(6.0f), 14.0f, 2.4f);
+                    }
                     drawPedalById(id, orig.x, orig.y);
                 }
             }
@@ -7868,7 +7910,7 @@ void BossBD2AudioProcessorEditor::paintOverChildren(juce::Graphics& g)
                               && !ampViewOpen && !pedalSelectorOpen && !libraryOpen;
     if (boardVisible)
     {
-        constexpr float s = 0.43f;
+        const float s = boardPedalScale();
         const auto& slots = lastSlotIds;
         for (int slot = 0; slot < BossBD2Sim::kNumModularSlots; ++slot)
         {
@@ -8139,6 +8181,7 @@ void BossBD2AudioProcessorEditor::resized()
     soloHeaderBar.setBounds(282, 80, 416, 102);
 
     ampCabPanel.setBounds(0, 76, kLogicalW, kLogicalH - 76);
+    quickEditor.setBounds(16, 564, kLogicalW - 32, 148);
 
     // Modular 2x4 overlay slot cards, hover bars, and Library drawer
     for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
@@ -8164,7 +8207,7 @@ void BossBD2AudioProcessorEditor::resized()
 
     constexpr float kTopH           = 76.0f;
     constexpr float kPedalTopOffset = 66.0f;
-    const float s                   = isChain ? 0.43f : 0.74f;
+    const float s                   = isChain ? boardPedalScale() : 0.74f;
     const float singleX             = (static_cast<float>(kLogicalW) - 440.0f * s) * 0.5f;
     const float singleOriginY       = 198.0f + (498.0f - 678.0f * s) * 0.5f - kPedalTopOffset * s;
 
@@ -8634,6 +8677,32 @@ void BossBD2AudioProcessorEditor::performRedo()
             lastUndoFingerprint << juce::roundToInt(raw->load(std::memory_order_relaxed) * 1000.0f) << ';';
     }
     syncSoloHeaderBar();
+    repaint();
+}
+
+void BossBD2AudioProcessorEditor::openQuickEditor(BossBD2Sim::PedalID id)
+{
+    if (id == BossBD2Sim::PedalID::Empty)
+        return;
+    if (quickEditorOpen && quickEditor.getPedal() == id)
+    {
+        closeQuickEditor();
+        return;
+    }
+    quickEditor.showPedal(id);
+    quickEditorOpen = true;
+    updatePedalLayoutAndVisibility();
+    resized();
+    repaint();
+}
+
+void BossBD2AudioProcessorEditor::closeQuickEditor()
+{
+    if (!quickEditorOpen)
+        return;
+    quickEditorOpen = false;
+    updatePedalLayoutAndVisibility();
+    resized();
     repaint();
 }
 
