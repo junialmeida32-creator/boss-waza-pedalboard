@@ -197,11 +197,11 @@ private:
 
             g.setColour(juce::Colour(0xfff2f6fc));
             g.setFont(juce::Font(juce::FontOptions(12.2f).withStyle("Bold")));
-            g.drawFittedText(meta.fullName, 56, 5, getWidth() - 122, 18, juce::Justification::centredLeft, 1, 0.78f);
+            g.drawFittedText(juce::String::fromUTF8(meta.fullName), 56, 5, getWidth() - 122, 18, juce::Justification::centredLeft, 1, 0.78f);
 
             g.setColour(juce::Colour(0xff929eb0));
             g.setFont(juce::Font(juce::FontOptions(10.0f)));
-            g.drawFittedText(meta.subtitle, 46, 24, getWidth() - 56, 15, juce::Justification::centredLeft, 1, 0.75f);
+            g.drawFittedText(juce::String::fromUTF8(meta.subtitle), 46, 24, getWidth() - 56, 15, juce::Justification::centredLeft, 1, 0.75f);
 
             const bool isMounted = (mountedSlot >= 0);
             const auto pillRect  = juce::Rectangle<float>(r.getRight() - 62.0f, r.getY() + 6.0f, 54.0f, 15.0f);

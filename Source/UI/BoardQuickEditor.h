@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../DSP/PedalID.h"
+#include "PtBR.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -77,7 +78,8 @@ public:
             {
                 auto c = std::make_unique<ChoiceControl>();
                 c->label = juce::String::fromUTF8(spec.label);
-                c->box.addItemList(choice->choices, 1);
+                for (int i = 0; i < choice->choices.size(); ++i)
+                    c->box.addItem(BossBD2Sim::ptbr::choice(choice->choices[i]), i + 1);
                 c->box.setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff11151b));
                 c->box.setColour(juce::ComboBox::outlineColourId, juce::Colour(0xff2f3742));
                 c->box.setColour(juce::ComboBox::textColourId, juce::Colour(0xffe8eef6));
@@ -144,7 +146,7 @@ public:
 
         g.setColour(juce::Colour(0xffaab5c4));
         g.setFont(juce::Font(juce::FontOptions(11.5f)));
-        g.drawFittedText(meta->subtitle, 18, 58, 190, 30, juce::Justification::topLeft, 2, 0.85f);
+        g.drawFittedText(juce::String::fromUTF8(meta->subtitle), 18, 58, 190, 30, juce::Justification::topLeft, 2, 0.85f);
 
         // Knob captions and values
         for (const auto& k : knobs)
@@ -274,36 +276,36 @@ private:
         using P = BossBD2Sim::PedalID;
         switch (id)
         {
-            case P::TU3W:  return { { "tu3wRefPitch", "PITCH (Hz)" }, { "tu3wTuningMode", "MODO" }, { "tu3wDisplayMode", "DISPLAY" } };
-            case P::XS1:   return { { "xs1_balance", "BALANCE" }, { "xs1_shift", "SHIFT" }, { "xs1_direction", "DIREÇÃO" }, { "xs1_switch_mode", "FOOTSWITCH" } };
-            case P::MO2:   return { { "mo2_balance", "BALANCE" }, { "mo2_tone", "TONE" }, { "mo2_detune", "DETUNE" }, { "mo2_mode", "MODO" } };
-            case P::CP1X:  return { { "cp1xLevel", "LEVEL" }, { "cp1xAttack", "ATTACK" }, { "cp1xRatio", "RATIO" }, { "cp1xComp", "COMP" } };
-            case P::BP1W:  return { { "bp1wLevel", "LEVEL" }, { "bp1wGain", "GAIN" }, { "bp1wMode", "VOZ" } };
-            case P::BD2W:  return { { "level", "LEVEL" }, { "tone", "TONE" }, { "gain", "GAIN" }, { "wazaMode", "MODO" } };
+            case P::TU3W:  return { { "tu3wRefPitch", "AFINAÇÃO (Hz)" }, { "tu3wTuningMode", "MODO" }, { "tu3wDisplayMode", "TELA" } };
+            case P::XS1:   return { { "xs1_balance", "EQUILÍBRIO" }, { "xs1_shift", "INTERVALO" }, { "xs1_direction", "DIREÇÃO" }, { "xs1_switch_mode", "PEDAL" } };
+            case P::MO2:   return { { "mo2_balance", "EQUILÍBRIO" }, { "mo2_tone", "TOM" }, { "mo2_detune", "DESAFINAÇÃO" }, { "mo2_mode", "MODO" } };
+            case P::CP1X:  return { { "cp1xLevel", "VOLUME" }, { "cp1xAttack", "ATAQUE" }, { "cp1xRatio", "TAXA" }, { "cp1xComp", "COMPRESSÃO" } };
+            case P::BP1W:  return { { "bp1wLevel", "VOLUME" }, { "bp1wGain", "GANHO" }, { "bp1wMode", "VOZ" } };
+            case P::BD2W:  return { { "level", "VOLUME" }, { "tone", "TOM" }, { "gain", "GANHO" }, { "wazaMode", "MODO" } };
             case P::PX1:   return { { "px1_p1", "P1" }, { "px1_p2", "P2" }, { "px1_p3", "P3" }, { "px1_model", "EFEITO" } };
-            case P::CE2W:  return { { "ce2wRate", "RATE" }, { "ce2wDepth", "DEPTH" }, { "ce2wMode", "MODO" } };
-            case P::DC2W:  return { { "dc2w_mode", "VOICING" }, { "dc2w_button", "MODO" } };
-            case P::RT2:   return { { "rt2_level", "LEVEL" }, { "rt2_drive", "DRIVE" }, { "rt2_slow", "SLOW" }, { "rt2_fast", "FAST" }, { "rt2_mode", "MODO" } };
-            case P::DM2W:  return { { "dm2wRepeatRate", "REPEAT RATE" }, { "dm2wEcho", "ECHO" }, { "dm2wIntensity", "INTENSITY" }, { "dm2wMode", "MODO" } };
-            case P::RV6:   return { { "rv6_e_level", "E.LEVEL" }, { "rv6_tone", "TONE" }, { "rv6_time", "TIME" }, { "rv6_mode", "MODO" } };
-            case P::AC2:   return { { "ac2_level", "LEVEL" }, { "ac2_top", "TOP" }, { "ac2_body", "BODY" }, { "ac2_mode", "MODO" } };
-            case P::BC1X:  return { { "bc1x_level", "LEVEL" }, { "bc1x_release", "RELEASE" }, { "bc1x_ratio", "RATIO" }, { "bc1x_threshold", "THRESHOLD" } };
-            case P::BB1X:  return { { "bb1x_level", "LEVEL" }, { "bb1x_blend", "BLEND" }, { "bb1x_low", "LOW" }, { "bb1x_high", "HIGH" }, { "bb1x_drive", "DRIVE" } };
-            case P::OC2:   return { { "oc2_direct_level", "DIRECT" }, { "oc2_oct1_level", "OCT 1" }, { "oc2_oct2_level", "OCT 2" } };
+            case P::CE2W:  return { { "ce2wRate", "VELOCIDADE" }, { "ce2wDepth", "PROFUNDIDADE" }, { "ce2wMode", "MODO" } };
+            case P::DC2W:  return { { "dc2w_mode", "TIMBRE" }, { "dc2w_button", "MODO" } };
+            case P::RT2:   return { { "rt2_level", "VOLUME" }, { "rt2_drive", "DISTORÇÃO" }, { "rt2_slow", "LENTO" }, { "rt2_fast", "RÁPIDO" }, { "rt2_mode", "MODO" } };
+            case P::DM2W:  return { { "dm2wRepeatRate", "TEMPO" }, { "dm2wEcho", "ECO" }, { "dm2wIntensity", "REPETIÇÕES" }, { "dm2wMode", "MODO" } };
+            case P::RV6:   return { { "rv6_e_level", "MISTURA" }, { "rv6_tone", "TOM" }, { "rv6_time", "DURAÇÃO" }, { "rv6_mode", "MODO" } };
+            case P::AC2:   return { { "ac2_level", "VOLUME" }, { "ac2_top", "BRILHO" }, { "ac2_body", "CORPO" }, { "ac2_mode", "MODO" } };
+            case P::BC1X:  return { { "bc1x_level", "VOLUME" }, { "bc1x_release", "SOLTURA" }, { "bc1x_ratio", "TAXA" }, { "bc1x_threshold", "LIMIAR" } };
+            case P::BB1X:  return { { "bb1x_level", "VOLUME" }, { "bb1x_blend", "MISTURA" }, { "bb1x_low", "GRAVES" }, { "bb1x_high", "AGUDOS" }, { "bb1x_drive", "DISTORÇÃO" } };
+            case P::OC2:   return { { "oc2_direct_level", "DIRETO" }, { "oc2_oct1_level", "OITAVA 1" }, { "oc2_oct2_level", "OITAVA 2" } };
             case P::GEB7:  return { { "geb7_b50", "50" }, { "geb7_b120", "120" }, { "geb7_b400", "400" }, { "geb7_b500", "500" },
-                                    { "geb7_b800", "800" }, { "geb7_b4500", "4.5k" }, { "geb7_b10000", "10k" }, { "geb7_level", "LEVEL" } };
-            case P::CEB3:  return { { "ceb3_e_level", "E.LEVEL" }, { "ceb3_low_filter", "LOW FILTER" }, { "ceb3_rate", "RATE" }, { "ceb3_depth", "DEPTH" } };
-            case P::NS1X:  return { { "ns1x_threshold", "THRESHOLD" }, { "ns1x_decay", "DECAY" }, { "ns1x_damp", "DAMP" }, { "ns1x_mode", "MODO" } };
+                                    { "geb7_b800", "800" }, { "geb7_b4500", "4.5k" }, { "geb7_b10000", "10k" }, { "geb7_level", "VOLUME" } };
+            case P::CEB3:  return { { "ceb3_e_level", "MISTURA" }, { "ceb3_low_filter", "FILTRO GRAVE" }, { "ceb3_rate", "VELOCIDADE" }, { "ceb3_depth", "PROFUNDIDADE" } };
+            case P::NS1X:  return { { "ns1x_threshold", "LIMIAR" }, { "ns1x_decay", "DECAIMENTO" }, { "ns1x_damp", "AMORTECER" }, { "ns1x_mode", "MODO" } };
             case P::GE7:   return { { "ge7_b100", "100" }, { "ge7_b200", "200" }, { "ge7_b400", "400" }, { "ge7_b800", "800" },
-                                    { "ge7_b1600", "1.6k" }, { "ge7_b3200", "3.2k" }, { "ge7_b6400", "6.4k" }, { "ge7_level", "LEVEL" } };
-            case P::IR2:   return { { "ir2_gain", "GAIN" }, { "ir2_bass", "BASS" }, { "ir2_middle", "MIDDLE" }, { "ir2_treble", "TREBLE" },
-                                    { "ir2_ambience", "AMBIENCE" }, { "ir2_level", "LEVEL" }, { "ir2_type", "AMP/CAB" } };
-            case P::OD1:   return { { "od1_level", "LEVEL" }, { "od1_drive", "OVER DRIVE" } };
-            case P::SD1:   return { { "sd1_level", "LEVEL" }, { "sd1_tone", "TONE" }, { "sd1_drive", "DRIVE" } };
-            case P::SD1W:  return { { "sd1w_level", "LEVEL" }, { "sd1w_tone", "TONE" }, { "sd1w_drive", "DRIVE" } };
-            case P::IR200: return { { "ir200_gain", "GAIN" }, { "ir200_bass", "BASS" }, { "ir200_middle", "MIDDLE" }, { "ir200_treble", "TREBLE" },
-                                    { "ir200_ambience", "AMBIENCE" }, { "ir200_ir_mix", "IR MIX" }, { "ir200_level", "LEVEL" }, { "ir200_amp_type", "AMP" } };
-            case P::NAM:   return { { "nam_input_db", "INPUT" }, { "nam_bass", "BASS" }, { "nam_mid", "MIDDLE" }, { "nam_treble", "TREBLE" }, { "nam_output_db", "OUTPUT" } };
+                                    { "ge7_b1600", "1.6k" }, { "ge7_b3200", "3.2k" }, { "ge7_b6400", "6.4k" }, { "ge7_level", "VOLUME" } };
+            case P::IR2:   return { { "ir2_gain", "GANHO" }, { "ir2_bass", "GRAVES" }, { "ir2_middle", "MÉDIOS" }, { "ir2_treble", "AGUDOS" },
+                                    { "ir2_ambience", "AMBIÊNCIA" }, { "ir2_level", "VOLUME" }, { "ir2_type", "AMP/CAIXA" } };
+            case P::OD1:   return { { "od1_level", "VOLUME" }, { "od1_drive", "DISTORÇÃO" } };
+            case P::SD1:   return { { "sd1_level", "VOLUME" }, { "sd1_tone", "TOM" }, { "sd1_drive", "DISTORÇÃO" } };
+            case P::SD1W:  return { { "sd1w_level", "VOLUME" }, { "sd1w_tone", "TOM" }, { "sd1w_drive", "DISTORÇÃO" } };
+            case P::IR200: return { { "ir200_gain", "GANHO" }, { "ir200_bass", "GRAVES" }, { "ir200_middle", "MÉDIOS" }, { "ir200_treble", "AGUDOS" },
+                                    { "ir200_ambience", "AMBIÊNCIA" }, { "ir200_ir_mix", "MISTURA IR" }, { "ir200_level", "VOLUME" }, { "ir200_amp_type", "AMP" } };
+            case P::NAM:   return { { "nam_input_db", "ENTRADA" }, { "nam_bass", "GRAVES" }, { "nam_mid", "MÉDIOS" }, { "nam_treble", "AGUDOS" }, { "nam_output_db", "SAÍDA" } };
             case P::Empty:
             case P::Count:
             default:       return {};

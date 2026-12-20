@@ -152,7 +152,7 @@ public:
 
         g.setColour(juce::Colour(0xff84b8ff));
         g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
-        g.drawText("PRO EDIT", 12, 8, 74, 26, juce::Justification::centredLeft, false);
+        g.drawText(juce::String::fromUTF8("AVANÇADO"), 12, 8, 74, 26, juce::Justification::centredLeft, false);
 
         g.setColour(juce::Colour(0xffb4c2d4));
         g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
@@ -229,17 +229,17 @@ private:
     juce::TextButton pedalPrevBtn     { "<" };
     juce::TextButton pedalSelectBtn   { "Ver um pedal..." };
     juce::TextButton pedalNextBtn     { ">" };
-    juce::TextButton topBypassBtn     { "ACTIVE" };
-    juce::TextButton namQuickBtn      { "NAM: OFF" };
-    juce::TextButton proEditToggleBtn { "PRO EDIT" };
+    juce::TextButton topBypassBtn     { "LIGADO" };
+    juce::TextButton namQuickBtn      { "NAM" };
+    juce::TextButton proEditToggleBtn { "AVANCADO" };
     ProEditBarComponent proEditBar;
-    juce::TextButton proEditStereoBtn { "STEREO" };
-    juce::TextButton proEditSyncBtn   { "SYNC: OFF" };
+    juce::TextButton proEditStereoBtn { "ESTEREO" };
+    juce::TextButton proEditSyncBtn   { "SINCRONIA" };
     juce::TextButton proEditSubdivBtn { "1/4" };
-    juce::TextButton proEditAmpBtn    { "AMP / CAB" };
+    juce::TextButton proEditAmpBtn    { "AMP / CAIXA" };
     std::unique_ptr<juce::FileChooser> namFileChooser;
     juce::TextButton oversamplingBtn  { "OS: 4x" };
-    juce::TextButton muteLoopbackBtn  { "IN: MUTED" };
+    juce::TextButton muteLoopbackBtn  { "ENTRADA: MUDA" };
     juce::TextButton libraryToggleBtn { "+ PEDAIS" };
     juce::TextButton settingsBtn      { "AJUSTES" };
 
@@ -259,15 +259,15 @@ private:
 
     // Top header - Row 2 (40 px): Presets v2 + Quick AMP/CAB/FX LOOP pills + Trim
     juce::TextButton presetPrevBtn     { "<" };
-    juce::TextButton presetNameBtn     { "Classic Blues" };
+    juce::TextButton presetNameBtn     { "Preset" };
     juce::TextButton presetNextBtn     { ">" };
     juce::TextButton presetSaveBtn     { "SALVAR" };
     juce::TextButton presetMenuBtn     { "..." };
-    juce::TextButton cleanResetBtn     { "CLEAN" };
-    juce::TextButton updateAvailableBtn { "UPDATE" };
-    juce::TextButton ampTogglePillBtn  { "AMP: OFF" };
-    juce::TextButton cabTogglePillBtn  { "CAB: OFF" };
-    juce::TextButton fxLoopPillBtn     { "FX LOOP: OFF" };
+    juce::TextButton cleanResetBtn     { "ZERAR" };
+    juce::TextButton updateAvailableBtn { "ATUALIZAR" };
+    juce::TextButton ampTogglePillBtn  { "AMP: DESLIGADO" };
+    juce::TextButton cabTogglePillBtn  { "CAIXA: DESLIGADA" };
+    juce::TextButton fxLoopPillBtn     { "LOOP DE EFEITOS: DESLIGADO" };
     juce::Slider inputTrimSlider;
     juce::Slider outputGainSlider;
     juce::TextButton trimDownBtn { "-" };
@@ -368,7 +368,7 @@ private:
     BossBD2Sim::UI::FootswitchButton footswitchButton;
 
     // PX-1 Plugout FX Pedal controls (Top bar PRE/POST + Central 4-screen OLED + 3 Blue Push-Encoders)
-    juce::TextButton px1PositionBtn { "PX-1: POST" };
+    juce::TextButton px1PositionBtn { "PX-1: DEPOIS" };
     BossBD2Sim::UI::PX1DisplayComponent px1Display;
     BossBD2Sim::UI::PX1EncoderSlider px1P1Slider;
     BossBD2Sim::UI::PX1EncoderSlider px1P2Slider;
@@ -401,7 +401,7 @@ private:
     juce::Slider rt2SlowSlider;
     juce::Slider rt2FastSlider;
     BossBD2Sim::UI::CE2wThreeWaySwitch rt2ModeSwitch;
-    juce::TextButton rt2SpeedBtn { "SLOW" };
+    juce::TextButton rt2SpeedBtn { "LENTO" };
     BossBD2Sim::UI::FootswitchButton rt2FootswitchButton;
 
     // MO-2 Multi Overtone (Modulation Suite) controls
@@ -519,7 +519,7 @@ private:
     juce::Slider namPedalMidSlider;
     juce::Slider namPedalTrebleSlider;
     juce::TextButton namPedalPrevBtn   { "<" };
-    juce::TextButton namPedalLoadBtn   { "LOAD .NAM" };
+    juce::TextButton namPedalLoadBtn   { "CARREGAR .NAM" };
     juce::TextButton namPedalNextBtn   { ">" };
     juce::TextButton namPedalGateBtn   { "GATE" };
     juce::TextButton namPedalEqBtn     { "EQ" };

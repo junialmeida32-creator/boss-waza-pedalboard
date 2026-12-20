@@ -64,7 +64,7 @@ public:
                                    int& idealHeight) override
     {
         LookAndFeel_V4::getIdealPopupMenuItemSize(text, isSeparator, standardMenuItemHeight, idealWidth, idealHeight);
-        if (!isSeparator && (text.contains("[Slot") || text.contains("[Unmounted]")))
+        if (!isSeparator && (text.contains("[slot ") || text.contains(juce::String::fromUTF8("[fora da pedaleira]"))))
         {
             idealHeight = std::max(idealHeight, 44);
             idealWidth  = std::max(idealWidth + 28, 310);

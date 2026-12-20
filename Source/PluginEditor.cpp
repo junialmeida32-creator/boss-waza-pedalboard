@@ -2199,14 +2199,14 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
 
         juce::PopupMenu menu;
         menu.addSectionHeader("NEURAL AMP MODELER (NAM)");
-        menu.addItem(100, "OFF (Bypass NAM)", true, !namOn);
+        menu.addItem(100, "DESLIGADO (NAM em bypass)", true, !namOn);
         if (hasModel)
-            menu.addItem(101, "ON: " + modelName, true, namOn);
+            menu.addItem(101, "LIGADO: " + modelName, true, namOn);
 
         menu.addSeparator();
-        menu.addItem(102, "Load .nam File...");
+        menu.addItem(102, "Carregar arquivo .nam...");
         if (hasModel)
-            menu.addItem(103, "Clear Loaded NAM");
+            menu.addItem(103, "Remover o NAM carregado");
 
         // Discover bundled / user .nam captures
         auto bundledNams = BossBD2Sim::ResourcePaths::findAllNamFiles(false);
@@ -2215,7 +2215,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         {
             bundledNams.sort();
             menu.addSeparator();
-            menu.addSectionHeader("TONE3000 CAPTURES");
+            menu.addSectionHeader("CAPTURAS TONE3000");
             for (int i = 0; i < bundledNams.size() && i < 32; ++i)
             {
                 const auto& f = bundledNams.getReference(i);
@@ -2246,7 +2246,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
                                else if (chosen == 102)
                                {
                                    safeThis->namFileChooser = std::make_unique<juce::FileChooser>(
-                                       "Load Neural Amp Modeler (.nam)", juce::File(), "*.nam");
+                                       "Carregar Neural Amp Modeler (.nam)", juce::File(), "*.nam");
                                    safeThis->namFileChooser->launchAsync(
                                        juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                                        [safeThis](const juce::FileChooser& fc)
@@ -2319,7 +2319,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         const int cur = juce::jlimit(0, 4, juce::roundToInt(
             audioProcessor.getAPVTS().getRawParameterValue("tempo_sync_subdiv")->load(std::memory_order_relaxed)));
         juce::PopupMenu menu;
-        menu.addSectionHeader("TEMPO SYNC SUBDIVISION");
+        menu.addSectionHeader(juce::String::fromUTF8("SUBDIVISÃO DO TEMPO SINCRONIZADO"));
         for (int i = 0; i < 5; ++i)
             menu.addItem(i + 1, kSubdivs[i], true, i == cur);
         juce::Component::SafePointer<BossBD2AudioProcessorEditor> safeThis(this);
@@ -2376,27 +2376,27 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     pedalPrevBtn.setTooltip(juce::String::fromUTF8 ("Seleciona o pedal anterior para visualização solo."));
     pedalSelectBtn.setTooltip(juce::String::fromUTF8 ("Escolhe um dos pedais da pedaleira para ver e editar sozinho."));
     pedalNextBtn.setTooltip(juce::String::fromUTF8 ("Seleciona o próximo pedal para visualização solo."));
-    proEditToggleBtn.setTooltip(juce::String::fromUTF8 ("Mostra ou oculta controles extras (Stereo, Tempo Sync e Amp)."));
+    proEditToggleBtn.setTooltip(juce::String::fromUTF8 ("Mostra ou oculta controles extras (estéreo, sincronia de tempo e amp)."));
     proEditStereoBtn.setTooltip(juce::String::fromUTF8 ("Alterna o processamento de saída entre estéreo e mono."));
     proEditSyncBtn.setTooltip(juce::String::fromUTF8 ("Sincroniza delays e modulações com o BPM do projeto."));
-    proEditSubdivBtn.setTooltip(juce::String::fromUTF8 ("Define a figura rítmica (1/4, 1/8, etc.) do Tempo Sync."));
+    proEditSubdivBtn.setTooltip(juce::String::fromUTF8 ("Define a figura rítmica (1/4, 1/8 etc.) da sincronia de tempo."));
     proEditAmpBtn.setTooltip(juce::String::fromUTF8 ("Atalho direto para a tela de amplificadores e gabinetes."));
     px1PositionBtn.setTooltip(juce::String::fromUTF8 ("Alterna o PX-1 entre Pré (antes do drive) e Pós (depois)."));
     oversamplingBtn.setTooltip(juce::String::fromUTF8 ("Aumenta a taxa interna (4x = mais fiel e menos aliasing; 1x = menor uso de CPU)."));
-    muteLoopbackBtn.setTooltip(juce::String::fromUTF8 ("Silencia a entrada ou ativa loopback para evitar microfonia."));
+    muteLoopbackBtn.setTooltip(juce::String::fromUTF8 ("Silencia a entrada para evitar microfonia."));
     libraryToggleBtn.setTooltip(juce::String::fromUTF8 ("Abre a biblioteca para adicionar ou trocar pedais nos 8 slots."));
     presetPrevBtn.setTooltip(juce::String::fromUTF8 ("Carrega o preset anterior da lista."));
     presetNameBtn.setTooltip(juce::String::fromUTF8 ("Abre o menu de presets de fábrica e do usuário."));
     presetNextBtn.setTooltip(juce::String::fromUTF8 ("Carrega o próximo preset da lista."));
     presetSaveBtn.setTooltip(juce::String::fromUTF8 ("Salva as configurações atuais como um novo preset."));
-    presetMenuBtn.setTooltip(juce::String::fromUTF8 ("Opções extras de preset (renomear, excluir, importar/exportar)."));
-    cleanResetBtn.setTooltip(juce::String::fromUTF8 ("Desliga TODOS os pedais, amp, cab, NAM e limpa delays/reverbs instantaneamente."));
+    presetMenuBtn.setTooltip(juce::String::fromUTF8 ("Mais opções de preset (salvar como, voltar ao salvo, apagar, abrir a pasta)."));
+    cleanResetBtn.setTooltip(juce::String::fromUTF8 ("Desliga todos os pedais, amp, caixa e NAM e limpa delays e reverbs na hora."));
     updateAvailableBtn.setTooltip(juce::String::fromUTF8 ("Clique para abrir a página de download."));
     ampTogglePillBtn.setTooltip(juce::String::fromUTF8 ("Liga ou desliga o estágio de amplificador."));
-    cabTogglePillBtn.setTooltip(juce::String::fromUTF8 ("Liga/desliga o gabinete ou troca o Impulse Response."));
-    fxLoopPillBtn.setTooltip(juce::String::fromUTF8 ("Alterna o envio de efeitos (modulação/delay/reverb) entre Pre e Post Amp."));
-    topBypassBtn.setTooltip(juce::String::fromUTF8 ("Ativa ou coloca em bypass o pedal em foco no modo solo."));
-    outputGainSlider.setTooltip(juce::String::fromUTF8 ("Ajusta o volume final de saída do pedalboard."));
+    cabTogglePillBtn.setTooltip(juce::String::fromUTF8 ("Liga ou desliga a caixa, ou troca o IR (resposta de impulso)."));
+    fxLoopPillBtn.setTooltip(juce::String::fromUTF8 ("Alterna os efeitos (modulação, delay, reverb) entre antes e depois do amp."));
+    topBypassBtn.setTooltip(juce::String::fromUTF8 ("Liga ou desliga o pedal que está na tela."));
+    outputGainSlider.setTooltip(juce::String::fromUTF8 ("Ajusta o volume final de saída da pedaleira."));
     trimDownBtn.setTooltip(juce::String::fromUTF8 ("Reduz o ganho de entrada em passos."));
     inputTrimSlider.setTooltip(juce::String::fromUTF8 ("Ajusta o nível do sinal da guitarra antes do primeiro pedal."));
     trimUpBtn.setTooltip(juce::String::fromUTF8 ("Aumenta o ganho de entrada em passos."));
@@ -2559,27 +2559,27 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         const auto namName   = audioProcessor.getNamModelName();
 
         juce::PopupMenu menu;
-        menu.addSectionHeader("CABINET / IR (GUITAR & BASS)");
-        menu.addItem(100, "OFF (Bypass Cab / NAM)", true, !cabOn && !namOn);
+        menu.addSectionHeader("CAIXA / IR (GUITARRA E BAIXO)");
+        menu.addItem(100, "DESLIGADO (sem caixa nem NAM)", true, !cabOn && !namOn);
         menu.addSeparator();
-        menu.addSectionHeader("GUITAR CABINETS");
-        menu.addItem(1, "1x12 Waza Open-Back (Clean / Blues)", true, cabOn && cabIdx == 0);
-        menu.addItem(2, "2x12 JC-120 Bright (Chorus / Jazz)", true, cabOn && cabIdx == 1);
-        menu.addItem(3, "4x12 Vintage V30 (Rock / High-Gain)", true, cabOn && cabIdx == 2);
-        menu.addItem(5, "FRFR Acoustic Flat (Acoustic / Full-Range)", true, cabOn && cabIdx == 4);
+        menu.addSectionHeader("CAIXAS DE GUITARRA");
+        menu.addItem(1, "1x12 Waza aberta (limpo / blues)", true, cabOn && cabIdx == 0);
+        menu.addItem(2, "2x12 JC-120 brilhante (chorus / jazz)", true, cabOn && cabIdx == 1);
+        menu.addItem(3, "4x12 Vintage V30 (rock / alto ganho)", true, cabOn && cabIdx == 2);
+        menu.addItem(5, juce::String::fromUTF8("FRFR plana (violão / faixa completa)"), true, cabOn && cabIdx == 4);
         menu.addSeparator();
-        menu.addSectionHeader("BASS CABINETS");
-        menu.addItem(6, "Bass 1x15 Vintage (Warm / Round)", true, cabOn && cabIdx == 5);
-        menu.addItem(7, "Bass 4x10 Modern (Punch / Clarity)", true, cabOn && cabIdx == 6);
+        menu.addSectionHeader("CAIXAS DE BAIXO");
+        menu.addItem(6, "Baixo 1x15 vintage (quente / redondo)", true, cabOn && cabIdx == 5);
+        menu.addItem(7, "Baixo 4x10 moderno (pegada / clareza)", true, cabOn && cabIdx == 6);
         menu.addSeparator();
-        menu.addItem(4, "User IR (.wav)", true, cabOn && cabIdx == 3);
+        menu.addItem(4, juce::String::fromUTF8("IR próprio (.wav)"), true, cabOn && cabIdx == 3);
 
         menu.addSeparator();
         menu.addSectionHeader("NEURAL AMP MODELER (NAM)");
         if (hasNam)
-            menu.addItem(150, namOn ? ("Bypass NAM (" + namName + ")") : ("Last Used: " + namName), true, namOn);
-        menu.addItem(151, "Load .nam File...");
-        menu.addItem(152, "Open NAM Presets Folder...");
+            menu.addItem(150, namOn ? ("Desligar NAM (" + namName + ")") : (juce::String::fromUTF8("Último usado: ") + namName), true, namOn);
+        menu.addItem(151, "Carregar arquivo .nam...");
+        menu.addItem(152, "Abrir a pasta de NAM...");
 
         BossBD2Sim::ResourcePaths::getWritableNamPresetsDir();
         auto namFiles = BossBD2Sim::ResourcePaths::findAllNamFiles(true);
@@ -2591,7 +2591,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
             for (const auto& f : namFiles)
             {
                 const auto p = f.getParentDirectory().getFileName();
-                const auto gName = (p == "NAM") ? juce::String("Library") : p;
+                const auto gName = (p == "NAM") ? juce::String("Biblioteca") : p;
                 if (!groupNames.contains(gName))
                     groupNames.add(gName);
             }
@@ -2605,7 +2605,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
                 {
                     const auto& f = namFiles.getReference(i);
                     const auto p = f.getParentDirectory().getFileName();
-                    const auto itemGroup = (p == "NAM") ? juce::String("Library") : p;
+                    const auto itemGroup = (p == "NAM") ? juce::String("Biblioteca") : p;
                     if (itemGroup == gName)
                     {
                         subMenu.addItem(200 + i, f.getFileNameWithoutExtension(),
@@ -2647,7 +2647,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
                                else if (chosen == 151)
                                {
                                    safeThis->namFileChooser = std::make_unique<juce::FileChooser>(
-                                       "Load Neural Amp Modeler (.nam)", juce::File(), "*.nam");
+                                       "Carregar Neural Amp Modeler (.nam)", juce::File(), "*.nam");
                                    safeThis->namFileChooser->launchAsync(
                                        juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                                        [safeThis](const juce::FileChooser& fc)
@@ -2810,7 +2810,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     };
 
     // --- TU-3W Controls ---
-    tu3wStreamBtn.setTooltip("STREAM/CENT (Hold 1s for High-Brightness) / Pitch Down");
+    tu3wStreamBtn.setTooltip(juce::String::fromUTF8("Alterna fluxo/cents (segure 1 s para brilho alto) / baixa a referência"));
     tu3wStreamBtn.onClick = [this]
     {
         if (tu3wPitchCalibFrames > 0)
@@ -2841,7 +2841,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         repaint();
     };
 
-    tu3wModeBtn.setTooltip("MODE (Chromatic / Guitar / Bass & Flat) / Pitch Up");
+    tu3wModeBtn.setTooltip(juce::String::fromUTF8("Modo (cromático / guitarra / baixo e bemóis) / sobe a referência"));
     tu3wModeBtn.onClick = [this]
     {
         if (tu3wPitchCalibFrames > 0)
@@ -2866,7 +2866,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         }
     };
 
-    tu3wPitchBtn.setTooltip("PITCH Calibration (A4 = 436-445 Hz)");
+    tu3wPitchBtn.setTooltip(juce::String::fromUTF8("Calibração da referência (Lá4 = 436 a 445 Hz)"));
     tu3wPitchBtn.setAlpha(0.0f);
     tu3wPitchBtn.onClick = [this]
     {
@@ -3230,8 +3230,8 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         addAndMakeVisible(*ks);
     }
     ns1xKeyButton.setClickingTogglesState(true);
-    ns1xKeyButton.setButtonText("KEY: IN");
-    ns1xKeyButton.onStateChange = [this] { ns1xKeyButton.setButtonText(ns1xKeyButton.getToggleState() ? "KEY: 4CM" : "KEY: IN"); };
+    ns1xKeyButton.setButtonText("CONTROLE: ENTRADA");
+    ns1xKeyButton.onStateChange = [this] { ns1xKeyButton.setButtonText(ns1xKeyButton.getToggleState() ? "CONTROLE: 4CM" : "CONTROLE: ENTRADA"); };
     styleUtilityButton(ns1xKeyButton, juce::Colour(0xff22262e), juce::Colour(0xffe8ecf2));
     addAndMakeVisible(ns1xKeyButton);
     ns1xFootswitchButton.setShowWazaBadge(false);
@@ -3263,8 +3263,8 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         addAndMakeVisible(*inner);
     }
     ir2ChannelButton.setClickingTogglesState(true);
-    ir2ChannelButton.setButtonText("CH A");
-    ir2ChannelButton.onStateChange = [this] { ir2ChannelButton.setButtonText(ir2ChannelButton.getToggleState() ? "CH B" : "CH A"); };
+    ir2ChannelButton.setButtonText("CANAL A");
+    ir2ChannelButton.onStateChange = [this] { ir2ChannelButton.setButtonText(ir2ChannelButton.getToggleState() ? "CANAL B" : "CANAL A"); };
     styleUtilityButton(ir2ChannelButton, juce::Colour(0xff1b3a29), juce::Colour(0xff80ffaa));
     addAndMakeVisible(ir2ChannelButton);
     ir2FootswitchButton.setShowWazaBadge(false);
@@ -3326,13 +3326,13 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         BossBD2Sim::UI::BD2LookAndFeel::setKnobStyle(*s, BossBD2Sim::UI::BD2LookAndFeel::KnobStyle::BossBlackSilverCap);
         addAndMakeVisible(*s);
     }
-    ir200AmpSlider.setTooltip(juce::String::fromUTF8 ("IR-200 AMP — Clique para abrir a lista numerada (01–11) ou gire para trocar o amplificador."));
-    ir200CabSlider.setTooltip(juce::String::fromUTF8 ("IR-200 CABINET — Clique para abrir a lista numerada (001–154 + User WAV) ou gire para trocar o gabinete."));
-    ir200IrMixSlider.setTooltip(juce::String::fromUTF8 ("IR-200 MEMORY / IR MIX — Clique para abrir os 32 presets oficiais numerados (001–032); gire para ajustar o Mix dos IRs A/B."));
+    ir200AmpSlider.setTooltip(juce::String::fromUTF8 ("Amp do IR-200: clique para abrir a lista numerada (01–11) ou gire para trocar o amplificador."));
+    ir200CabSlider.setTooltip(juce::String::fromUTF8 ("Caixa do IR-200: clique para abrir a lista numerada (001–154 + WAV próprio) ou gire para trocar a caixa."));
+    ir200IrMixSlider.setTooltip(juce::String::fromUTF8 ("Memória / mistura de IR do IR-200: clique para abrir os 32 presets oficiais (001–032); gire para ajustar a mistura dos IRs A e B."));
 
-    ir200AmbButton.setButtonText("AMB");
+    ir200AmbButton.setButtonText("AMB.");
     styleUtilityButton(ir200AmbButton, juce::Colour(0xff14171c), juce::Colour(0xffeef3fa));
-    ir200AmbButton.setTooltip(juce::String::fromUTF8 ("IR-200 Ambience — Alterna entre Room, Studio e Hall."));
+    ir200AmbButton.setTooltip(juce::String::fromUTF8 ("Ambiência do IR-200: alterna entre sala, estúdio e salão."));
     ir200AmbButton.onClick = [this]
     {
         if (auto* p = audioProcessor.getAPVTS().getParameter("ir200_amb_type"))
@@ -3351,7 +3351,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     ir200MenuButton.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
     ir200MenuButton.setColour(juce::TextButton::buttonOnColourId, juce::Colours::transparentBlack);
     ir200MenuButton.setAlpha(0.01f);
-    ir200MenuButton.setTooltip(juce::String::fromUTF8 ("IR-200 MENU — Alterna entre telas do display (Play, EQ Curve, Dual IR, Ambience)."));
+    ir200MenuButton.setTooltip(juce::String::fromUTF8 ("Menu do IR-200: alterna as telas do display (principal, curva de EQ, IR duplo, ambiência)."));
     ir200MenuButton.onClick = [this]
     {
         ir200LcdPage = (ir200LcdPage + 1) % 4;
@@ -3363,7 +3363,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     ir200ExitButton.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
     ir200ExitButton.setColour(juce::TextButton::buttonOnColourId, juce::Colours::transparentBlack);
     ir200ExitButton.setAlpha(0.01f);
-    ir200ExitButton.setTooltip(juce::String::fromUTF8 ("IR-200 EXIT — Volta para a tela principal (Play) do display."));
+    ir200ExitButton.setTooltip(juce::String::fromUTF8 ("Sair (IR-200): volta para a tela principal do display."));
     ir200ExitButton.onClick = [this]
     {
         ir200LcdPage = 0;
@@ -3373,7 +3373,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
 
     ir200MemSwitch.setChromeMetalStyle(true);
     ir200MemSwitch.setMomentaryMode(true);
-    ir200MemSwitch.setTooltip(juce::String::fromUTF8 ("IR-200 MEMORY — Avança entre os 32 presets oficiais numerados (001–032: Guitarra e Baixo)."));
+    ir200MemSwitch.setTooltip(juce::String::fromUTF8 ("Memória do IR-200: avança entre os 32 presets oficiais (001–032, guitarra e baixo)."));
     ir200MemSwitch.onMomentaryPressChanged = [this](bool pressed)
     {
         if (!pressed)
@@ -3395,11 +3395,11 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         BossBD2Sim::UI::BD2LookAndFeel::setKnobStyle(*s, BossBD2Sim::UI::BD2LookAndFeel::KnobStyle::BossBlackSilverCap);
         addAndMakeVisible(*s);
     }
-    namPedalInputSlider.setTooltip(juce::String::fromUTF8 ("NAM-1 INPUT — Ganho de entrada na rede neural (-18 a +18 dB)."));
-    namPedalOutputSlider.setTooltip(juce::String::fromUTF8 ("NAM-1 OUTPUT — Volume de saída do pedal NAM-1 (-18 a +18 dB)."));
-    namPedalBassSlider.setTooltip(juce::String::fromUTF8 ("NAM-1 BASS — Graves do EQ pós-captura."));
-    namPedalMidSlider.setTooltip(juce::String::fromUTF8 ("NAM-1 MIDDLE — Médios do EQ pós-captura."));
-    namPedalTrebleSlider.setTooltip(juce::String::fromUTF8 ("NAM-1 TREBLE — Agudos do EQ pós-captura."));
+    namPedalInputSlider.setTooltip(juce::String::fromUTF8 ("Entrada do NAM-1: ganho de entrada na rede neural (-18 a +18 dB)."));
+    namPedalOutputSlider.setTooltip(juce::String::fromUTF8 ("Saída do NAM-1: volume de saída do pedal NAM-1 (-18 a +18 dB)."));
+    namPedalBassSlider.setTooltip(juce::String::fromUTF8 ("Graves do NAM-1: graves do EQ pós-captura."));
+    namPedalMidSlider.setTooltip(juce::String::fromUTF8 ("Médios do NAM-1: médios do EQ pós-captura."));
+    namPedalTrebleSlider.setTooltip(juce::String::fromUTF8 ("Agudos do NAM-1: agudos do EQ pós-captura."));
 
     styleUtilityButton(namPedalPrevBtn, juce::Colour(0xff131a26), juce::Colour(0xff8eefff));
     styleUtilityButton(namPedalLoadBtn, juce::Colour(0xff0f2736), juce::Colour(0xff7ef0ff));
@@ -3418,14 +3418,14 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     namPedalEqBtn.setClickingTogglesState(true);
     styleUtilityButton(namPedalGateBtn, juce::Colour(0xff151c27), juce::Colour(0xffcfd8e6));
     styleUtilityButton(namPedalEqBtn,   juce::Colour(0xff151c27), juce::Colour(0xffcfd8e6));
-    namPedalGateBtn.setTooltip(juce::String::fromUTF8 ("NAM-1 NOISE GATE — Liga/desliga o gate de entrada."));
-    namPedalEqBtn.setTooltip(juce::String::fromUTF8 ("NAM-1 3-BAND EQ — Liga/desliga o equalizador pós-captura."));
+    namPedalGateBtn.setTooltip(juce::String::fromUTF8 ("Noise gate do NAM-1: liga ou desliga o gate de entrada."));
+    namPedalEqBtn.setTooltip(juce::String::fromUTF8 ("EQ de 3 bandas do NAM-1: liga ou desliga o equalizador depois da captura."));
     addAndMakeVisible(namPedalGateBtn);
     addAndMakeVisible(namPedalEqBtn);
 
     namPedalFootswitchButton.setShowWazaBadge(false);
     namPedalFootswitchButton.setChromeMetalStyle(true);
-    namPedalFootswitchButton.setTooltip(juce::String::fromUTF8 ("NAM-1 BYPASS — Liga/desliga o pedal Neural Amp Modeler."));
+    namPedalFootswitchButton.setTooltip(juce::String::fromUTF8 ("Liga ou desliga o pedal NAM-1 (Neural Amp Modeler)."));
     addAndMakeVisible(namPedalFootswitchButton);
 
     auto& apvts = audioProcessor.getAPVTS();
@@ -3774,7 +3774,7 @@ void BossBD2AudioProcessorEditor::updateMuteLoopbackButton(bool force)
     }
 
     const bool muted              = BossBD2Sim::StandaloneMuteBridge::getMuted();
-    const juce::String targetLabel = muted ? "IN: MUTED" : "IN: LIVE";
+    const juce::String targetLabel = muted ? "ENTRADA: MUDA" : "ENTRADA: ATIVA";
 
     if (force || muted != lastStandaloneMuted || muteLoopbackBtn.getButtonText() != targetLabel)
     {
@@ -4140,14 +4140,14 @@ void BossBD2AudioProcessorEditor::showSlotMoveMenu(int srcSlotIdx)
     const juce::String srcLabel = srcMeta != nullptr ? srcMeta->shortName : "Pedal";
 
     juce::PopupMenu menu;
-    menu.addSectionHeader("MOVE / SWAP " + srcLabel + " (SLOT " + juce::String(srcSlotIdx + 1) + ")");
+    menu.addSectionHeader("MOVER / TROCAR " + srcLabel + " (SLOT " + juce::String(srcSlotIdx + 1) + ")");
     for (int dst = 0; dst < BossBD2Sim::kNumModularSlots; ++dst)
     {
         if (dst == srcSlotIdx)
             continue;
         const auto dstId    = slots[static_cast<std::size_t>(dst)];
         const auto* dstMeta = BossBD2Sim::getPedalMetadata(dstId);
-        const juce::String dstDesc = (dstMeta != nullptr) ? ("Swap with " + juce::String(dstMeta->shortName)) : "Move to Empty Slot";
+        const juce::String dstDesc = (dstMeta != nullptr) ? ("Trocar com " + juce::String(dstMeta->shortName)) : "Mover para este slot vazio";
         menu.addItem(dst + 1, "Slot " + juce::String(dst + 1) + juce::String::fromUTF8 ("  —  ") + dstDesc);
     }
 
@@ -4304,7 +4304,7 @@ void BossBD2AudioProcessorEditor::showIr2TypeMenu()
 
     const int currentType = juce::jlimit(0, 10, juce::roundToInt(ir2TypeSlider.getValue()));
     juce::PopupMenu menu;
-    menu.addSectionHeader("IR-2 AMP & CABINET TYPE");
+    menu.addSectionHeader("IR-2: TIPO DE AMP E CAIXA");
     for (int i = 0; i < 11; ++i)
     {
         menu.addItem(juce::PopupMenu::Item(kIr2MenuLabels[static_cast<std::size_t>(i)])
@@ -4345,14 +4345,14 @@ void BossBD2AudioProcessorEditor::showIr200MemoryMenu()
 {
     const auto& memories = BossBD2Sim::DSP::BossIR200::getFactoryMemories();
     juce::PopupMenu menu;
-    menu.addSectionHeader("IR-200 GUITAR MEMORIES (001-028)");
+    menu.addSectionHeader(juce::String::fromUTF8("IR-200: MEMÓRIAS DE GUITARRA (001-028)"));
     for (int i = 0; i < 28; ++i)
     {
         const auto& m = memories[static_cast<std::size_t>(i)];
         const auto label = juce::String::formatted("%03d  ", m.number) + m.name + juce::String::fromUTF8 ("  —  ") + m.description;
         menu.addItem(i + 1, label, true, ir200MemoryIndex == i);
     }
-    menu.addSectionHeader("IR-200 BASS MEMORIES (029-032)");
+    menu.addSectionHeader(juce::String::fromUTF8("IR-200: MEMÓRIAS DE BAIXO (029-032)"));
     for (int i = 28; i < BossBD2Sim::DSP::BossIR200::kNumFactoryMemories; ++i)
     {
         const auto& m = memories[static_cast<std::size_t>(i)];
@@ -4388,10 +4388,10 @@ void BossBD2AudioProcessorEditor::showIr200AmpMenu()
 
     const int currentAmp = juce::jlimit(0, 10, juce::roundToInt(ir200AmpSlider.getValue()));
     juce::PopupMenu menu;
-    menu.addSectionHeader("IR-200 GUITAR AMPS (8)");
+    menu.addSectionHeader("IR-200: AMPS DE GUITARRA (8)");
     for (int i = 0; i < 8; ++i)
         menu.addItem(i + 1, kIr200MenuNames[static_cast<std::size_t>(i)], true, i == currentAmp);
-    menu.addSectionHeader("IR-200 BASS AMPS (3)");
+    menu.addSectionHeader("IR-200: AMPS DE BAIXO (3)");
     for (int i = 8; i < 11; ++i)
         menu.addItem(i + 1, kIr200MenuNames[static_cast<std::size_t>(i)], true, i == currentAmp);
 
@@ -4428,7 +4428,7 @@ void BossBD2AudioProcessorEditor::showIr200CabMenu()
                                  + BossBD2Sim::DSP::BossIR200::getIrPresetCabDescription(startIdx);
             gtrMenu.addSubMenu(cabHeader, micMenu);
         }
-        slotMenu.addSubMenu("001-096  Guitar Cabinets (96 IRs)", gtrMenu);
+        slotMenu.addSubMenu("001-096  Caixas de guitarra (96 IRs)", gtrMenu);
 
         juce::PopupMenu bassMenu;
         for (int cab = 0; cab < 4; ++cab)
@@ -4446,7 +4446,7 @@ void BossBD2AudioProcessorEditor::showIr200CabMenu()
                                  + BossBD2Sim::DSP::BossIR200::getIrPresetCabDescription(startIdx);
             bassMenu.addSubMenu(cabHeader, micMenu);
         }
-        slotMenu.addSubMenu("097-144  Bass Cabinets (48 IRs)", bassMenu);
+        slotMenu.addSubMenu("097-144  Caixas de baixo (48 IRs)", bassMenu);
 
         juce::PopupMenu celMenu;
         for (int c = 144; c < 154; ++c)
@@ -4460,7 +4460,7 @@ void BossBD2AudioProcessorEditor::showIr200CabMenu()
 
         slotMenu.addSeparator();
         slotMenu.addItem(isSlotB ? 2999 : 1999,
-                         isSlotB ? "155  Load Custom .wav into IR B..." : "155  Load Custom .wav into IR A...",
+                         isSlotB ? juce::String::fromUTF8("155  Carregar .wav próprio no IR B...") : juce::String::fromUTF8("155  Carregar .wav próprio no IR A..."),
                          true, currentIdx == BossBD2Sim::DSP::BossIR200::kUserIrPresetIdx);
         return slotMenu;
     };
@@ -4469,15 +4469,15 @@ void BossBD2AudioProcessorEditor::showIr200CabMenu()
     const bool isStereo = (outModeP != nullptr) && (outModeP->load(std::memory_order_relaxed) >= 0.5f);
 
     juce::PopupMenu menu;
-    menu.addSubMenu("IR Slot A  (" + juce::String::formatted("%03d ", lastIr200CabA + 1)
+    menu.addSubMenu("Slot de IR A  (" + juce::String::formatted("%03d ", lastIr200CabA + 1)
                         + BossBD2Sim::DSP::BossIR200::getIrPresetCabName(lastIr200CabA) + ")",
                     buildSlotMenu(1000, lastIr200CabA, false));
-    menu.addSubMenu("IR Slot B  (" + juce::String::formatted("%03d ", lastIr200CabB + 1)
+    menu.addSubMenu("Slot de IR B  (" + juce::String::formatted("%03d ", lastIr200CabB + 1)
                         + BossBD2Sim::DSP::BossIR200::getIrPresetCabName(lastIr200CabB) + ")",
                     buildSlotMenu(2000, lastIr200CabB, true));
     menu.addSeparator();
-    menu.addItem(3001, "OUT MODE: MONO MIX (A+B Blend)", true, !isStereo);
-    menu.addItem(3002, "OUT MODE: STEREO (A=L / B=R)",   true, isStereo);
+    menu.addItem(3001, juce::String::fromUTF8("SAÍDA: MONO (mistura A+B)"), true, !isStereo);
+    menu.addItem(3002, juce::String::fromUTF8("SAÍDA: ESTÉREO (A=esq. / B=dir.)"),   true, isStereo);
 
     juce::Component::SafePointer<BossBD2AudioProcessorEditor> safeThis(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(ir200CabSlider),
@@ -4490,8 +4490,8 @@ void BossBD2AudioProcessorEditor::showIr200CabMenu()
                            {
                                const bool isSlotB = (choice == 2999);
                                safeThis->ir200FileChooser = std::make_unique<juce::FileChooser>(
-                                   isSlotB ? "Select WAV Impulse Response for IR-200 Slot B"
-                                           : "Select WAV Impulse Response for IR-200 Slot A",
+                                   isSlotB ? "Escolha o arquivo WAV de IR para o slot B do IR-200"
+                                           : "Escolha o arquivo WAV de IR para o slot A do IR-200",
                                    juce::File::getSpecialLocation(juce::File::userHomeDirectory),
                                    "*.wav;*.WAV");
                                safeThis->ir200FileChooser->launchAsync(
@@ -4568,16 +4568,16 @@ void BossBD2AudioProcessorEditor::showNamPedalCaptureMenu()
     const bool hasModel = audioProcessor.hasNamModel();
 
     juce::PopupMenu menu;
-    menu.addSectionHeader("NAM-1 NEURAL AMP MODELER");
-    menu.addItem(1, "Load .nam Capture File...");
-    menu.addItem(2, "Open NAM Captures Folder...");
+    menu.addSectionHeader("NAM-1: AMP NEURAL");
+    menu.addItem(1, "Carregar captura .nam...");
+    menu.addItem(2, "Abrir a pasta de capturas NAM...");
     if (hasModel)
-        menu.addItem(3, "Clear Loaded Capture (" + curName + ")");
+        menu.addItem(3, "Remover a captura carregada (" + curName + ")");
 
     if (!namFiles.isEmpty())
     {
         menu.addSeparator();
-        menu.addSectionHeader("CAPTURED AMPS (" + juce::String(namFiles.size()) + ")");
+        menu.addSectionHeader("AMPS CAPTURADOS (" + juce::String(namFiles.size()) + ")");
         for (int i = 0; i < namFiles.size() && i < 64; ++i)
         {
             const auto& f = namFiles.getReference(i);
@@ -4596,7 +4596,7 @@ void BossBD2AudioProcessorEditor::showNamPedalCaptureMenu()
                            {
                                const auto startDir = BossBD2Sim::ResourcePaths::getWritableNamPresetsDir();
                                safeThis->namFileChooser = std::make_unique<juce::FileChooser>(
-                                   "Load Neural Amp Modeler (.nam)", startDir, "*.nam");
+                                   "Carregar Neural Amp Modeler (.nam)", startDir, "*.nam");
                                safeThis->namFileChooser->launchAsync(
                                    juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                                    [safeThis](const juce::FileChooser& fc)
@@ -5187,7 +5187,7 @@ void BossBD2AudioProcessorEditor::showPedalSelectorMenu()
 
         if (slotIdx >= 0)
         {
-            const juce::String text = juce::String(meta->fullName) + "   [Slot " + juce::String(slotIdx + 1) + "]";
+            const juce::String text = juce::String::fromUTF8(meta->fullName) + "   [slot " + juce::String(slotIdx + 1) + "]";
             m.addItem(juce::PopupMenu::Item(text)
                           .setID(100 + routeIdx)
                           .setTicked(lastRoutingMode == routeIdx)
@@ -5196,14 +5196,14 @@ void BossBD2AudioProcessorEditor::showPedalSelectorMenu()
         else
         {
             juce::PopupMenu sub;
-            sub.addItem(100 + routeIdx, "Open Solo Preview");
+            sub.addItem(100 + routeIdx, "Ver sozinho");
             if (emptySlot >= 0)
-                sub.addItem(200 + routeIdx, "Mount in Empty Slot " + juce::String(emptySlot + 1));
+                sub.addItem(200 + routeIdx, "Montar no slot vazio " + juce::String(emptySlot + 1));
             else
-                sub.addItem(300 + routeIdx, "Mount in Slot 8 (Swap)");
-            sub.addItem(400 + routeIdx, "Open Library to Choose Slot...");
+                sub.addItem(300 + routeIdx, "Montar no slot 8 (troca)");
+            sub.addItem(400 + routeIdx, "Abrir a biblioteca para escolher o slot...");
 
-            const juce::String text = juce::String(meta->fullName) + "   [Unmounted]";
+            const juce::String text = juce::String::fromUTF8(meta->fullName) + "   [fora da pedaleira]";
             juce::PopupMenu::Item subItem(text);
             subItem.subMenu = std::make_unique<juce::PopupMenu>(std::move(sub));
             subItem.setTicked(lastRoutingMode == routeIdx)
@@ -5213,27 +5213,27 @@ void BossBD2AudioProcessorEditor::showPedalSelectorMenu()
     };
 
     juce::PopupMenu menu;
-    menu.addItem(juce::PopupMenu::Item("BOARD (8 SLOTS)")
+    menu.addItem(juce::PopupMenu::Item("PEDALEIRA (8 SLOTS)")
                      .setID(1)
                      .setTicked(!ampViewOpen && lastRoutingMode == static_cast<int>(PR::AllChain)));
 
-    menu.addSectionHeader("UTILITY & PITCH");
+    menu.addSectionHeader(juce::String::fromUTF8(BossBD2Sim::categoryDisplayName("UTILITY & PITCH")));
     addPedalEntry(menu, BossBD2Sim::PedalID::TU3W);
     addPedalEntry(menu, BossBD2Sim::PedalID::XS1);
     addPedalEntry(menu, BossBD2Sim::PedalID::MO2);
     addPedalEntry(menu, BossBD2Sim::PedalID::NS1X);
 
-    menu.addSectionHeader("ACOUSTIC");
+    menu.addSectionHeader(juce::String::fromUTF8("VIOLÃO"));
     addPedalEntry(menu, BossBD2Sim::PedalID::AC2);
 
-    menu.addSectionHeader("BASS");
+    menu.addSectionHeader("BAIXO");
     addPedalEntry(menu, BossBD2Sim::PedalID::BC1X);
     addPedalEntry(menu, BossBD2Sim::PedalID::BB1X);
     addPedalEntry(menu, BossBD2Sim::PedalID::OC2);
     addPedalEntry(menu, BossBD2Sim::PedalID::GEB7);
     addPedalEntry(menu, BossBD2Sim::PedalID::CEB3);
 
-    menu.addSectionHeader("DYNAMICS & DRIVE");
+    menu.addSectionHeader(juce::String::fromUTF8("DINÂMICA E DISTORÇÃO"));
     addPedalEntry(menu, BossBD2Sim::PedalID::CP1X);
     addPedalEntry(menu, BossBD2Sim::PedalID::GE7);
     addPedalEntry(menu, BossBD2Sim::PedalID::BP1W);
@@ -5243,16 +5243,16 @@ void BossBD2AudioProcessorEditor::showPedalSelectorMenu()
     addPedalEntry(menu, BossBD2Sim::PedalID::BD2W);
     addPedalEntry(menu, BossBD2Sim::PedalID::PX1);
 
-    menu.addSectionHeader("MODULATION");
+    menu.addSectionHeader(juce::String::fromUTF8("MODULAÇÃO"));
     addPedalEntry(menu, BossBD2Sim::PedalID::CE2W);
     addPedalEntry(menu, BossBD2Sim::PedalID::DC2W);
     addPedalEntry(menu, BossBD2Sim::PedalID::RT2);
 
-    menu.addSectionHeader("DELAY & REVERB");
+    menu.addSectionHeader("DELAY E REVERB");
     addPedalEntry(menu, BossBD2Sim::PedalID::DM2W);
     addPedalEntry(menu, BossBD2Sim::PedalID::RV6);
 
-    menu.addSectionHeader("AMP & CAB");
+    menu.addSectionHeader("AMP E CAIXA");
     addPedalEntry(menu, BossBD2Sim::PedalID::IR2);
     addPedalEntry(menu, BossBD2Sim::PedalID::IR200);
     addPedalEntry(menu, BossBD2Sim::PedalID::NAM);
@@ -5335,7 +5335,7 @@ void BossBD2AudioProcessorEditor::showPresetSelectorMenu()
         if (fp.factoryIndex == 33)
         {
             const bool isCurrent = pm.isCurrentPresetFactory() && pm.getCurrentFactoryProgramIndex() == fp.factoryIndex;
-            menu.addItem(2000 + fp.factoryIndex, fp.name, true, isCurrent);
+            menu.addItem(2000 + fp.factoryIndex, BossBD2Sim::ptbr::presetName(fp.name), true, isCurrent);
             menu.addSeparator();
             break;
         }
@@ -5343,7 +5343,7 @@ void BossBD2AudioProcessorEditor::showPresetSelectorMenu()
 
     if (!users.empty())
     {
-        menu.addSectionHeader("USER PRESETS");
+        menu.addSectionHeader("MEUS PRESETS");
         for (std::size_t i = 0; i < users.size(); ++i)
         {
             const bool isCurrent = !pm.isCurrentPresetFactory() && pm.getCurrentPresetFile() == users[i].file;
@@ -5352,15 +5352,15 @@ void BossBD2AudioProcessorEditor::showPresetSelectorMenu()
     }
 
     static constexpr const char* kFactorySections[9][2] = {
-        { "Studio Utilities",      "STUDIO UTILITIES" },
-        { "Bass Rigs",              "BASS RIGS" },
-        { "Acoustic Rigs",          "ACOUSTIC RIGS" },
-        { "Complete Rigs (Amp On)", "COMPLETE RIGS (AMP ON)" },
-        { "Clean & Dynamics",       "CLEAN & DYNAMICS" },
-        { "Blues & Drive",          "BLUES & DRIVE" },
-        { "Modulation & Rotary",    "MODULATION & ROTARY" },
-        { "Pitch & Overtone",       "PITCH & OVERTONE" },
-        { "Delay & Reverb",         "DELAY & REVERB" }
+        { "Studio Utilities",      "UTILIDADES DE ESTÚDIO" },
+        { "Bass Rigs",              "TIMBRES DE BAIXO" },
+        { "Acoustic Rigs",          "TIMBRES DE VIOLÃO" },
+        { "Complete Rigs (Amp & IR)", "TIMBRES COMPLETOS (COM AMP)" },
+        { "Clean & Dynamics",       "LIMPOS E DINÂMICA" },
+        { "Blues & Drive",          "BLUES E DISTORÇÃO" },
+        { "Modulation & Rotary",    "MODULAÇÃO E ROTATIVO" },
+        { "Pitch & Overtone",       "AFINAÇÃO E HARMÔNICOS" },
+        { "Delay & Reverb",         "DELAY E REVERB" }
     };
 
     for (const auto& sec : kFactorySections)
@@ -5372,11 +5372,11 @@ void BossBD2AudioProcessorEditor::showPresetSelectorMenu()
             {
                 if (!addedHeader)
                 {
-                    menu.addSectionHeader(sec[1]);
+                    menu.addSectionHeader(juce::String::fromUTF8(sec[1]));
                     addedHeader = true;
                 }
                 const bool isCurrent = pm.isCurrentPresetFactory() && pm.getCurrentFactoryProgramIndex() == fp.factoryIndex;
-                menu.addItem(2000 + fp.factoryIndex, fp.name, true, isCurrent);
+                menu.addItem(2000 + fp.factoryIndex, BossBD2Sim::ptbr::presetName(fp.name), true, isCurrent);
             }
         }
     }
@@ -5411,12 +5411,12 @@ void BossBD2AudioProcessorEditor::showPresetActionsMenu()
     const bool canDelete   = !pm.isCurrentPresetFactory() && pm.getCurrentPresetFile().existsAsFile();
 
     juce::PopupMenu menu;
-    menu.addItem(1, "Save As...");
-    menu.addItem(2, "Revert to Saved", dirty);
-    menu.addItem(3, "Init (Clean Board)");
+    menu.addItem(1, "Salvar como...");
+    menu.addItem(2, "Voltar ao que estava salvo", dirty);
+    menu.addItem(3, juce::String::fromUTF8("Começar do zero (pedaleira limpa)"));
     menu.addSeparator();
-    menu.addItem(4, "Delete User Preset", canDelete);
-    menu.addItem(5, "Open Presets Folder in Finder");
+    menu.addItem(4, "Apagar este preset", canDelete);
+    menu.addItem(5, "Abrir a pasta de presets");
 
     juce::Component::SafePointer<BossBD2AudioProcessorEditor> safeThis(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(presetMenuBtn),
@@ -5467,20 +5467,20 @@ void BossBD2AudioProcessorEditor::openSavePresetAsDialog()
     }
 
     auto& pm = audioProcessor.getPresetManager();
-    juce::String initialName = pm.getCurrentPresetName();
+    juce::String initialName = BossBD2Sim::ptbr::presetName(pm.getCurrentPresetName());
     if (pm.isCurrentPresetFactory())
-        initialName << " Custom";
+        initialName << " (meu)";
 
-    auto* aw = new juce::AlertWindow("Save Preset As",
-                                     "Enter a name for this user preset:",
+    auto* aw = new juce::AlertWindow("Salvar preset como",
+                                     "Digite um nome para o seu preset:",
                                      juce::AlertWindow::NoIcon,
                                      this);
     aw->setColour(juce::AlertWindow::backgroundColourId, juce::Colour(0xff1b1f26));
     aw->setColour(juce::AlertWindow::textColourId, juce::Colour(0xffe6ecf5));
     aw->setColour(juce::AlertWindow::outlineColourId, juce::Colour(0xff3e4858));
-    aw->addTextEditor("presetName", initialName, "Preset Name:");
-    aw->addButton("Save", 1, juce::KeyPress(juce::KeyPress::returnKey));
-    aw->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+    aw->addTextEditor("presetName", initialName, "Nome do preset:");
+    aw->addButton("Salvar", 1, juce::KeyPress(juce::KeyPress::returnKey));
+    aw->addButton("Cancelar", 0, juce::KeyPress(juce::KeyPress::escapeKey));
 
     activeSaveDialog = aw;
     juce::Component::SafePointer<BossBD2AudioProcessorEditor> safeThis(this);
@@ -5520,46 +5520,46 @@ juce::String BossBD2AudioProcessorEditor::getActiveReadoutText(int pedalIdx) con
     else if (pedalIdx == 1)
     {
         if (cp1xLevelSlider.isMouseOverOrDragging())
-            return fmt("LEVEL", cp1xLevelSlider);
+            return fmt("VOLUME", cp1xLevelSlider);
         if (cp1xAttackSlider.isMouseOverOrDragging())
-            return fmt("ATTACK", cp1xAttackSlider);
+            return fmt("ATAQUE", cp1xAttackSlider);
         if (cp1xRatioSlider.isMouseOverOrDragging())
-            return fmt("RATIO", cp1xRatioSlider);
+            return fmt("TAXA", cp1xRatioSlider);
         if (cp1xCompSlider.isMouseOverOrDragging())
-            return fmt("COMP", cp1xCompSlider);
+            return fmt(juce::String::fromUTF8("COMPRESSÃO"), cp1xCompSlider);
     }
     else if (pedalIdx == 2)
     {
         if (bp1wLevelSlider.isMouseOverOrDragging())
-            return fmt("LEVEL", bp1wLevelSlider);
+            return fmt("VOLUME", bp1wLevelSlider);
         if (bp1wGainSlider.isMouseOverOrDragging())
-            return fmt("GAIN", bp1wGainSlider);
+            return fmt("GANHO", bp1wGainSlider);
     }
     else if (pedalIdx == 3)
     {
         if (levelSlider.isMouseOverOrDragging())
-            return fmt("LEVEL", levelSlider);
+            return fmt("VOLUME", levelSlider);
         if (gainSlider.isMouseOverOrDragging())
-            return fmt("GAIN", gainSlider);
+            return fmt("GANHO", gainSlider);
         if (toneSlider.isMouseOverOrDragging())
-            return fmt("TONE", toneSlider);
+            return fmt("TOM", toneSlider);
     }
     else if (pedalIdx == 4)
     {
         const auto& meta = BossBD2Sim::UI::kPX1ModelCatalog[static_cast<size_t>(juce::jlimit(0, 8, lastPx1Model))];
         if (px1P1Slider.isMouseOverOrDragging())
-            return fmt(meta.p1Name, px1P1Slider);
+            return fmt(juce::String::fromUTF8(meta.p1Name), px1P1Slider);
         if (px1P2Slider.isMouseOverOrDragging())
-            return fmt(meta.p2Name, px1P2Slider);
+            return fmt(juce::String::fromUTF8(meta.p2Name), px1P2Slider);
         if (px1P3Slider.isMouseOverOrDragging() && meta.numDials >= 3)
-            return fmt(meta.p3Name, px1P3Slider);
+            return fmt(juce::String::fromUTF8(meta.p3Name), px1P3Slider);
     }
     else if (pedalIdx == 5)
     {
         if (ce2wRateSlider.isMouseOverOrDragging())
-            return fmt("RATE", ce2wRateSlider);
+            return fmt("VELOCIDADE", ce2wRateSlider);
         if (ce2wDepthSlider.isMouseOverOrDragging())
-            return fmt("DEPTH", ce2wDepthSlider);
+            return fmt("PROFUNDIDADE", ce2wDepthSlider);
     }
     else
     {
@@ -5567,12 +5567,12 @@ juce::String BossBD2AudioProcessorEditor::getActiveReadoutText(int pedalIdx) con
         {
             const float maxMs = (lastDm2Mode == 1) ? 800.0f : 300.0f;
             const int ms = juce::roundToInt(20.0 + dm2wRepeatRateSlider.getValue() * (maxMs - 20.0));
-            return "RATE: " + juce::String(ms) + " ms";
+            return "VELOCIDADE: " + juce::String(ms) + " ms";
         }
         if (dm2wIntensitySlider.isMouseOverOrDragging())
-            return fmt("INTENSITY", dm2wIntensitySlider);
+            return fmt(juce::String::fromUTF8("REPETIÇÕES"), dm2wIntensitySlider);
         if (dm2wEchoSlider.isMouseOverOrDragging())
-            return fmt("ECHO", dm2wEchoSlider);
+            return fmt("ECO", dm2wEchoSlider);
     }
 
     return {};
@@ -5601,35 +5601,35 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
             lastRoutingMode = r;
 
             static constexpr const char* kSoloLabels[static_cast<int>(PR::NumPedals)] = {
-                "TU-3W Tuner",
-                "XS-1 Shifter",
-                "CP-1X Comp",
-                "MO-2 Overtone",
+                "TU-3W Afinador",
+                "XS-1 Transpositor",
+                "CP-1X Compressor",
+                "MO-2 Harmônicos",
                 "BP-1W Booster",
                 "BD-2w Drive",
                 "PX-1 Plugout",
                 "CE-2w Chorus",
-                "DC-2W Dim C",
-                "RT-2 Rotary",
+                "DC-2W Dimension",
+                "RT-2 Rotativo",
                 "DM-2w Delay",
                 "RV-6 Reverb",
-                "AC-2 Acoustic",
-                "BC-1X Bass Comp",
-                "BB-1X Bass Driver",
-                "OC-2 Octave",
-                "GEB-7 Bass EQ",
-                "CEB-3 Bass Chorus",
-                "NS-1X Suppressor",
-                "GE-7 Equalizer",
-                "IR-2 Amp & Cab",
+                "AC-2 Violão",
+                "BC-1X Comp. de baixo",
+                "BB-1X Drive de baixo",
+                "OC-2 Oitavador",
+                "GEB-7 EQ de baixo",
+                "CEB-3 Chorus de baixo",
+                "NS-1X Supressor",
+                "GE-7 Equalizador",
+                "IR-2 Amp e caixa",
                 "OD-1 OverDrive",
                 "SD-1 Super OD",
                 "SD-1W Waza OD",
-                "IR-200 Dual IR",
-                "NAM-1 Neural Amp"
+                "IR-200 IR duplo",
+                "NAM-1 Amp neural"
             };
             pedalSelectBtn.setButtonText(isChain ? "Ver um pedal..."
-                                                 : kSoloLabels[juce::jlimit(0, static_cast<int>(PR::NumPedals) - 1, r)]);
+                                                 : juce::String::fromUTF8(kSoloLabels[juce::jlimit(0, static_cast<int>(PR::NumPedals) - 1, r)]));
             styleUtilityButton(pedalSelectBtn,
                                isChain ? juce::Colour(0xff22262e) : juce::Colour(0xff1e3554),
                                isChain ? juce::Colour(0xffc9d2de) : juce::Colour(0xffebf4ff));
@@ -5648,13 +5648,13 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
         const bool cabOn   = (cabEnP != nullptr) && (cabEnP->load(std::memory_order_relaxed) >= 0.5f);
         const int fxLoop   = (fxLpP  != nullptr) ? juce::jlimit(0, 1, juce::roundToInt(fxLpP->load(std::memory_order_relaxed))) : 0;
 
-        ampTogglePillBtn.setButtonText(ampOn ? "AMP: ON" : "AMP: OFF");
+        ampTogglePillBtn.setButtonText(ampOn ? "AMP: LIGADO" : "AMP: DESLIGADO");
         styleUtilityButton(ampTogglePillBtn,
                            ampOn ? juce::Colour(0xff235e3a) : juce::Colour(0xff262b33),
                            ampOn ? juce::Colour(0xffd6ffe6) : juce::Colour(0xffa8b2c0));
 
         static constexpr const char* kCabShortNames[7] = {
-            "CAB: 1x12", "CAB: 2x12", "CAB: 4x12", "CAB: USER IR", "CAB: FRFR", "CAB: B 1x15", "CAB: B 4x10"
+            "CAIXA: 1x12", "CAIXA: 2x12", "CAIXA: 4x12", "CAIXA: IR PRÓPRIO", "CAIXA: FRFR", "CAIXA: B 1x15", "CAIXA: B 4x10"
         };
         const auto* cabModP = apvts.getRawParameterValue("cab_model");
         const int cabIdx    = (cabModP != nullptr) ? juce::jlimit(0, 6, juce::roundToInt(cabModP->load(std::memory_order_relaxed))) : 0;
@@ -5666,7 +5666,7 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
         else if (namOn)
             cabTogglePillBtn.setButtonText("NAM: " + audioProcessor.getNamModelName().substring(0, 8));
         else
-            cabTogglePillBtn.setButtonText(cabOn ? kCabShortNames[cabIdx] : "CAB: OFF");
+            cabTogglePillBtn.setButtonText(cabOn ? juce::String::fromUTF8(kCabShortNames[cabIdx]) : juce::String("CAIXA: DESLIGADA"));
 
         styleUtilityButton(cabTogglePillBtn,
                            (cabOn || namOn) ? (namOn ? juce::Colour(0xff22496e) : juce::Colour(0xff1e5641))
@@ -5685,12 +5685,12 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
         const int subdiv  = (sdP != nullptr) ? juce::jlimit(0, 4, juce::roundToInt(sdP->load(std::memory_order_relaxed))) : 0;
         static constexpr const char* kSubdivs[5] = { "1/4", "1/8", "1/8.", "1/16", "1/4T" };
 
-        proEditStereoBtn.setButtonText(isMono ? "MONO" : "STEREO");
+        proEditStereoBtn.setButtonText(isMono ? "MONO" : juce::String::fromUTF8("ESTÉREO"));
         styleUtilityButton(proEditStereoBtn,
                            isMono ? juce::Colour(0xff6b4816) : juce::Colour(0xff1b3a29),
                            isMono ? juce::Colour(0xffffe2a8) : juce::Colour(0xff80ffaa));
 
-        proEditSyncBtn.setButtonText(isSync ? "SYNC: ON" : "SYNC: OFF");
+        proEditSyncBtn.setButtonText(isSync ? "SINCRONIA: SIM" : juce::String::fromUTF8("SINCRONIA: NÃO"));
         styleUtilityButton(proEditSyncBtn,
                            isSync ? juce::Colour(0xff1e4d78) : juce::Colour(0xff262b33),
                            isSync ? juce::Colour(0xffd8ecff) : juce::Colour(0xffa8b2c0));
@@ -5702,7 +5702,7 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
         lastDisplayedBpm = audioProcessor.getLastHostBpm();
         proEditBar.setBpm(lastDisplayedBpm);
 
-        fxLoopPillBtn.setButtonText(fxLoop == 1 ? "FX LOOP: ROW 2" : "FX LOOP: OFF");
+        fxLoopPillBtn.setButtonText(fxLoop == 1 ? "LOOP DE EFEITOS: FILEIRA 2" : "LOOP DE EFEITOS: DESLIGADO");
         styleUtilityButton(fxLoopPillBtn,
                            fxLoop == 1 ? juce::Colour(0xff6b4816) : juce::Colour(0xff262b33),
                            fxLoop == 1 ? juce::Colour(0xffffe2a8) : juce::Colour(0xffa8b2c0));
@@ -5756,7 +5756,7 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
                            dirty ? juce::Colour(0xffffe59e) : juce::Colour(0xffc8d0dc));
     }
 
-    const juce::String targetPresetText = pm.getCurrentPresetName() + (dirty ? " *" : "");
+    const juce::String targetPresetText = BossBD2Sim::ptbr::presetName(pm.getCurrentPresetName()) + (dirty ? " *" : "");
     if (targetPresetText != lastPresetDisplayText || dirty != lastPresetDirty)
     {
         lastPresetDisplayText = targetPresetText;
@@ -5882,7 +5882,7 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
         if (pos != lastPx1Position)
         {
             lastPx1Position = pos;
-            px1PositionBtn.setButtonText(pos == 0 ? "PX-1: PRE" : "PX-1: POST");
+            px1PositionBtn.setButtonText(pos == 0 ? "PX-1: ANTES" : "PX-1: DEPOIS");
             resized();
             repaint();
         }
@@ -6049,7 +6049,7 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
             dc2wModeBtns[static_cast<std::size_t>(i)].setToggleState(i == dcBtn, juce::dontSendNotification);
             dc2wModeBtns[static_cast<std::size_t>(i)].repaint();
         }
-        lastReadoutDc2w = juce::String(dcMode == 1 ? "SDD-320" : "DC-2") + " | MODE " + juce::String(dcBtn + 1);
+        lastReadoutDc2w = juce::String(dcMode == 1 ? "SDD-320" : "DC-2") + " | MODO " + juce::String(dcBtn + 1);
         repaint();
     }
 
@@ -6066,7 +6066,7 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
         lastRt2SpeedFast = rtFast;
         lastRt2Bypassed  = rtByp;
         rt2ModeSwitch.setModeIndex(rtMode);
-        rt2SpeedBtn.setButtonText(rtFast ? "FAST" : "SLOW");
+        rt2SpeedBtn.setButtonText(rtFast ? juce::String::fromUTF8("RÁPIDO") : "LENTO");
         styleUtilityButton(rt2SpeedBtn,
                            rtFast ? juce::Colour(0xff5b2a14) : juce::Colour(0xff183548),
                            rtFast ? juce::Colour(0xffffb870) : juce::Colour(0xff6ee2ff));
@@ -6129,7 +6129,7 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
     styleUtilityButton(topBypassBtn,
                        viewedBypassed ? juce::Colour(0xff6b2222) : juce::Colour(0xff262b33),
                        viewedBypassed ? juce::Colour(0xffffd6d6) : juce::Colour(0xffd5dbe3));
-    topBypassBtn.setButtonText(viewedBypassed ? "BYPASSED" : "ACTIVE");
+    topBypassBtn.setButtonText(viewedBypassed ? "DESLIGADO" : "LIGADO");
 }
 
 void BossBD2AudioProcessorEditor::timerCallback()
@@ -6202,7 +6202,7 @@ void BossBD2AudioProcessorEditor::timerCallback()
     if (xs1BalanceSlider.isMouseOverOrDragging() || xs1ShiftSlider.isMouseOverOrDragging())
     {
         if (xs1BalanceSlider.isMouseOverOrDragging())
-            rXs1 = "BAL " + juce::String(juce::roundToInt(xs1BalanceSlider.getValue() * 100.0)) + "%";
+            rXs1 = juce::String::fromUTF8("EQUILÍBRIO ") + juce::String(juce::roundToInt(xs1BalanceSlider.getValue() * 100.0)) + "%";
         else
         {
             static constexpr const char* kShiftLabels[10] = { "1 ST", "2 ST", "3 ST", "4 ST", "5 ST", "6 ST", "7 ST", "1 OCT", "2 OCT", "3 OCT" };
@@ -6216,64 +6216,64 @@ void BossBD2AudioProcessorEditor::timerCallback()
     const float drumP = audioProcessor.getRt2DrumPhase();
     juce::String rRt2;
     if (rt2LevelSlider.isMouseOverOrDragging())
-        rRt2 = "LEVEL: " + juce::String(juce::roundToInt(rt2LevelSlider.getValue() * 100.0)) + "%";
+        rRt2 = "VOLUME: " + juce::String(juce::roundToInt(rt2LevelSlider.getValue() * 100.0)) + "%";
     else if (rt2DriveSlider.isMouseOverOrDragging())
-        rRt2 = "DRIVE: " + juce::String(juce::roundToInt(rt2DriveSlider.getValue() * 100.0)) + "%";
+        rRt2 = juce::String::fromUTF8("DISTORÇÃO: ") + juce::String(juce::roundToInt(rt2DriveSlider.getValue() * 100.0)) + "%";
     else if (rt2SlowSlider.isMouseOverOrDragging())
-        rRt2 = "SLOW: " + juce::String(juce::roundToInt(rt2SlowSlider.getValue() * 100.0)) + "%";
+        rRt2 = "LENTO: " + juce::String(juce::roundToInt(rt2SlowSlider.getValue() * 100.0)) + "%";
     else if (rt2FastSlider.isMouseOverOrDragging())
-        rRt2 = "FAST: " + juce::String(juce::roundToInt(rt2FastSlider.getValue() * 100.0)) + "%";
+        rRt2 = juce::String::fromUTF8("RÁPIDO: ") + juce::String(juce::roundToInt(rt2FastSlider.getValue() * 100.0)) + "%";
     else
     {
-        static constexpr const char* kRtModes[3] = { "MODE I", "MODE II", "MODE III" };
+        static constexpr const char* kRtModes[3] = { "MODO I", "MODO II", "MODO III" };
         rRt2 = juce::String(kRtModes[juce::jlimit(0, 2, lastRt2Mode)]) + (lastRt2SpeedFast ? " | FAST" : " | SLOW");
     }
 
     juce::String rMo2;
     if (mo2BalanceSlider.isMouseOverOrDragging())
-        rMo2 = "BAL: " + juce::String(juce::roundToInt(mo2BalanceSlider.getValue() * 100.0)) + "%";
+        rMo2 = juce::String::fromUTF8("EQUILÍBRIO: ") + juce::String(juce::roundToInt(mo2BalanceSlider.getValue() * 100.0)) + "%";
     else if (mo2ToneSlider.isMouseOverOrDragging())
-        rMo2 = "TONE: " + juce::String(juce::roundToInt(mo2ToneSlider.getValue() * 100.0)) + "%";
+        rMo2 = "TOM: " + juce::String(juce::roundToInt(mo2ToneSlider.getValue() * 100.0)) + "%";
     else if (mo2DetuneSlider.isMouseOverOrDragging())
-        rMo2 = "DETUNE: " + juce::String(juce::roundToInt(mo2DetuneSlider.getValue() * 100.0)) + "%";
+        rMo2 = juce::String::fromUTF8("DESAFINAÇÃO: ") + juce::String(juce::roundToInt(mo2DetuneSlider.getValue() * 100.0)) + "%";
     else if (mo2ModeSlider.isMouseOverOrDragging())
-        rMo2 = "MODE " + juce::String(juce::jlimit(0, 2, juce::roundToInt(mo2ModeSlider.getValue())) + 1);
+        rMo2 = "MODO " + juce::String(juce::jlimit(0, 2, juce::roundToInt(mo2ModeSlider.getValue())) + 1);
     else
-        rMo2 = "MODE " + juce::String(juce::jlimit(0, 2, lastMo2Mode) + 1);
+        rMo2 = "MODO " + juce::String(juce::jlimit(0, 2, lastMo2Mode) + 1);
 
     const bool mo2Changed   = (rMo2 != lastReadoutMo2);
     if (mo2Changed)
         lastReadoutMo2 = rMo2;
 
-    static constexpr const char* kRv6ModeNames[5] = { "ROOM", "HALL", "PLATE", "SPRING", "SHIMMER" };
+    static constexpr const char* kRv6ModeNames[5] = { "SALA", "SAL\xc3\x83O", "PLACA", "MOLA", "SHIMMER" };
     juce::String rRv6;
     if (rv6ELevelSlider.isMouseOverOrDragging())
-        rRv6 = "E.LEVEL: " + juce::String(juce::roundToInt(rv6ELevelSlider.getValue() * 100.0)) + "%";
+        rRv6 = "MISTURA: " + juce::String(juce::roundToInt(rv6ELevelSlider.getValue() * 100.0)) + "%";
     else if (rv6ToneSlider.isMouseOverOrDragging())
-        rRv6 = "TONE: " + juce::String(juce::roundToInt(rv6ToneSlider.getValue() * 100.0)) + "%";
+        rRv6 = "TOM: " + juce::String(juce::roundToInt(rv6ToneSlider.getValue() * 100.0)) + "%";
     else if (rv6TimeSlider.isMouseOverOrDragging())
-        rRv6 = "TIME: " + juce::String(juce::roundToInt(rv6TimeSlider.getValue() * 100.0)) + "%";
+        rRv6 = juce::String::fromUTF8("DURAÇÃO: ") + juce::String(juce::roundToInt(rv6TimeSlider.getValue() * 100.0)) + "%";
     else if (rv6ModeSlider.isMouseOverOrDragging())
-        rRv6 = juce::String("MODE: ") + kRv6ModeNames[juce::jlimit(0, 4, juce::roundToInt(rv6ModeSlider.getValue()))];
+        rRv6 = juce::String("MODO: ") + juce::String::fromUTF8(kRv6ModeNames[juce::jlimit(0, 4, juce::roundToInt(rv6ModeSlider.getValue()))]);
     else
-        rRv6 = juce::String("MODE: ") + kRv6ModeNames[juce::jlimit(0, 4, lastRv6Mode)];
+        rRv6 = juce::String("MODO: ") + juce::String::fromUTF8(kRv6ModeNames[juce::jlimit(0, 4, lastRv6Mode)]);
 
     const bool rv6Changed   = (rRv6 != lastReadoutRv6);
     if (rv6Changed)
         lastReadoutRv6 = rRv6;
 
-    static constexpr const char* kAc2ModeNames[4] = { "STANDARD", "JUMBO", "ENHANCE", "PIEZO" };
+    static constexpr const char* kAc2ModeNames[4] = { "PADR\xc3\x83O", "JUMBO", "REALCE", "PIEZO" };
     juce::String rAc2;
     if (ac2LevelSlider.isMouseOverOrDragging())
-        rAc2 = "LEVEL: " + juce::String(juce::roundToInt(ac2LevelSlider.getValue() * 100.0)) + "%";
+        rAc2 = "VOLUME: " + juce::String(juce::roundToInt(ac2LevelSlider.getValue() * 100.0)) + "%";
     else if (ac2TopSlider.isMouseOverOrDragging())
-        rAc2 = "TOP: " + juce::String(juce::roundToInt(ac2TopSlider.getValue() * 100.0)) + "%";
+        rAc2 = "BRILHO: " + juce::String(juce::roundToInt(ac2TopSlider.getValue() * 100.0)) + "%";
     else if (ac2BodySlider.isMouseOverOrDragging())
-        rAc2 = "BODY: " + juce::String(juce::roundToInt(ac2BodySlider.getValue() * 100.0)) + "%";
+        rAc2 = "CORPO: " + juce::String(juce::roundToInt(ac2BodySlider.getValue() * 100.0)) + "%";
     else if (ac2ModeSlider.isMouseOverOrDragging())
-        rAc2 = juce::String("MODE: ") + kAc2ModeNames[juce::jlimit(0, 3, juce::roundToInt(ac2ModeSlider.getValue()))];
+        rAc2 = juce::String("MODO: ") + juce::String::fromUTF8(kAc2ModeNames[juce::jlimit(0, 3, juce::roundToInt(ac2ModeSlider.getValue()))]);
     else
-        rAc2 = juce::String("MODE: ") + kAc2ModeNames[juce::jlimit(0, 3, lastAc2Mode)];
+        rAc2 = juce::String("MODO: ") + juce::String::fromUTF8(kAc2ModeNames[juce::jlimit(0, 3, lastAc2Mode)]);
 
     const bool ac2Changed   = (rAc2 != lastReadoutAc2);
     if (ac2Changed)
@@ -6282,39 +6282,39 @@ void BossBD2AudioProcessorEditor::timerCallback()
     const float bc1xGrDb = audioProcessor.getBc1xGainReductionDb();
     juce::String rBc1x;
     if (bc1xLevelSlider.isMouseOverOrDragging())
-        rBc1x = "LEVEL: " + juce::String(juce::roundToInt(bc1xLevelSlider.getValue() * 100.0)) + "%";
+        rBc1x = "VOLUME: " + juce::String(juce::roundToInt(bc1xLevelSlider.getValue() * 100.0)) + "%";
     else if (bc1xReleaseSlider.isMouseOverOrDragging())
-        rBc1x = "RELEASE: " + juce::String(juce::roundToInt(bc1xReleaseSlider.getValue() * 100.0)) + "%";
+        rBc1x = "SOLTURA: " + juce::String(juce::roundToInt(bc1xReleaseSlider.getValue() * 100.0)) + "%";
     else if (bc1xRatioSlider.isMouseOverOrDragging())
-        rBc1x = "RATIO: " + juce::String(juce::roundToInt(bc1xRatioSlider.getValue() * 100.0)) + "%";
+        rBc1x = "TAXA: " + juce::String(juce::roundToInt(bc1xRatioSlider.getValue() * 100.0)) + "%";
     else if (bc1xThresholdSlider.isMouseOverOrDragging())
-        rBc1x = "THRESHOLD: " + juce::String(juce::roundToInt(bc1xThresholdSlider.getValue() * 100.0)) + "%";
+        rBc1x = "LIMIAR: " + juce::String(juce::roundToInt(bc1xThresholdSlider.getValue() * 100.0)) + "%";
     const bool bc1xChanged = (rBc1x != lastReadoutBc1x);
     if (bc1xChanged)
         lastReadoutBc1x = rBc1x;
 
     juce::String rBb1x;
     if (bb1xLevelSlider.isMouseOverOrDragging())
-        rBb1x = "LEVEL: " + juce::String(juce::roundToInt(bb1xLevelSlider.getValue() * 100.0)) + "%";
+        rBb1x = "VOLUME: " + juce::String(juce::roundToInt(bb1xLevelSlider.getValue() * 100.0)) + "%";
     else if (bb1xBlendSlider.isMouseOverOrDragging())
-        rBb1x = "BLEND: " + juce::String(juce::roundToInt(bb1xBlendSlider.getValue() * 100.0)) + "%";
+        rBb1x = "MISTURA: " + juce::String(juce::roundToInt(bb1xBlendSlider.getValue() * 100.0)) + "%";
     else if (bb1xLowSlider.isMouseOverOrDragging())
-        rBb1x = "LOW: " + juce::String(juce::roundToInt(bb1xLowSlider.getValue() * 100.0)) + "%";
+        rBb1x = "GRAVES: " + juce::String(juce::roundToInt(bb1xLowSlider.getValue() * 100.0)) + "%";
     else if (bb1xHighSlider.isMouseOverOrDragging())
-        rBb1x = "HIGH: " + juce::String(juce::roundToInt(bb1xHighSlider.getValue() * 100.0)) + "%";
+        rBb1x = "AGUDOS: " + juce::String(juce::roundToInt(bb1xHighSlider.getValue() * 100.0)) + "%";
     else if (bb1xDriveSlider.isMouseOverOrDragging())
-        rBb1x = "DRIVE: " + juce::String(juce::roundToInt(bb1xDriveSlider.getValue() * 100.0)) + "%";
+        rBb1x = juce::String::fromUTF8("DISTORÇÃO: ") + juce::String(juce::roundToInt(bb1xDriveSlider.getValue() * 100.0)) + "%";
     const bool bb1xChanged = (rBb1x != lastReadoutBb1x);
     if (bb1xChanged)
         lastReadoutBb1x = rBb1x;
 
     juce::String rOc2;
     if (oc2Oct2Slider.isMouseOverOrDragging())
-        rOc2 = "OCT 2: " + juce::String(juce::roundToInt(oc2Oct2Slider.getValue() * 100.0)) + "%";
+        rOc2 = "OITAVA 2: " + juce::String(juce::roundToInt(oc2Oct2Slider.getValue() * 100.0)) + "%";
     else if (oc2Oct1Slider.isMouseOverOrDragging())
-        rOc2 = "OCT 1: " + juce::String(juce::roundToInt(oc2Oct1Slider.getValue() * 100.0)) + "%";
+        rOc2 = "OITAVA 1: " + juce::String(juce::roundToInt(oc2Oct1Slider.getValue() * 100.0)) + "%";
     else if (oc2DirectSlider.isMouseOverOrDragging())
-        rOc2 = "DIRECT LEVEL: " + juce::String(juce::roundToInt(oc2DirectSlider.getValue() * 100.0)) + "%";
+        rOc2 = juce::String::fromUTF8("NÍVEL DIRETO: ") + juce::String(juce::roundToInt(oc2DirectSlider.getValue() * 100.0)) + "%";
     const bool oc2Changed = (rOc2 != lastReadoutOc2);
     if (oc2Changed)
         lastReadoutOc2 = rOc2;
@@ -6326,28 +6326,28 @@ void BossBD2AudioProcessorEditor::timerCallback()
 
     juce::String rCeb3;
     if (ceb3ELevelSlider.isMouseOverOrDragging())
-        rCeb3 = "E.LEVEL: " + juce::String(juce::roundToInt(ceb3ELevelSlider.getValue() * 100.0)) + "%";
+        rCeb3 = "MISTURA: " + juce::String(juce::roundToInt(ceb3ELevelSlider.getValue() * 100.0)) + "%";
     else if (ceb3LowFilterSlider.isMouseOverOrDragging())
-        rCeb3 = "LOW FILTER: " + juce::String(juce::roundToInt(80.0f * std::pow(10.0f, static_cast<float>(ceb3LowFilterSlider.getValue())))) + " Hz";
+        rCeb3 = "FILTRO GRAVE: " + juce::String(juce::roundToInt(80.0f * std::pow(10.0f, static_cast<float>(ceb3LowFilterSlider.getValue())))) + " Hz";
     else if (ceb3RateSlider.isMouseOverOrDragging())
-        rCeb3 = "RATE: " + juce::String(juce::roundToInt(ceb3RateSlider.getValue() * 100.0)) + "%";
+        rCeb3 = "VELOCIDADE: " + juce::String(juce::roundToInt(ceb3RateSlider.getValue() * 100.0)) + "%";
     else if (ceb3DepthSlider.isMouseOverOrDragging())
-        rCeb3 = "DEPTH: " + juce::String(juce::roundToInt(ceb3DepthSlider.getValue() * 100.0)) + "%";
+        rCeb3 = "PROFUNDIDADE: " + juce::String(juce::roundToInt(ceb3DepthSlider.getValue() * 100.0)) + "%";
     const bool ceb3Changed = (rCeb3 != lastReadoutCeb3);
     if (ceb3Changed)
         lastReadoutCeb3 = rCeb3;
 
     juce::String rNs1x;
     if (ns1xThresholdSlider.isMouseOverOrDragging())
-        rNs1x = "THRESHOLD: " + juce::String(ns1xThresholdSlider.getValue(), 1) + " dB";
+        rNs1x = "LIMIAR: " + juce::String(ns1xThresholdSlider.getValue(), 1) + " dB";
     else if (ns1xDecaySlider.isMouseOverOrDragging())
-        rNs1x = "DECAY: " + juce::String(juce::roundToInt(ns1xDecaySlider.getValue())) + " ms";
+        rNs1x = "DECAIMENTO: " + juce::String(juce::roundToInt(ns1xDecaySlider.getValue())) + " ms";
     else if (ns1xDampSlider.isMouseOverOrDragging())
-        rNs1x = "DAMP: " + juce::String(ns1xDampSlider.getValue(), 1) + " dB";
+        rNs1x = "AMORTECER: " + juce::String(ns1xDampSlider.getValue(), 1) + " dB";
     else if (ns1xModeSlider.isMouseOverOrDragging())
     {
-        static constexpr const char* kNs1xModes[3] = { "REDUCTION", "GATE", "MUTE" };
-        rNs1x = juce::String("MODE: ") + kNs1xModes[juce::jlimit(0, 2, juce::roundToInt(ns1xModeSlider.getValue()))];
+        static constexpr const char* kNs1xModes[3] = { "REDU\xc3\x87\xc3\x83O", "GATE", "MUDO" };
+        rNs1x = juce::String("MODO: ") + juce::String::fromUTF8(kNs1xModes[juce::jlimit(0, 2, juce::roundToInt(ns1xModeSlider.getValue()))]);
     }
     const bool ns1xChanged = (rNs1x != lastReadoutNs1x);
     if (ns1xChanged)
@@ -6365,19 +6365,19 @@ void BossBD2AudioProcessorEditor::timerCallback()
             "CLEAN", "TWN", "TWEED", "DIAMOND", "CRUNCH", "BRIT", "HI-GAIN", "SLDN", "BROWN", "MODDED", "RFIER"
         }};
         if (ir2TypeSlider.isMouseOverOrDragging())
-            rIr2 = juce::String("TYPE: ") + kIr2Names[static_cast<std::size_t>(juce::jlimit(0, 10, juce::roundToInt(ir2TypeSlider.getValue())))];
+            rIr2 = juce::String("TIPO: ") + kIr2Names[static_cast<std::size_t>(juce::jlimit(0, 10, juce::roundToInt(ir2TypeSlider.getValue())))];
         else if (ir2GainSlider.isMouseOverOrDragging())
-            rIr2 = "GAIN: " + juce::String(juce::roundToInt(ir2GainSlider.getValue() * 100.0)) + "%";
+            rIr2 = "GANHO: " + juce::String(juce::roundToInt(ir2GainSlider.getValue() * 100.0)) + "%";
         else if (ir2LevelSlider.isMouseOverOrDragging())
-            rIr2 = "LEVEL: " + juce::String(juce::roundToInt(ir2LevelSlider.getValue() * 100.0)) + "%";
+            rIr2 = "VOLUME: " + juce::String(juce::roundToInt(ir2LevelSlider.getValue() * 100.0)) + "%";
         else if (ir2AmbienceSlider.isMouseOverOrDragging())
-            rIr2 = "AMBIENCE: " + juce::String(juce::roundToInt(ir2AmbienceSlider.getValue() * 100.0)) + "%";
+            rIr2 = juce::String::fromUTF8("AMBIÊNCIA: ") + juce::String(juce::roundToInt(ir2AmbienceSlider.getValue() * 100.0)) + "%";
         else if (ir2BassSlider.isMouseOverOrDragging())
-            rIr2 = "BASS: " + juce::String(juce::roundToInt(ir2BassSlider.getValue() * 100.0)) + "%";
+            rIr2 = "GRAVES: " + juce::String(juce::roundToInt(ir2BassSlider.getValue() * 100.0)) + "%";
         else if (ir2MiddleSlider.isMouseOverOrDragging())
-            rIr2 = "MIDDLE: " + juce::String(juce::roundToInt(ir2MiddleSlider.getValue() * 100.0)) + "%";
+            rIr2 = juce::String::fromUTF8("MÉDIOS: ") + juce::String(juce::roundToInt(ir2MiddleSlider.getValue() * 100.0)) + "%";
         else if (ir2TrebleSlider.isMouseOverOrDragging())
-            rIr2 = "TREBLE: " + juce::String(juce::roundToInt(ir2TrebleSlider.getValue() * 100.0)) + "%";
+            rIr2 = "AGUDOS: " + juce::String(juce::roundToInt(ir2TrebleSlider.getValue() * 100.0)) + "%";
     }
     const bool ir2Changed = (rIr2 != lastReadoutIr2);
     if (ir2Changed)
@@ -6385,33 +6385,33 @@ void BossBD2AudioProcessorEditor::timerCallback()
 
     juce::String rOd1;
     if (od1LevelSlider.isMouseOverOrDragging())
-        rOd1 = "LEVEL: " + juce::String(juce::roundToInt(od1LevelSlider.getValue() * 100.0)) + "%";
+        rOd1 = "VOLUME: " + juce::String(juce::roundToInt(od1LevelSlider.getValue() * 100.0)) + "%";
     else if (od1DriveSlider.isMouseOverOrDragging())
-        rOd1 = "OVER DRIVE: " + juce::String(juce::roundToInt(od1DriveSlider.getValue() * 100.0)) + "%";
+        rOd1 = juce::String::fromUTF8("DISTORÇÃO: ") + juce::String(juce::roundToInt(od1DriveSlider.getValue() * 100.0)) + "%";
     const bool od1Changed = (rOd1 != lastReadoutOd1);
     if (od1Changed)
         lastReadoutOd1 = rOd1;
 
     juce::String rSd1;
     if (sd1LevelSlider.isMouseOverOrDragging())
-        rSd1 = "LEVEL: " + juce::String(juce::roundToInt(sd1LevelSlider.getValue() * 100.0)) + "%";
+        rSd1 = "VOLUME: " + juce::String(juce::roundToInt(sd1LevelSlider.getValue() * 100.0)) + "%";
     else if (sd1ToneSlider.isMouseOverOrDragging())
-        rSd1 = "TONE: " + juce::String(juce::roundToInt(sd1ToneSlider.getValue() * 100.0)) + "%";
+        rSd1 = "TOM: " + juce::String(juce::roundToInt(sd1ToneSlider.getValue() * 100.0)) + "%";
     else if (sd1DriveSlider.isMouseOverOrDragging())
-        rSd1 = "DRIVE: " + juce::String(juce::roundToInt(sd1DriveSlider.getValue() * 100.0)) + "%";
+        rSd1 = juce::String::fromUTF8("DISTORÇÃO: ") + juce::String(juce::roundToInt(sd1DriveSlider.getValue() * 100.0)) + "%";
     const bool sd1Changed = (rSd1 != lastReadoutSd1);
     if (sd1Changed)
         lastReadoutSd1 = rSd1;
 
     juce::String rSd1w;
     if (sd1wLevelSlider.isMouseOverOrDragging())
-        rSd1w = "LEVEL: " + juce::String(juce::roundToInt(sd1wLevelSlider.getValue() * 100.0)) + "%";
+        rSd1w = "VOLUME: " + juce::String(juce::roundToInt(sd1wLevelSlider.getValue() * 100.0)) + "%";
     else if (sd1wToneSlider.isMouseOverOrDragging())
-        rSd1w = "TONE: " + juce::String(juce::roundToInt(sd1wToneSlider.getValue() * 100.0)) + "%";
+        rSd1w = "TOM: " + juce::String(juce::roundToInt(sd1wToneSlider.getValue() * 100.0)) + "%";
     else if (sd1wDriveSlider.isMouseOverOrDragging())
-        rSd1w = "DRIVE: " + juce::String(juce::roundToInt(sd1wDriveSlider.getValue() * 100.0)) + "%";
+        rSd1w = juce::String::fromUTF8("DISTORÇÃO: ") + juce::String(juce::roundToInt(sd1wDriveSlider.getValue() * 100.0)) + "%";
     else if (sd1wModeSwitch.isMouseOver())
-        rSd1w = sd1wModeSwitch.getToggleState() ? "MODE: C (CUSTOM)" : "MODE: S (STANDARD)";
+        rSd1w = sd1wModeSwitch.getToggleState() ? "MODO: C (PERSONALIZADO)" : juce::String::fromUTF8("MODO: S (PADRÃO)");
     const bool sd1wChanged = (rSd1w != lastReadoutSd1w);
     if (sd1wChanged)
         lastReadoutSd1w = rSd1w;
@@ -6421,31 +6421,31 @@ void BossBD2AudioProcessorEditor::timerCallback()
     {
         const int aIdx = juce::jlimit(0, 10, juce::roundToInt(ir200AmpSlider.getValue()));
         rIr200 = juce::String::formatted("AMP %02d: ", aIdx + 1) + juce::String(std::array<const char*, 11>{{
-            "Clean Natural", "Roland JC-120", "Fender Twin", "VOX AC-30", "Fender Bassman",
-            "BOSS X-Hi Gain", "Marshall 1959", "Bogner Uberschall", "Natural Bass", "X-Drive Bass", "Ampeg SVT"
+            "Limpo natural", "Roland JC-120", "Fender Twin", "VOX AC-30", "Fender Bassman",
+            "BOSS X-Hi Gain", "Marshall 1959", "Bogner Uberschall", "Baixo natural", "X-Drive Bass", "Ampeg SVT"
         }}[static_cast<std::size_t>(aIdx)]);
     }
     else if (ir200CabSlider.isMouseOverOrDragging())
     {
         const int cIdx = juce::jlimit(0, 154, juce::roundToInt(ir200CabSlider.getValue()));
-        rIr200 = juce::String::formatted("CAB %03d: ", cIdx + 1)
+        rIr200 = juce::String::formatted("CAIXA %03d: ", cIdx + 1)
                + BossBD2Sim::DSP::BossIR200::getIrPresetCabName(cIdx)
                + " (" + BossBD2Sim::DSP::BossIR200::getIrPresetMicName(cIdx) + ")";
     }
     else if (ir200GainSlider.isMouseOverOrDragging())
-        rIr200 = "GAIN: " + juce::String(juce::roundToInt(ir200GainSlider.getValue() * 100.0)) + "%";
+        rIr200 = "GANHO: " + juce::String(juce::roundToInt(ir200GainSlider.getValue() * 100.0)) + "%";
     else if (ir200LevelSlider.isMouseOverOrDragging())
-        rIr200 = "LEVEL: " + juce::String(juce::roundToInt(ir200LevelSlider.getValue() * 100.0)) + "%";
+        rIr200 = "VOLUME: " + juce::String(juce::roundToInt(ir200LevelSlider.getValue() * 100.0)) + "%";
     else if (ir200BassSlider.isMouseOverOrDragging())
-        rIr200 = "BASS: " + juce::String(juce::roundToInt(ir200BassSlider.getValue() * 100.0)) + "%";
+        rIr200 = "GRAVES: " + juce::String(juce::roundToInt(ir200BassSlider.getValue() * 100.0)) + "%";
     else if (ir200MiddleSlider.isMouseOverOrDragging())
-        rIr200 = "MIDDLE: " + juce::String(juce::roundToInt(ir200MiddleSlider.getValue() * 100.0)) + "%";
+        rIr200 = juce::String::fromUTF8("MÉDIOS: ") + juce::String(juce::roundToInt(ir200MiddleSlider.getValue() * 100.0)) + "%";
     else if (ir200TrebleSlider.isMouseOverOrDragging())
-        rIr200 = "TREBLE: " + juce::String(juce::roundToInt(ir200TrebleSlider.getValue() * 100.0)) + "%";
+        rIr200 = "AGUDOS: " + juce::String(juce::roundToInt(ir200TrebleSlider.getValue() * 100.0)) + "%";
     else if (ir200AmbienceSlider.isMouseOverOrDragging())
-        rIr200 = "AMBIENCE: " + juce::String(juce::roundToInt(ir200AmbienceSlider.getValue() * 100.0)) + "%";
+        rIr200 = juce::String::fromUTF8("AMBIÊNCIA: ") + juce::String(juce::roundToInt(ir200AmbienceSlider.getValue() * 100.0)) + "%";
     else if (ir200IrMixSlider.isMouseOverOrDragging())
-        rIr200 = "IR A/B MIX: " + juce::String(juce::roundToInt(ir200IrMixSlider.getValue() * 100.0)) + "%";
+        rIr200 = "MISTURA IR A/B: " + juce::String(juce::roundToInt(ir200IrMixSlider.getValue() * 100.0)) + "%";
     const bool ir200Changed = (rIr200 != lastReadoutIr200);
     if (ir200Changed)
         lastReadoutIr200 = rIr200;
@@ -6463,15 +6463,15 @@ void BossBD2AudioProcessorEditor::timerCallback()
 
     juce::String rNam;
     if (namPedalInputSlider.isMouseOverOrDragging())
-        rNam = "INPUT: " + juce::String(namPedalInputSlider.getValue(), 1) + " dB";
+        rNam = "ENTRADA: " + juce::String(namPedalInputSlider.getValue(), 1) + " dB";
     else if (namPedalOutputSlider.isMouseOverOrDragging())
-        rNam = "OUTPUT: " + juce::String(namPedalOutputSlider.getValue(), 1) + " dB";
+        rNam = juce::String::fromUTF8("SAÍDA: ") + juce::String(namPedalOutputSlider.getValue(), 1) + " dB";
     else if (namPedalBassSlider.isMouseOverOrDragging())
-        rNam = "BASS: " + juce::String(namPedalBassSlider.getValue(), 1);
+        rNam = "GRAVES: " + juce::String(namPedalBassSlider.getValue(), 1);
     else if (namPedalMidSlider.isMouseOverOrDragging())
-        rNam = "MIDDLE: " + juce::String(namPedalMidSlider.getValue(), 1);
+        rNam = juce::String::fromUTF8("MÉDIOS: ") + juce::String(namPedalMidSlider.getValue(), 1);
     else if (namPedalTrebleSlider.isMouseOverOrDragging())
-        rNam = "TREBLE: " + juce::String(namPedalTrebleSlider.getValue(), 1);
+        rNam = "AGUDOS: " + juce::String(namPedalTrebleSlider.getValue(), 1);
     else if (namCap.isNotEmpty())
         rNam = "NAM: " + namCap;
 
@@ -7556,10 +7556,10 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                                juce::Justification::centredLeft, false);
                     g.setColour(juce::Colours::white);
                     g.setFont(juce::Font(juce::FontOptions(std::max(8.0f, 12.0f * s)).withStyle("Bold")));
-                    g.drawText("TYPE: " + juce::String(kAmbShort[static_cast<std::size_t>(lastIr200AmbType)]),
+                    g.drawText("TIPO: " + juce::String(kAmbShort[static_cast<std::size_t>(lastIr200AmbType)]),
                                lcd.withTrimmedTop(24.0f * s).withTrimmedBottom(22.0f * s).reduced(7.0f * s, 1.0f * s).toNearestInt(),
                                juce::Justification::centredLeft, false);
-                    g.drawText("LEVEL: " + juce::String(ambPct) + "%",
+                    g.drawText("VOLUME: " + juce::String(ambPct) + "%",
                                lcd.withTrimmedTop(50.0f * s).reduced(7.0f * s, 2.0f * s).toNearestInt(),
                                juce::Justification::centredLeft, false);
                 }
@@ -7586,7 +7586,7 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
 
                     g.setColour(juce::Colours::white);
                     g.setFont(juce::Font(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), std::max(7.0f, 9.2f * s), juce::Font::bold)));
-                    g.drawText("IR MIX:" + juce::String(mixPct) + "%",
+                    g.drawText("MISTURA IR:" + juce::String(mixPct) + "%",
                                juce::Rectangle<float>(memBox.getRight() + 8.0f * s, lcd.getY() + 5.0f * s,
                                                       lcd.getWidth() - 82.0f * s, 12.0f * s).toNearestInt(),
                                juce::Justification::centredRight, false);
@@ -7680,7 +7680,7 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                 // Active capture name (large, crisp, high-legibility OLED typography)
                 const juce::String capTitle = lastNamCaptureName.isNotEmpty()
                     ? lastNamCaptureName
-                    : "LOAD .NAM CAPTURE";
+                    : "CARREGAR CAPTURA .NAM";
                 const auto textArea = oled.withTrimmedTop(18.0f * s).withTrimmedBottom(3.0f * s).reduced(6.0f * s, 1.0f * s);
                 g.setColour(lastNamCaptureName.isNotEmpty() ? juce::Colours::white : juce::Colour(0xff8fb4d4));
                 g.setFont(juce::Font(juce::FontOptions(std::max(9.5f, 18.0f * s)).withStyle("Bold")));
@@ -8038,11 +8038,11 @@ void BossBD2AudioProcessorEditor::paintOverChildren(juce::Graphics& g)
 
             g.setColour(juce::Colour(0xfff4f7fc).withAlpha(ease));
             g.setFont(juce::Font(juce::FontOptions(15.5f).withStyle("Bold")));
-            g.drawFittedText(meta->fullName, tx, ty + 16, tw, 22, juce::Justification::centredLeft, 1, 0.80f);
+            g.drawFittedText(juce::String::fromUTF8(meta->fullName), tx, ty + 16, tw, 22, juce::Justification::centredLeft, 1, 0.80f);
 
             g.setColour(juce::Colour(0xffc2cedd).withAlpha(ease));
             g.setFont(juce::Font(juce::FontOptions(12.2f)));
-            g.drawFittedText(meta->chainRole, tx, ty + 44, tw, 114, juce::Justification::topLeft, 6, 0.86f);
+            g.drawFittedText(juce::String::fromUTF8(meta->chainRole), tx, ty + 44, tw, 114, juce::Justification::topLeft, 6, 0.86f);
 
             g.setColour(juce::Colour(0xff78879b).withAlpha(ease));
             g.setFont(juce::Font(juce::FontOptions(10.0f).withStyle("Bold")));
@@ -8107,11 +8107,11 @@ void BossBD2AudioProcessorEditor::paintOverChildren(juce::Graphics& g)
 
             g.setColour(juce::Colour(0xfff4f7fc).withAlpha(ease));
             g.setFont(juce::Font(juce::FontOptions(15.5f).withStyle("Bold")));
-            g.drawFittedText(meta->fullName, tx, ty + 16, tw, 22, juce::Justification::centredLeft, 1, 0.80f);
+            g.drawFittedText(juce::String::fromUTF8(meta->fullName), tx, ty + 16, tw, 22, juce::Justification::centredLeft, 1, 0.80f);
 
             g.setColour(juce::Colour(0xffc2cedd).withAlpha(ease));
             g.setFont(juce::Font(juce::FontOptions(12.2f)));
-            g.drawFittedText(meta->chainRole, tx, ty + 44, tw, 114, juce::Justification::topLeft, 6, 0.86f);
+            g.drawFittedText(juce::String::fromUTF8(meta->chainRole), tx, ty + 44, tw, 114, juce::Justification::topLeft, 6, 0.86f);
 
             g.setColour(juce::Colour(0xff78879b).withAlpha(ease));
             g.setFont(juce::Font(juce::FontOptions(10.0f).withStyle("Bold")));
@@ -8144,7 +8144,7 @@ void BossBD2AudioProcessorEditor::paintOverChildren(juce::Graphics& g)
 #ifdef BOSS_BUILD_CODENAME
         const juce::String subLine   = juce::String::fromUTF8(BOSS_BUILD_CODENAME);
 #else
-        const juce::String subLine   = "Katana Artist Gen 3 \xe2\x80\xa2 Modular Board \xe2\x80\xa2 FX Loop";
+        const juce::String subLine   = juce::String::fromUTF8("Katana Artist Gen 3 \xe2\x80\xa2 Pedaleira modular \xe2\x80\xa2 Loop de efeitos");
 #endif
 
         g.setColour(juce::Colour(0xfff5f8fc).withAlpha(alpha));
@@ -8563,11 +8563,11 @@ void BossBD2AudioProcessorEditor::syncSoloHeaderBar()
 
     const int r = juce::jlimit(0, static_cast<int>(PR::NumPedals) - 1, lastRoutingMode);
     if (const auto* meta = BossBD2Sim::getPedalMetadata(kRouteToPid[r]))
-        soloHeaderBar.setPedalInfo(meta->shortName, meta->fullName);
+        soloHeaderBar.setPedalInfo(meta->shortName, juce::String::fromUTF8(meta->fullName));
 
     const auto& pm = audioProcessor.getPresetManager();
     const int idx  = pm.getCurrentCombinedIndex();
-    soloHeaderBar.setPresetInfo(std::max(1, idx + 1), pm.getCurrentPresetName());
+    soloHeaderBar.setPresetInfo(std::max(1, idx + 1), BossBD2Sim::ptbr::presetName(pm.getCurrentPresetName()));
     soloHeaderBar.setCompareSlot(soloCompareSlot);
     soloHeaderBar.setUndoRedoAvailability(undoHistoryIndex > 0,
                                           undoHistoryIndex >= 0 && undoHistoryIndex + 1 < static_cast<int>(undoHistory.size()));
@@ -8807,7 +8807,7 @@ void BossBD2AudioProcessorEditor::showSettingsMenu()
     menu.addSubMenu(juce::String::fromUTF8 ("Posição do PX-1: ") + (px1Post ? "depois do drive" : "antes do drive"), pxMenu);
     if (BossBD2Sim::StandaloneMuteBridge::isAvailable())
         menu.addItem(30, "Silenciar a entrada (evita microfonia)", true, BossBD2Sim::StandaloneMuteBridge::getMuted());
-    menu.addItem(40, juce::String::fromUTF8 ("Controles avançados (Pro Edit: estéreo, sync, amp)"), true, proEditOpen);
+    menu.addItem(40, juce::String::fromUTF8 ("Controles avançados (estéreo, sincronia, amp)"), true, proEditOpen);
     menu.addSeparator();
     menu.addItem(50, "Zerar a pedaleira (desliga todos os pedais)");
     menu.addItem(60, juce::String::fromUTF8 ("Verificar atualizações..."));
@@ -8854,16 +8854,16 @@ void BossBD2AudioProcessorEditor::showSettingsMenu()
 void BossBD2AudioProcessorEditor::showSoloHeaderMenu()
 {
     juce::PopupMenu menu;
-    menu.addItem(1, "Voltar para Board (8 Pedais)");
-    menu.addItem(2, "Trocar Pedal Solo...");
+    menu.addItem(1, "Voltar para a pedaleira (8 pedais)");
+    menu.addItem(2, "Trocar o pedal...");
     menu.addSeparator();
     menu.addItem(3, "Copiar A <-> B");
-    menu.addItem(4, "Salvar Preset...");
-    menu.addItem(5, "Abrir Library Drawer");
-    menu.addItem(7, "Clean Reset (Zerar Tudo)");
+    menu.addItem(4, "Salvar preset...");
+    menu.addItem(5, "Abrir a biblioteca de pedais");
+    menu.addItem(7, "Zerar a pedaleira (desliga todos os pedais)");
     menu.addItem(8, juce::String::fromUTF8 ("Verificar Atualizações (GitHub)..."));
     menu.addSeparator();
-    menu.addItem(6, proEditOpen ? "Fechar Pro Edit" : "Abrir Pro Edit");
+    menu.addItem(6, proEditOpen ? juce::String::fromUTF8("Fechar edição avançada") : juce::String::fromUTF8("Abrir edição avançada"));
 
     juce::Component::SafePointer<BossBD2AudioProcessorEditor> safeThis(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(soloHeaderBar),
@@ -8903,7 +8903,7 @@ void BossBD2AudioProcessorEditor::triggerUpdateCheck(bool manualUserTrigger)
         safeThis->latestUpdateInfo = info;
         if (info.checkSucceeded && info.updateAvailable)
         {
-            safeThis->updateAvailableBtn.setButtonText("NOVA VERSAO " + info.latestVersion + juce::String::fromUTF8 (" — BAIXAR"));
+            safeThis->updateAvailableBtn.setButtonText(juce::String::fromUTF8 ("NOVA VERSÃO ") + info.latestVersion + juce::String::fromUTF8 (" — BAIXAR"));
             safeThis->updateAvailableBtn.setVisible(true);
             safeThis->updateAvailableBtn.toFront(false);
             safeThis->repaint();

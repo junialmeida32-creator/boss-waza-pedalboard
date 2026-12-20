@@ -223,7 +223,7 @@ private:
             // Subtitle description
             g.setColour(juce::Colour(0xff9aa4b4));
             g.setFont(juce::Font(juce::FontOptions(10.0f)));
-            g.drawFittedText(meta.subtitle,
+            g.drawFittedText(juce::String::fromUTF8(meta.subtitle),
                              juce::Rectangle<int>(textX, 27, getWidth() - textX - 8, 16),
                              juce::Justification::centredLeft, 1, 0.75f);
         }

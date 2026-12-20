@@ -43,8 +43,8 @@ public:
             addAndMakeVisible(s);
         };
 
-        configureFlatKnob(inKnob,  juce::String::fromUTF8 ("Input Trim (dB) — Ajusta o nível de entrada do pedal (duplo clique = 0 dB)."));
-        configureFlatKnob(outKnob, juce::String::fromUTF8 ("Output Gain (dB) — Ajusta o nível de saída do pedal (duplo clique = 0 dB)."));
+        configureFlatKnob(inKnob,  juce::String::fromUTF8 ("Ganho de entrada (dB): ajusta o nível que entra no pedal (duplo clique = 0 dB)."));
+        configureFlatKnob(outKnob, juce::String::fromUTF8 ("Ganho de saída (dB): ajusta o nível que sai do pedal (duplo clique = 0 dB)."));
 
         inAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvtsRef, "inputTrim",  inKnob);
         outAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvtsRef, "outputGain", outKnob);
@@ -62,13 +62,13 @@ public:
         configureBtn(presetUpBtn,  IconButton::Kind::MiniUp,   "Preset Anterior",    [this] { if (onPrevPreset) onPrevPreset(); });
         configureBtn(presetDownBtn,IconButton::Kind::MiniDown, juce::String::fromUTF8 ("Próximo Preset"),     [this] { if (onNextPreset) onNextPreset(); });
 
-        configureBtn(menuBtn,      IconButton::Kind::Menu,     "Menu do Pedal (Board, Trocar Pedal, Library)", [this] { if (onMenuClick) onMenuClick(); });
-        configureBtn(copyAbBtn,    IconButton::Kind::CopyAB,   juce::String::fromUTF8 ("Copiar A ↔ B — Copia os ajustes do slot atual para o outro slot."), [this] { if (onCopyAB) onCopyAB(); });
-        configureBtn(slotABtn,     IconButton::Kind::SlotA,    "Comparar Slot A",    [this] { if (onSelectSlotAB) onSelectSlotAB(0); });
-        configureBtn(slotBBtn,     IconButton::Kind::SlotB,    "Comparar Slot B",    [this] { if (onSelectSlotAB) onSelectSlotAB(1); });
-        configureBtn(undoBtn,      IconButton::Kind::Undo,     "Desfazer (Undo)",    [this] { if (onUndo) onUndo(); });
-        configureBtn(redoBtn,      IconButton::Kind::Redo,     "Refazer (Redo)",     [this] { if (onRedo) onRedo(); });
-        configureBtn(proEditBtn,   IconButton::Kind::ProEdit,  juce::String::fromUTF8 ("Pro Edit — Abre/fecha a barra de controles avançados (Stereo, Sync, Amp)."), [this] { if (onToggleProEdit) onToggleProEdit(); });
+        configureBtn(menuBtn,      IconButton::Kind::Menu,     "Menu do pedal (pedaleira, trocar pedal, biblioteca)", [this] { if (onMenuClick) onMenuClick(); });
+        configureBtn(copyAbBtn,    IconButton::Kind::CopyAB,   juce::String::fromUTF8 ("Copiar A ↔ B: copia os ajustes da memória atual para a outra."), [this] { if (onCopyAB) onCopyAB(); });
+        configureBtn(slotABtn,     IconButton::Kind::SlotA,    juce::String::fromUTF8 ("Comparar memória A"),    [this] { if (onSelectSlotAB) onSelectSlotAB(0); });
+        configureBtn(slotBBtn,     IconButton::Kind::SlotB,    juce::String::fromUTF8 ("Comparar memória B"),    [this] { if (onSelectSlotAB) onSelectSlotAB(1); });
+        configureBtn(undoBtn,      IconButton::Kind::Undo,     "Desfazer",    [this] { if (onUndo) onUndo(); });
+        configureBtn(redoBtn,      IconButton::Kind::Redo,     "Refazer",     [this] { if (onRedo) onRedo(); });
+        configureBtn(proEditBtn,   IconButton::Kind::ProEdit,  juce::String::fromUTF8 ("Avançado: abre ou fecha a barra de controles avançados (estéreo, sincronia, amp)."), [this] { if (onToggleProEdit) onToggleProEdit(); });
 
         slotABtn.isActive = true;
     }
@@ -79,12 +79,27 @@ public:
         outKnob.setLookAndFeel(nullptr);
     }
 
+    // The LCD font has no accented glyphs, so show plain letters there.
+    static juce::String lcdText(const juce::String& t)
+    {
+        static const juce::String from = juce::String::fromUTF8("áàâãäéèêëíìîïóòôõöúùûüçÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇ");
+        static const juce::String to   = "aaaaaeeeeiiiiooooouuuucAAAAAEEEEIIIIOOOOOUUUUC";
+        juce::String out;
+        for (auto c : t)
+        {
+            const int k = from.indexOfChar(c);
+            out += (k >= 0) ? to[k] : c;
+        }
+        return out;
+    }
+
     void setPedalInfo(const juce::String& modelCode, const juce::String& pedalSubtitle)
     {
-        if (pedalModel != modelCode || pedalSub != pedalSubtitle)
+        const auto plainSub = lcdText(pedalSubtitle);
+        if (pedalModel != modelCode || pedalSub != plainSub)
         {
             pedalModel = modelCode;
-            pedalSub   = pedalSubtitle;
+            pedalSub   = plainSub;
             repaint();
         }
     }
@@ -390,7 +405,7 @@ private:
                 }
                 case Kind::ProEdit:
                     g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 9.2f, juce::Font::bold)));
-                    g.drawText("PRO EDIT", getLocalBounds(), juce::Justification::centred, false);
+                    g.drawText(juce::String::fromUTF8("AVANÇADO"), getLocalBounds(), juce::Justification::centred, false);
                     break;
                 case Kind::TriUp:
                 case Kind::TriDown:
@@ -428,7 +443,7 @@ private:
     juce::Rectangle<int> inMeterRect, outMeterRect, meterStripBounds;
 
     juce::String pedalModel { "TU-3W" };
-    juce::String pedalSub   { "Chromatic Tuner" };
+    juce::String pedalSub   { "Afinador cromatico" };
     juce::String presetText { "1: INIT (CLEAN BOARD)" };
 
     float inMeterNorm    = 0.0f;

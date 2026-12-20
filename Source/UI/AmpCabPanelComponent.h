@@ -189,8 +189,8 @@ private:
             return;
         const int inPct  = juce::roundToInt(readNorm(innerParamId) * 100.0f);
         const int outPct = juce::roundToInt(readNorm(outerParamId) * 100.0f);
-        onReadout(juce::String(innerName) + " (INNER): " + juce::String(inPct) + "%   |   "
-                  + juce::String(outerName) + " (OUTER): " + juce::String(outPct) + "%");
+        onReadout(juce::String(innerName) + " (INTERNO): " + juce::String(inPct) + "%   |   "
+                  + juce::String(outerName) + " (EXTERNO): " + juce::String(outPct) + "%");
     }
 
     juce::AudioProcessorValueTreeState& apvts;
@@ -428,32 +428,32 @@ public:
             addChildComponent(*b);
 
         // Concise tooltips for Amp selector, Neural Amp Modeler & Cabinet bar
-        ampModelSelectBtn.setTooltip("Select Amplifier Model");
-        ampEnableBtn.setTooltip("Amp Power / Standby");
-        namInputSlider.setTooltip("NAM Input Gain");
-        namGateThreshSlider.setTooltip("Noise Gate Threshold");
-        namBassSlider.setTooltip("NAM Bass");
-        namMidSlider.setTooltip("NAM Middle");
-        namTrebleSlider.setTooltip("NAM Treble");
-        namOutputSlider.setTooltip("NAM Output Level");
-        namGateToggleBtn.setTooltip("Noise Gate On/Off");
-        namEqToggleBtn.setTooltip("3-Band EQ On/Off");
-        namEnableBtn.setTooltip("NAM On/Bypass");
-        namLoadBtn.setTooltip("Load .nam File");
-        namPrevBtn.setTooltip("Previous .nam Capture");
-        namNextBtn.setTooltip("Next .nam Capture");
-        namPresetsBtn.setTooltip("Select .nam Capture");
-        namClearBtn.setTooltip("Clear .nam Capture");
-        namIrLoadBtn.setTooltip("Load .wav IR File");
-        namIrPrevBtn.setTooltip("Previous Cabinet / IR");
-        namIrNextBtn.setTooltip("Next Cabinet / IR");
-        namIrSelectBtn.setTooltip("Cabinet & IR Library");
-        namOpenFolderBtn.setTooltip("Open UserPresets Folder");
-        cabLibraryBtn.setTooltip("Cabinet & IR Library");
-        cabEnableBtn.setTooltip("Cabinet On/Bypass");
-        fxLoopBtn.setTooltip("FX Loop Routing");
-        lowCutSlider.setTooltip("Cabinet Low Cut");
-        highCutSlider.setTooltip("Cabinet High Cut");
+        ampModelSelectBtn.setTooltip("Escolher o modelo de amplificador");
+        ampEnableBtn.setTooltip("Liga o amp ou deixa em espera");
+        namInputSlider.setTooltip("Ganho de entrada do NAM");
+        namGateThreshSlider.setTooltip("Limiar do noise gate");
+        namBassSlider.setTooltip("Graves do NAM");
+        namMidSlider.setTooltip(juce::String::fromUTF8("Médios do NAM"));
+        namTrebleSlider.setTooltip("Agudos do NAM");
+        namOutputSlider.setTooltip(juce::String::fromUTF8("Volume de saída do NAM"));
+        namGateToggleBtn.setTooltip("Liga ou desliga o noise gate");
+        namEqToggleBtn.setTooltip("Liga ou desliga o EQ de 3 bandas");
+        namEnableBtn.setTooltip("Liga ou desliga o NAM");
+        namLoadBtn.setTooltip("Carregar arquivo .nam");
+        namPrevBtn.setTooltip("Captura .nam anterior");
+        namNextBtn.setTooltip(juce::String::fromUTF8("Próxima captura .nam"));
+        namPresetsBtn.setTooltip("Escolher captura .nam");
+        namClearBtn.setTooltip("Remover a captura .nam");
+        namIrLoadBtn.setTooltip("Carregar IR em .wav");
+        namIrPrevBtn.setTooltip("Caixa / IR anterior");
+        namIrNextBtn.setTooltip(juce::String::fromUTF8("Próxima caixa / IR"));
+        namIrSelectBtn.setTooltip("Biblioteca de caixas e IRs");
+        namOpenFolderBtn.setTooltip("Abrir a pasta de presets do usuário");
+        cabLibraryBtn.setTooltip("Biblioteca de caixas e IRs");
+        cabEnableBtn.setTooltip("Liga ou desliga a caixa");
+        fxLoopBtn.setTooltip("Roteamento do loop de efeitos");
+        lowCutSlider.setTooltip("Corte de graves da caixa");
+        highCutSlider.setTooltip("Corte de agudos da caixa");
 
         ampEnableBtn.setClickingTogglesState(true);
         ampEnableBtn.setWantsKeyboardFocus(false);
@@ -527,7 +527,7 @@ public:
         addAndMakeVisible(fxDelayKnob);
         addAndMakeVisible(soloConcentricKnob);
 
-        brightBtn.setButtonText("BRIGHT: OFF");
+        brightBtn.setButtonText("BRILHO: DESLIGADO");
         brightBtn.setClickingTogglesState(true);
         brightBtn.setWantsKeyboardFocus(false);
         brightBtn.setMouseCursor(juce::MouseCursor::PointingHandCursor);
@@ -555,7 +555,7 @@ public:
         };
         addAndMakeVisible(fxLoopBtn);
 
-        loadIrBtn.setButtonText("Load .wav");
+        loadIrBtn.setButtonText("Carregar .wav");
         loadIrBtn.setWantsKeyboardFocus(false);
         loadIrBtn.setMouseCursor(juce::MouseCursor::PointingHandCursor);
         loadIrBtn.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff21466e));
@@ -685,7 +685,7 @@ public:
         const int activeToneCat = namTabActive ? 3 : (cachedAmpModel <= 1 ? 0 : (cachedAmpModel <= 3 ? 1 : 2));
         styleTabButton(ampModelSelectBtn, true, activeToneCat);
 
-        ampEnableBtn.setButtonText(cachedAmpEnabled ? "AMP: ON" : "AMP: STANDBY");
+        ampEnableBtn.setButtonText(cachedAmpEnabled ? "AMP: LIGADO" : "AMP: EM ESPERA");
         ampEnableBtn.setColour(juce::TextButton::buttonColourId,
                                cachedAmpEnabled ? juce::Colour(0xff235e3a) : juce::Colour(0xff3a2224));
         ampEnableBtn.setColour(juce::TextButton::buttonOnColourId,
@@ -718,7 +718,7 @@ public:
         soloConcentricKnob.setVisible(isKatana);
 
         brightBtn.setVisible(isJc120);
-        brightBtn.setButtonText(cachedBright ? "BRIGHT: ON" : "BRIGHT: OFF");
+        brightBtn.setButtonText(cachedBright ? "BRILHO: LIGADO" : "BRILHO: DESLIGADO");
         brightBtn.setColour(juce::TextButton::buttonColourId,
                             cachedBright ? juce::Colour(0xff1f5c78) : juce::Colour(0xff232830));
         brightBtn.setColour(juce::TextButton::buttonOnColourId,
@@ -754,26 +754,26 @@ public:
         namOpenFolderBtn.setVisible(isNam);
 
         const auto namModelName = audioProcessor.getNamModelName();
-        namPresetsBtn.setButtonText(namModelName.isNotEmpty() ? (namModelName + ".nam") : "Select .nam...");
+        namPresetsBtn.setButtonText(namModelName.isNotEmpty() ? (namModelName + ".nam") : "Escolher .nam...");
         static constexpr const char* kCabShort[7] = {
-            "1x12 Waza Speaker", "2x12 JC-120 Bright", "4x12 Vintage V30",
-            "User IR (.wav)", "Acoustic FRFR", "1x15 Vintage Bass", "4x10 Modern Bass"
+            "1x12 Waza", "2x12 JC-120 brilhante", "4x12 Vintage V30",
+            "IR próprio (.wav)", "FRFR para violão", "1x15 baixo vintage", "4x10 baixo moderno"
         };
         const juce::String irTxt = (cachedCabModel == 3 && cachedIrName.isNotEmpty())
             ? cachedIrName
-            : (cachedCabEnabled ? juce::String(kCabShort[juce::jlimit(0, 6, cachedCabModel)]) : juce::String("Select IR..."));
+            : (cachedCabEnabled ? juce::String::fromUTF8(kCabShort[juce::jlimit(0, 6, cachedCabModel)]) : juce::String("Escolher IR..."));
         namIrSelectBtn.setButtonText(irTxt);
-        cabLibraryBtn.setButtonText("CAB: " + irTxt);
+        cabLibraryBtn.setButtonText("CAIXA: " + irTxt);
         loadIrBtn.setVisible(false);
 
-        cabEnableBtn.setButtonText(cachedCabEnabled ? "CAB: ACTIVE" : "CAB: BYPASSED");
+        cabEnableBtn.setButtonText(cachedCabEnabled ? "CAIXA: LIGADA" : "CAIXA: DESLIGADA");
         cabEnableBtn.setColour(juce::TextButton::buttonColourId,
                                cachedCabEnabled ? juce::Colour(0xff1e5641) : juce::Colour(0xff3a2224));
         cabEnableBtn.setColour(juce::TextButton::buttonOnColourId,
                                cachedCabEnabled ? juce::Colour(0xff1e5641) : juce::Colour(0xff3a2224));
 
         const bool loopRow2 = (cachedFxLoopMode == 1);
-        fxLoopBtn.setButtonText(loopRow2 ? "FX LOOP: ROW 2 (SEND/RET)" : "FX LOOP: OFF (ALL FRONT)");
+        fxLoopBtn.setButtonText(loopRow2 ? "LOOP: FILEIRA 2 (ENVIO/RETORNO)" : "LOOP: DESLIGADO (TUDO NA FRENTE)");
         fxLoopBtn.setColour(juce::TextButton::buttonColourId,
                             loopRow2 ? juce::Colour(0xff6b4816) : juce::Colour(0xff242a33));
         fxLoopBtn.setColour(juce::TextButton::textColourOffId,
@@ -800,13 +800,13 @@ public:
             if (hitCircle(122.0f, 82.0f))
             {
                 setBoolParam("amp_variation", !cachedVariation);
-                liveReadoutText = juce::String("VARIATION: ") + (!cachedVariation ? "ON" : "OFF");
+                liveReadoutText = juce::String("VARIATION: ") + (!cachedVariation ? "LIGADO" : "DESLIGADO");
                 return;
             }
             if (hitCircle(238.0f, 82.0f))
             {
                 setBoolParam("amp_bloom", !cachedBloom);
-                liveReadoutText = juce::String("GEN 3 BLOOM: ") + (!cachedBloom ? "ON" : "OFF");
+                liveReadoutText = juce::String("GEN 3 BLOOM: ") + (!cachedBloom ? "LIGADO" : "DESLIGADO");
                 return;
             }
             if (hitCircle(340.0f, 82.0f))
@@ -820,25 +820,25 @@ public:
             if (hitCircle(430.0f, 82.0f, 10.5f))
             {
                 setBoolParam("amp_fx_booster_on", !cachedBoosterOn);
-                liveReadoutText = juce::String("INTERNAL BOOSTER: ") + (!cachedBoosterOn ? "ON" : "OFF");
+                liveReadoutText = juce::String("BOOSTER INTERNO: ") + (!cachedBoosterOn ? "LIGADO" : "DESLIGADO");
                 return;
             }
             if (hitCircle(454.0f, 82.0f, 10.5f))
             {
                 setBoolParam("amp_fx_mod_on", !cachedModOn);
-                liveReadoutText = juce::String("INTERNAL MOD: ") + (!cachedModOn ? "ON" : "OFF");
+                liveReadoutText = juce::String("MOD INTERNO: ") + (!cachedModOn ? "LIGADO" : "DESLIGADO");
                 return;
             }
             if (hitCircle(482.0f, 82.0f, 10.5f))
             {
                 setBoolParam("amp_fx_fx_on", !cachedFxOn);
-                liveReadoutText = juce::String("INTERNAL FX: ") + (!cachedFxOn ? "ON" : "OFF");
+                liveReadoutText = juce::String("FX INTERNO: ") + (!cachedFxOn ? "LIGADO" : "DESLIGADO");
                 return;
             }
             if (hitCircle(506.0f, 82.0f, 10.5f))
             {
                 setBoolParam("amp_fx_delay_on", !cachedDelayOn);
-                liveReadoutText = juce::String("INTERNAL DELAY: ") + (!cachedDelayOn ? "ON" : "OFF");
+                liveReadoutText = juce::String("DELAY INTERNO: ") + (!cachedDelayOn ? "LIGADO" : "DESLIGADO");
                 return;
             }
             if (hitCircle(518.0f, 174.0f, 9.5f))
@@ -849,7 +849,7 @@ public:
             if (hitCircle(544.0f, 82.0f, 10.5f))
             {
                 setBoolParam("amp_fx_reverb_on", !cachedReverbOn);
-                liveReadoutText = juce::String("INTERNAL REVERB: ") + (!cachedReverbOn ? "ON" : "OFF");
+                liveReadoutText = juce::String("REVERB INTERNO: ") + (!cachedReverbOn ? "LIGADO" : "DESLIGADO");
                 return;
             }
 
@@ -867,7 +867,7 @@ public:
             if (hitCircle(747.0f, 82.0f))
             {
                 setBoolParam("amp_solo_on", !cachedSoloOn);
-                liveReadoutText = juce::String("SOLO BOOST/DELAY: ") + (!cachedSoloOn ? "ON" : "OFF");
+                liveReadoutText = juce::String("SOLO (BOOST/DELAY): ") + (!cachedSoloOn ? "LIGADO" : "DESLIGADO");
                 return;
             }
             if (hitCircle(734.0f, 106.0f, 9.5f))
@@ -878,13 +878,13 @@ public:
             if (hitCircle(804.0f, 82.0f))
             {
                 setBoolParam("amp_line_out_on", !cachedLineOutOn);
-                liveReadoutText = juce::String("LINE OUT AIR FEEL: ") + (!cachedLineOutOn ? "ON" : "OFF");
+                liveReadoutText = juce::String("LINE OUT AIR FEEL: ") + (!cachedLineOutOn ? "LIGADO" : "DESLIGADO");
                 return;
             }
             if (hitCircle(864.0f, 82.0f))
             {
                 setBoolParam("amp_global_eq_on", !cachedGlobalEqOn);
-                liveReadoutText = juce::String("GLOBAL EQ: ") + (!cachedGlobalEqOn ? "ON" : "OFF");
+                liveReadoutText = juce::String("EQ GLOBAL: ") + (!cachedGlobalEqOn ? "LIGADO" : "DESLIGADO");
                 return;
             }
 
@@ -894,7 +894,7 @@ public:
                 const int next = (cachedCabResonance + 1) % 3;
                 setChoiceParam("amp_cab_resonance", next);
                 static constexpr const char* kCr[3] = { "VINTAGE", "MODERN", "DEEP" };
-                liveReadoutText = juce::String("CAB RESONANCE: ") + kCr[next];
+                liveReadoutText = juce::String::fromUTF8("RESSONÂNCIA DA CAIXA: ") + kCr[next];
                 return;
             }
 
@@ -902,7 +902,7 @@ public:
             if (juce::Rectangle<int>(904, 126, 40, 60).contains(pt))
             {
                 setBoolParam("amp_enabled", !cachedAmpEnabled);
-                liveReadoutText = juce::String("KATANA POWER: ") + (!cachedAmpEnabled ? "ON" : "OFF");
+                liveReadoutText = juce::String("KATANA LIGADO: ") + (!cachedAmpEnabled ? "LIGADO" : "DESLIGADO");
                 return;
             }
         }
@@ -930,7 +930,7 @@ public:
                 if (getKatanaBassTypePillRect(t).contains(pt))
                 {
                     setChoiceParam("amp_bass_type", t);
-                    liveReadoutText = juce::String("KATANA-BASS TYPE: ") + kTypeNames[t];
+                    liveReadoutText = juce::String("KATANA-BASS TIPO: ") + kTypeNames[t];
                     return;
                 }
             }
@@ -939,7 +939,7 @@ public:
                 if (getKatanaBassShapePillRect(sh).contains(pt))
                 {
                     setChoiceParam("amp_bass_shape", sh);
-                    liveReadoutText = juce::String("KATANA-BASS SHAPE: ") + kShapeNames[sh];
+                    liveReadoutText = juce::String("KATANA-BASS CURVA: ") + kShapeNames[sh];
                     return;
                 }
             }
@@ -1091,7 +1091,7 @@ public:
         {
             const bool namOn = (audioProcessor.getAPVTS().getRawParameterValue("nam_enabled")->load(std::memory_order_relaxed) >= 0.5f);
             const auto modelName = audioProcessor.getNamModelName();
-            defaultStatus = "NEURAL AMP MODELER  |  " + (modelName.isNotEmpty() ? modelName : juce::String("NO CAPTURE"));
+            defaultStatus = "NEURAL AMP MODELER  |  " + (modelName.isNotEmpty() ? modelName : juce::String("SEM CAPTURA"));
             juce::ignoreUnused(namOn);
         }
         else if (cachedAmpModel == 0)
@@ -1102,7 +1102,7 @@ public:
         }
         else if (cachedAmpModel == 1)
         {
-            defaultStatus = "ROLAND JAZZ CHORUS JC-120   |   BRIGHT: " + juce::String(cachedBright ? "ON" : "OFF");
+            defaultStatus = "ROLAND JAZZ CHORUS JC-120   |   BRIGHT: " + juce::String(cachedBright ? "LIGADO" : "DESLIGADO");
         }
         else if (cachedAmpModel == 2)
         {
@@ -1119,8 +1119,8 @@ public:
         else
         {
             defaultStatus = "BOSS KATANA-BASS  |  TYPE: " + juce::String(kBassTypeNames[cachedBassType])
-                          + "  |  SHAPE: " + juce::String(kBassShapeNames[cachedBassShape])
-                          + "  |  BLEND: " + juce::String(juce::roundToInt(cachedBassBlend * 100.0f)) + "%";
+                          + "  |  CURVA: " + juce::String(kBassShapeNames[cachedBassShape])
+                          + "  |  MISTURA: " + juce::String(juce::roundToInt(cachedBassBlend * 100.0f)) + "%";
         }
 
         g.setColour(juce::Colour(0xffdfe8f5));
@@ -1230,14 +1230,14 @@ private:
         if (btnIdx == 0) // BANK A/B
         {
             activeBank = 1 - activeBank;
-            liveReadoutText = juce::String("TONE SETTING BANK: ") + (activeBank == 0 ? "BANK A" : "BANK B");
+            liveReadoutText = juce::String("BANCO DE TIMBRES: ") + (activeBank == 0 ? "BANCO A" : "BANCO B");
             repaint();
             return;
         }
         if (btnIdx == 5) // PANEL
         {
             setChoiceParam("amp_tone_setting", 0);
-            liveReadoutText = "TONE SETTING: PANEL (LIVE KNOB VALUES)";
+            liveReadoutText = "TIMBRE: PAINEL (VALORES ATUAIS DOS KNOBS)";
             return;
         }
 
@@ -1261,7 +1261,7 @@ private:
             preset.cabResonance = cachedCabResonance;
             preset.soloOn       = cachedSoloOn;
             setChoiceParam("amp_tone_setting", slotIdx + 1);
-            liveReadoutText = "STORED TO " + juce::String(activeBank == 0 ? "BANK A - CH" : "BANK B - CH") + juce::String(chIdx + 1);
+            liveReadoutText = "SALVO EM " + juce::String(activeBank == 0 ? "BANCO A - CANAL " : "BANCO B - CANAL ") + juce::String(chIdx + 1);
             return;
         }
 
@@ -1280,7 +1280,7 @@ private:
         setBoolParam("amp_solo_on",         preset.soloOn);
         setChoiceParam("amp_tone_setting",  slotIdx + 1);
 
-        liveReadoutText = "TONE SETTING: " + juce::String(preset.name);
+        liveReadoutText = "TIMBRE: " + juce::String(preset.name);
         syncFromProcessor(true);
     }
 
@@ -1296,7 +1296,7 @@ private:
         }
         else
         {
-            liveReadoutText = juce::String(label) + ": TAP AGAIN...";
+            liveReadoutText = juce::String(label) + ": TOQUE DE NOVO...";
         }
         repaint();
     }
@@ -1460,15 +1460,15 @@ private:
         // 5-position AIR FEEL selector (DRY | XY | AB | ORTF | M-S)
         g.setColour(champagne);
         g.setFont(juce::Font(juce::FontOptions(11.0f).withStyle("Bold")));
-        g.drawText("AIR FEEL STEREO MIC MODELING", 524, 182, 268, 15, juce::Justification::centred, false);
+        g.drawText(juce::String::fromUTF8("AIR FEEL: SIMULAÇÃO DE MICROFONES EM ESTÉREO"), 524, 182, 268, 15, juce::Justification::centred, false);
 
         static constexpr const char* kAirLabels[5] = { "DRY", "XY", "AB", "ORTF", "M-S" };
         static constexpr const char* kAirDescs[5]  = {
-            "Direct Acoustic Preamp (No Spatial Mic)",
-            "Coincident Cardioid Pair  |  Focused Stereo",
-            "Wide Spaced Omni Pair  |  Lush Room Width",
-            "17 cm / 110\xc2\xb0 French Stereo  |  Natural Air",
-            "Mid-Side Figure-8 Rig  |  Enveloping Side"
+            "Pré de violão direto (sem microfone)",
+            "Par cardioide coincidente  |  estéreo focado",
+            "Par omni afastado  |  sala ampla",
+            "17 cm / 110\xc2\xb0 estéreo francês  |  ar natural",
+            "Mid-Side com figura 8  |  laterais envolventes"
         };
 
         for (int af = 0; af < 5; ++af)
@@ -1499,7 +1499,7 @@ private:
 
         g.setColour(juce::Colour(0xffe0c486));
         g.setFont(juce::Font(juce::FontOptions(9.8f).withStyle("Bold")));
-        g.drawText(kAirDescs[juce::jlimit(0, 4, cachedAcAirFeel)],
+        g.drawText(juce::String::fromUTF8(kAirDescs[juce::jlimit(0, 4, cachedAcAirFeel)]),
                    520, 258, 276, 15, juce::Justification::centred, false);
     }
 
@@ -1654,12 +1654,12 @@ private:
 
         g.setColour(juce::Colour(0xffe6edf7));
         g.setFont(juce::Font(juce::FontOptions(11.0f).withStyle("Bold")));
-        g.drawText("SPEAKER CABINET & IR", 44, 581, 148, 16, juce::Justification::centredLeft, false);
+        g.drawText("CAIXA E IR", 44, 581, 148, 16, juce::Justification::centredLeft, false);
 
         g.setColour(juce::Colour(0xff9eb0c7));
         g.setFont(juce::Font(juce::FontOptions(8.6f).withStyle("Bold")));
-        g.drawText("LOW CUT",  714, 574, 54, 12, juce::Justification::centredRight, false);
-        g.drawText("HIGH CUT", 820, 574, 56, 12, juce::Justification::centredRight, false);
+        g.drawText("CORTE GRAVE",  704, 574, 54, 12, juce::Justification::centredRight, false);
+        g.drawText("CORTE AGUDO", 810, 574, 56, 12, juce::Justification::centredRight, false);
 
         g.setColour(juce::Colour(0xff7ec8ff));
         g.setFont(juce::Font(juce::FontOptions(9.2f).withStyle("Bold")));
@@ -1869,7 +1869,7 @@ private:
             startDir = BossBD2Sim::ResourcePaths::getFactoryNamDir();
 
         namChooser = std::make_unique<juce::FileChooser>(
-            "Load Neural Amp Modeler (.nam)", startDir, "*.nam");
+            "Carregar Neural Amp Modeler (.nam)", startDir, "*.nam");
         juce::Component::SafePointer<AmpCabPanelComponent> safeThis(this);
         namChooser->launchAsync(
             juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
@@ -1890,29 +1890,29 @@ private:
     void showCabLibraryMenu(juce::Component& target)
     {
         static constexpr const char* kCabNames[7] = {
-            "1x12 Waza Speaker (Blues / Crunch)",
-            "2x12 JC-120 Bright (80s Clean / Chorus)",
-            "4x12 Vintage V30 (Lead / Brown)",
-            "User IR (.wav)",
-            "Acoustic Full-Range (FRFR)",
-            "1x15 Vintage Bass",
-            "4x10 Modern Bass"
+            "1x12 Waza (blues / crunch)",
+            "2x12 JC-120 brilhante (limpo anos 80 / chorus)",
+            "4x12 Vintage V30 (solo / brown)",
+            "IR próprio (.wav)",
+            "Faixa completa para violão (FRFR)",
+            "1x15 baixo vintage",
+            "4x10 baixo moderno"
         };
 
         juce::PopupMenu menu;
-        menu.addSectionHeader("SPEAKER CABINET & IR LIBRARY");
-        menu.addItem(1, cachedCabEnabled ? "Bypass Cabinet" : "Enable Cabinet", true, cachedCabEnabled);
+        menu.addSectionHeader("BIBLIOTECA DE CAIXAS E IRs");
+        menu.addItem(1, cachedCabEnabled ? "Desligar a caixa" : "Ligar a caixa", true, cachedCabEnabled);
         menu.addSeparator();
         for (int c = 0; c < 7; ++c)
-            menu.addItem(10 + c, kCabNames[c], true, cachedCabModel == c);
+            menu.addItem(10 + c, juce::String::fromUTF8(kCabNames[c]), true, cachedCabModel == c);
         menu.addSeparator();
-        menu.addItem(50, "Load Custom .wav IR...");
+        menu.addItem(50, juce::String::fromUTF8("Carregar IR próprio (.wav)..."));
 
         auto irFiles = BossBD2Sim::ResourcePaths::findAllIrFiles();
         if (!irFiles.isEmpty())
         {
             menu.addSeparator();
-            menu.addSectionHeader("LOCAL .WAV IR FILES");
+            menu.addSectionHeader("ARQUIVOS .WAV NO COMPUTADOR");
             for (int i = 0; i < irFiles.size() && i < 32; ++i)
             {
                 const auto& f = irFiles.getReference(i);
@@ -1963,12 +1963,12 @@ private:
     void showNamCapturesMenu()
     {
         juce::PopupMenu menu;
-        menu.addSectionHeader("NEURAL AMP MODELER CAPTURES");
+        menu.addSectionHeader("CAPTURAS DO NEURAL AMP MODELER");
         auto namFiles = BossBD2Sim::ResourcePaths::findAllNamFiles(false);
 
         if (namFiles.isEmpty())
         {
-            menu.addItem(1, "No .nam files found", false, false);
+            menu.addItem(1, "Nenhum arquivo .nam encontrado", false, false);
         }
         else
         {
@@ -2002,15 +2002,15 @@ private:
     void showAmpModelMenu()
     {
         juce::PopupMenu menu;
-        menu.addSectionHeader("GUITAR AMPS");
+        menu.addSectionHeader("AMPS DE GUITARRA");
         menu.addItem(1, "Boss Katana Artist Gen 3", true, !namTabActive && cachedAmpModel == 0);
         menu.addItem(2, "Roland Jazz Chorus JC-120", true, !namTabActive && cachedAmpModel == 1);
-        menu.addSectionHeader("ACOUSTIC AMPS");
+        menu.addSectionHeader(juce::String::fromUTF8("AMPS DE VIOLÃO"));
         menu.addItem(3, "Boss AC-22LX Acoustic", true, !namTabActive && cachedAmpModel == 2);
         menu.addItem(4, "Boss Acoustic Singer Pro", true, !namTabActive && cachedAmpModel == 3);
-        menu.addSectionHeader("BASS AMPS");
+        menu.addSectionHeader("AMPS DE BAIXO");
         menu.addItem(5, "Boss Katana-Bass", true, !namTabActive && cachedAmpModel == 4);
-        menu.addSectionHeader("NEURAL CAPTURE");
+        menu.addSectionHeader("CAPTURA NEURAL");
         menu.addItem(6, "Neural Amp Modeler (NAM)", true, namTabActive);
 
         juce::Component::SafePointer<AmpCabPanelComponent> safeThis(this);
@@ -2110,7 +2110,7 @@ private:
     void openLoadIrDialog()
     {
         irChooser = std::make_unique<juce::FileChooser>(
-            "Load Cabinet Impulse Response (.wav)",
+            "Carregar IR de caixa (.wav)",
             juce::File::getSpecialLocation(juce::File::userHomeDirectory),
             "*.wav");
 
@@ -2341,8 +2341,8 @@ private:
         const bool loopRow2 = (cachedFxLoopMode == 1);
         g.setColour(loopRow2 ? juce::Colour(0xffffcf78) : juce::Colour(0xffa4b0c0));
         g.setFont(juce::Font(juce::FontOptions(9.6f).withStyle("Bold")));
-        g.drawText(loopRow2 ? "SIGNAL PATH: FX LOOP ROW 2 (4-CABLE SEND/RETURN)"
-                            : "SIGNAL PATH: FX LOOP OFF (ALL 8 SLOTS IN FRONT)",
+        g.drawText(loopRow2 ? "CAMINHO DO SINAL: LOOP NA FILEIRA 2 (ENVIO/RETORNO, 4 CABOS)"
+                            : "CAMINHO DO SINAL: SEM LOOP (OS 8 SLOTS NA FRENTE DO AMP)",
                    static_cast<int>(area.getX()) + 8,
                    static_cast<int>(area.getY()) + 5,
                    static_cast<int>(area.getWidth()) - 16,
@@ -2359,18 +2359,18 @@ private:
 
         const std::array<Node, 5> nodes = loopRow2
             ? std::array<Node, 5> {{
-                  { "ROW 1 (1-4)", true,             juce::Colour(0xff2c5d8f) },
-                  { "PREAMP",      cachedAmpEnabled, juce::Colour(0xff8c331e) },
-                  { "ROW 2 (LOOP)",true,             juce::Colour(0xff7a5216) },
-                  { "POWER AMP",   cachedAmpEnabled, juce::Colour(0xff8c331e) },
-                  { "CAB IR",      cachedCabEnabled, juce::Colour(0xff1e5c45) }
+                  { "FILEIRA 1 (1-4)", true,         juce::Colour(0xff2c5d8f) },
+                  { "PRÉ-AMP",     cachedAmpEnabled, juce::Colour(0xff8c331e) },
+                  { "FILEIRA 2 (LOOP)",true,             juce::Colour(0xff7a5216) },
+                  { "POTÊNCIA",    cachedAmpEnabled, juce::Colour(0xff8c331e) },
+                  { "IR DA CAIXA",      cachedCabEnabled, juce::Colour(0xff1e5c45) }
               }}
             : std::array<Node, 5> {{
-                  { "ROW 1 (1-4)", true,             juce::Colour(0xff2c5d8f) },
-                  { "ROW 2 (5-8)", true,             juce::Colour(0xff2c5d8f) },
-                  { "PREAMP",      cachedAmpEnabled, juce::Colour(0xff8c331e) },
-                  { "POWER AMP",   cachedAmpEnabled, juce::Colour(0xff8c331e) },
-                  { "CAB IR",      cachedCabEnabled, juce::Colour(0xff1e5c45) }
+                  { "FILEIRA 1 (1-4)", true,         juce::Colour(0xff2c5d8f) },
+                  { "FILEIRA 2 (5-8)", true,             juce::Colour(0xff2c5d8f) },
+                  { "PRÉ-AMP",     cachedAmpEnabled, juce::Colour(0xff8c331e) },
+                  { "POTÊNCIA",    cachedAmpEnabled, juce::Colour(0xff8c331e) },
+                  { "IR DA CAIXA",      cachedCabEnabled, juce::Colour(0xff1e5c45) }
               }};
 
         const float startX = area.getX() + 7.0f;
@@ -2392,7 +2392,7 @@ private:
             g.drawRoundedRectangle(br, 4.5f, 1.0f);
 
             g.setColour(nd.active ? juce::Colours::white : juce::Colour(0xff6d7785));
-            g.drawFittedText(nd.label, br.reduced(2.0f).toNearestInt(), juce::Justification::centred, 2, 0.82f);
+            g.drawFittedText(juce::String::fromUTF8(nd.label), br.reduced(2.0f).toNearestInt(), juce::Justification::centred, 2, 0.82f);
 
             if (i + 1 < nodes.size())
             {
@@ -2405,8 +2405,8 @@ private:
 
         g.setColour(juce::Colour(0xff8490a0));
         g.setFont(juce::Font(juce::FontOptions(8.8f)));
-        g.drawText(loopRow2 ? "Row 2 pedals sit between Preamp Send and Power Amp Return"
-                            : "All 8 pedal slots feed the Amplifier Input in series",
+        g.drawText(loopRow2 ? juce::String::fromUTF8("Os pedais da fileira 2 ficam entre o envio do pré e o retorno da potência")
+                            : "Os 8 slots entram em série na entrada do amplificador",
                    static_cast<int>(area.getX()) + 8,
                    static_cast<int>(area.getBottom()) - 17,
                    static_cast<int>(area.getWidth()) - 16,
@@ -3054,8 +3054,8 @@ private:
     KatanaKnobLookAndFeel katanaLaf;
 
     juce::TextButton ampModelSelectBtn  { "AMP: Boss Katana Artist Gen 3   v" };
-    juce::TextButton ampEnableBtn       { "AMP: ON" };
-    juce::TextButton brightBtn          { "BRIGHT: OFF" };
+    juce::TextButton ampEnableBtn       { "AMP: LIGADO" };
+    juce::TextButton brightBtn          { "BRILHO: DESLIGADO" };
 
     struct NamKnobLookAndFeel final : public juce::LookAndFeel_V4
     {
@@ -3140,12 +3140,12 @@ private:
     juce::TextButton namLoadBtn       { "D" };
     juce::TextButton namPrevBtn       { "<" };
     juce::TextButton namNextBtn       { ">" };
-    juce::TextButton namPresetsBtn    { "Select .nam..." };
+    juce::TextButton namPresetsBtn    { "Escolher .nam..." };
     juce::TextButton namClearBtn      { "X" };
     juce::TextButton namIrLoadBtn     { "D" };
     juce::TextButton namIrPrevBtn     { "<" };
     juce::TextButton namIrNextBtn     { ">" };
-    juce::TextButton namIrSelectBtn   { "Select IR..." };
+    juce::TextButton namIrSelectBtn   { "Escolher IR..." };
     juce::TextButton namOpenFolderBtn { "O" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> namInputAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> namGateThreshAttachment;
@@ -3182,10 +3182,10 @@ private:
 
     juce::Slider lowCutSlider;
     juce::Slider highCutSlider;
-    juce::TextButton cabEnableBtn  { "CAB: OFF" };
-    juce::TextButton cabLibraryBtn { "CAB LIBRARY" };
-    juce::TextButton fxLoopBtn     { "FX LOOP: OFF" };
-    juce::TextButton loadIrBtn    { "Load .wav" };
+    juce::TextButton cabEnableBtn  { "CAIXA: DESLIGADA" };
+    juce::TextButton cabLibraryBtn { "BIBLIOTECA DE CAIXAS" };
+    juce::TextButton fxLoopBtn     { "LOOP: DESLIGADO" };
+    juce::TextButton loadIrBtn    { "Carregar .wav" };
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> ampEnableAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> brightAttachment;
