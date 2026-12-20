@@ -866,72 +866,64 @@ void BossBD2SimAudioProcessor::processChunk(juce::AudioBuffer<float>& buffer)
                                      juce::roundToInt(pedalRoutingParam->load(std::memory_order_relaxed)));
     int activeLatency = 0;
 
-    auto processSolo = [&](BossBD2Sim::DSP::IPedalEffect* pedal)
+    std::array<BossBD2Sim::PedalID, BossBD2Sim::kNumModularSlots> slots {};
+    for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
     {
-        if (pedal != nullptr)
-        {
-            pedal->process(buffer);
-            activeLatency = pedal->getLatencySamples();
-        }
-        const auto settings = readAmpCabSettings();
-        auto& ampStage = modularBoard.getAmpStage();
-        ampStage.setSettings(settings);
-        ampStage.processPreamp(buffer);
-        ampStage.processPowerAndCab(buffer);
-        activeLatency += ampStage.getLatencySamples(settings);
+        const auto idx = static_cast<std::size_t>(s);
+        const auto* p  = slotIdParams[idx];
+        const int val  = (p != nullptr)
+                             ? juce::jlimit(0, static_cast<int>(BossBD2Sim::PedalID::Count) - 1,
+                                            juce::roundToInt(p->load(std::memory_order_relaxed)))
+                             : 0;
+        slots[idx] = static_cast<BossBD2Sim::PedalID>(val);
+    }
+
+    auto processChain = [&](const std::array<BossBD2Sim::PedalID, BossBD2Sim::kNumModularSlots>& chainSlots)
+    {
+        modularBoard.setAmpCabSettings(readAmpCabSettings());
+        modularBoard.process(buffer, chainSlots);
+        activeLatency = modularBoard.getLatencySamples(chainSlots);
     };
 
-    switch (static_cast<BossBD2Sim::PedalRoute>(routing))
+    if (routing == static_cast<int>(BossBD2Sim::PedalRoute::AllChain))
     {
-        case BossBD2Sim::PedalRoute::TU3w: processSolo(tu3wPedal); break;
-        case BossBD2Sim::PedalRoute::XS1:  processSolo(xs1Pedal);  break;
-        case BossBD2Sim::PedalRoute::CP1X: processSolo(cp1xPedal); break;
-        case BossBD2Sim::PedalRoute::MO2:  processSolo(mo2Pedal);  break;
-        case BossBD2Sim::PedalRoute::BP1w: processSolo(bp1wPedal); break;
-        case BossBD2Sim::PedalRoute::BD2w: processSolo(bd2Pedal);  break;
-        case BossBD2Sim::PedalRoute::PX1:  processSolo(px1Pedal);  break;
-        case BossBD2Sim::PedalRoute::CE2w: processSolo(ce2wPedal); break;
-        case BossBD2Sim::PedalRoute::DC2w: processSolo(dc2wPedal); break;
-        case BossBD2Sim::PedalRoute::RT2:  processSolo(rt2Pedal);  break;
-        case BossBD2Sim::PedalRoute::DM2w: processSolo(dm2wPedal); break;
-        case BossBD2Sim::PedalRoute::RV6:  processSolo(rv6Pedal);  break;
-        case BossBD2Sim::PedalRoute::AC2:  processSolo(ac2Pedal);  break;
-        case BossBD2Sim::PedalRoute::BC1X: processSolo(bc1xPedal); break;
-        case BossBD2Sim::PedalRoute::BB1X: processSolo(bb1xPedal); break;
-        case BossBD2Sim::PedalRoute::OC2:  processSolo(oc2Pedal);  break;
-        case BossBD2Sim::PedalRoute::GEB7: processSolo(geb7Pedal); break;
-        case BossBD2Sim::PedalRoute::CEB3: processSolo(ceb3Pedal); break;
-        case BossBD2Sim::PedalRoute::NS1X: modularBoard.captureKeyInput(buffer); processSolo(ns1xPedal); break;
-        case BossBD2Sim::PedalRoute::GE7:  processSolo(ge7Pedal);  break;
-        case BossBD2Sim::PedalRoute::IR2:  processSolo(ir2Pedal);  break;
-        case BossBD2Sim::PedalRoute::OD1:  processSolo(od1Pedal);  break;
-        case BossBD2Sim::PedalRoute::SD1:  processSolo(sd1Pedal);  break;
-        case BossBD2Sim::PedalRoute::SD1w:  processSolo(sd1wPedal);  break;
-        case BossBD2Sim::PedalRoute::IR200: processSolo(ir200Pedal); break;
-        case BossBD2Sim::PedalRoute::NAM:
-            modularBoard.setAmpCabSettings(readAmpCabSettings());
-            modularBoard.processNamSolo(buffer);
-            activeLatency = 0;
-            break;
-        case BossBD2Sim::PedalRoute::AllChain:
-        default:
+        processChain(slots);
+    }
+    else
+    {
+        // Viewing one pedal on its own must not cut the sound: the whole board keeps
+        // playing, so every pedal that is switched on still sounds. A pedal being
+        // previewed from the Library (not on the board) joins the chain in the last
+        // free slot, or after the chain when the board is full.
+        const auto soloId = BossBD2Sim::routeIndexToPedalID(routing);
+        const bool mounted = std::find(slots.begin(), slots.end(), soloId) != slots.end();
+
+        if (mounted || soloId == BossBD2Sim::PedalID::Empty)
         {
-            std::array<BossBD2Sim::PedalID, BossBD2Sim::kNumModularSlots> slots {};
-            for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
+            processChain(slots);
+        }
+        else
+        {
+            auto withPreview = slots;
+            bool placed = false;
+            for (int s = BossBD2Sim::kNumModularSlots - 1; s >= 0 && !placed; --s)
             {
-                const auto idx = static_cast<std::size_t>(s);
-                const auto* p  = slotIdParams[idx];
-                const int val  = (p != nullptr)
-                                     ? juce::jlimit(0, static_cast<int>(BossBD2Sim::PedalID::Count) - 1,
-                                                    juce::roundToInt(p->load(std::memory_order_relaxed)))
-                                     : 0;
-                slots[idx] = static_cast<BossBD2Sim::PedalID>(val);
+                if (withPreview[static_cast<std::size_t>(s)] == BossBD2Sim::PedalID::Empty)
+                {
+                    withPreview[static_cast<std::size_t>(s)] = soloId;
+                    placed = true;
+                }
             }
 
-            modularBoard.setAmpCabSettings(readAmpCabSettings());
-            modularBoard.process(buffer, slots);
-            activeLatency = modularBoard.getLatencySamples(slots);
-            break;
+            processChain(withPreview);
+            if (!placed)
+            {
+                if (auto* pedal = modularBoard.getPedal(soloId))
+                {
+                    pedal->process(buffer);
+                    activeLatency += pedal->getLatencySamples();
+                }
+            }
         }
     }
 

@@ -4238,10 +4238,42 @@ void BossBD2AudioProcessorEditor::mouseUp(const juce::MouseEvent& e)
 {
     if (pendingDragSlot >= 0 && e.originalComponent == this && !e.mouseWasDraggedSinceMouseDown())
     {
+        // Click on a pedal's body: open (or close) its editor under the board.
         const int slot = pendingDragSlot;
         pendingDragSlot = -1;
         openQuickEditor(audioProcessor.getPresetManager().getCurrentSlots()[static_cast<std::size_t>(slot)]);
         return;
+    }
+
+    // Any other touch on a pedal in the board (a knob, a switch, the footswitch) also brings
+    // that pedal into the editor. Done on mouse-up so the board doesn't move mid-gesture.
+    if (e.originalComponent != this && e.originalComponent != nullptr
+        && lastRoutingMode == static_cast<int>(BossBD2Sim::PedalRoute::AllChain)
+        && !ampViewOpen && !libraryOpen && !pedalSelectorOpen
+        && !quickEditor.isParentOf(e.originalComponent) && e.originalComponent != &quickEditor)
+    {
+        bool onSlotChrome = false;
+        for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
+        {
+            const auto* bar  = slotHoverBars[static_cast<std::size_t>(s)].get();
+            const auto* card = emptySlotCards[static_cast<std::size_t>(s)].get();
+            if ((bar != nullptr && (bar == e.originalComponent || bar->isParentOf(e.originalComponent)))
+                || (card != nullptr && (card == e.originalComponent || card->isParentOf(e.originalComponent))))
+                onSlotChrome = true;
+        }
+
+        const float uiScale = std::max(0.5f, static_cast<float>(getWidth()) / 980.0f);
+        const auto downPt   = (e.getEventRelativeTo(this).getMouseDownPosition().toFloat() / uiScale).roundToInt();
+        if (!onSlotChrome && downPt.y >= 76)
+        {
+            const int slot = findSlotAtPoint(downPt);
+            if (slot >= 0)
+            {
+                const auto id = audioProcessor.getPresetManager().getCurrentSlots()[static_cast<std::size_t>(slot)];
+                if (id != BossBD2Sim::PedalID::Empty && !(quickEditorOpen && quickEditor.getPedal() == id))
+                    openQuickEditor(id);
+            }
+        }
     }
 
     if (e.eventComponent == &ir2TypeSlider && !e.mouseWasDraggedSinceMouseDown())
