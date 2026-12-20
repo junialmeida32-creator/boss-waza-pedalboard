@@ -76,13 +76,13 @@ public:
 
         g.setColour(juce::Colour(0xffeaf0f8));
         g.setFont(juce::Font(juce::FontOptions(12.5f).withStyle("Bold")));
-        g.drawText("PEDAL LIBRARY", 14, 8, getWidth() - 52, 18, juce::Justification::centredLeft, false);
+        g.drawText("BIBLIOTECA DE PEDAIS", 14, 8, getWidth() - 52, 18, juce::Justification::centredLeft, false);
 
         g.setColour(targetSlot >= 0 ? juce::Colour(0xff7ec4ff) : juce::Colour(0xff8e98a6));
         g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
         const juce::String sub = (targetSlot >= 0)
-                                     ? ("Select pedal for Slot " + juce::String(targetSlot + 1) + " (or drag)")
-                                     : juce::String::fromUTF8 ("Hover for details • Click or drag to mount");
+                                     ? ("Escolha o pedal para o slot " + juce::String(targetSlot + 1) + " (ou arraste)")
+                                     : juce::String::fromUTF8 ("Passe o mouse para detalhes • clique ou arraste para montar");
         g.drawFittedText(sub, 14, 27, getWidth() - 52, 16, juce::Justification::centredLeft, 1, 0.75f);
     }
 
@@ -216,7 +216,7 @@ private:
 
             g.setColour(isMounted ? juce::Colour(0xff84ffb5) : juce::Colour(0xffaab4c2));
             g.setFont(juce::Font(juce::FontOptions(9.0f).withStyle("Bold")));
-            g.drawText(isMounted ? ("SLOT " + juce::String(mountedSlot + 1)) : "DRAG / +",
+            g.drawText(isMounted ? ("SLOT " + juce::String(mountedSlot + 1)) : "ADICIONAR",
                        pillRect.toNearestInt(),
                        juce::Justification::centred, false);
 
@@ -321,7 +321,7 @@ private:
                 {
                     if (!headerAdded)
                     {
-                        content.headers.push_back({ cat, y });
+                        content.headers.push_back({ juce::String::fromUTF8 (BossBD2Sim::categoryDisplayName (cat)), y });
                         y += 22;
                         headerAdded = true;
                     }

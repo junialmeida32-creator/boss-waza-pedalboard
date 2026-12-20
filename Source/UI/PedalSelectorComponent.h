@@ -17,7 +17,7 @@ public:
     {
         setInterceptsMouseClicks(true, true);
 
-        boardBtn.setButtonText("BOARD (8 SLOTS)");
+        boardBtn.setButtonText("VER A PEDALEIRA INTEIRA");
         boardBtn.setWantsKeyboardFocus(false);
         boardBtn.setMouseCursor(juce::MouseCursor::PointingHandCursor);
         boardBtn.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff23362a));
@@ -28,6 +28,18 @@ public:
                 onBoardSelected();
         };
         addAndMakeVisible(boardBtn);
+
+        libraryBtn.setButtonText("+ ADICIONAR OU TROCAR PEDAIS");
+        libraryBtn.setWantsKeyboardFocus(false);
+        libraryBtn.setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        libraryBtn.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff1e3754));
+        libraryBtn.setColour(juce::TextButton::textColourOffId, juce::Colour(0xffd2e8ff));
+        libraryBtn.onClick = [this]
+        {
+            if (onOpenLibrary)
+                onOpenLibrary();
+        };
+        addAndMakeVisible(libraryBtn);
 
         viewport.setViewedComponent(&content, false);
         viewport.setScrollBarsShown(true, false);
@@ -45,6 +57,19 @@ public:
                            isChain ? juce::Colour(0xff285c3d) : juce::Colour(0xff232831));
         boardBtn.setColour(juce::TextButton::textColourOffId,
                            isChain ? juce::Colours::white : juce::Colour(0xffc2ccd8));
+
+        // Only the pedals mounted on the board are listed, in signal order; adding or
+        // swapping pedals is the Library's job.
+        std::vector<PedalRowComponent*> order;
+        for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
+            for (auto* row : rows)
+                if (row->meta.id == slots[static_cast<std::size_t>(s)] && slots[static_cast<std::size_t>(s)] != BossBD2Sim::PedalID::Empty)
+                    order.push_back(row);
+        if (order != mountedOrder)
+        {
+            mountedOrder = std::move(order);
+            layoutContent(std::max(220, viewport.getMaximumVisibleWidth()));
+        }
 
         for (auto* row : rows)
         {
@@ -79,13 +104,15 @@ public:
     void resized() override
     {
         boardBtn.setBounds(10, 10, getWidth() - 20, 28);
-        viewport.setBounds(2, 44, getWidth() - 4, std::max(1, getHeight() - 50));
+        libraryBtn.setBounds(10, getHeight() - 38, getWidth() - 20, 28);
+        viewport.setBounds(2, 44, getWidth() - 4, std::max(1, getHeight() - 88));
 
         const int contentW = std::max(220, viewport.getMaximumVisibleWidth());
         layoutContent(contentW);
     }
 
     std::function<void()> onBoardSelected;
+    std::function<void()> onOpenLibrary;
     std::function<void(BossBD2Sim::PedalID, bool isMounted)> onPedalSelected;
     std::function<const juce::Image&(BossBD2Sim::PedalID)> getPedalImage;
     std::function<void(BossBD2Sim::PedalID, int centerY)> onPedalHoverChanged;
@@ -184,7 +211,7 @@ private:
             g.drawRoundedRectangle(pillRect, 4.0f, 0.8f);
             g.setColour(isMounted ? juce::Colour(0xff84ffb5) : juce::Colour(0xff9aa6b8));
             g.setFont(juce::Font(juce::FontOptions(8.6f).withStyle("Bold")));
-            g.drawText(isMounted ? ("SLOT " + juce::String(mountedSlot + 1)) : "SOLO",
+            g.drawText(isMounted ? ("SLOT " + juce::String(mountedSlot + 1)) : "VER",
                        pillRect.toNearestInt(), juce::Justification::centred, false);
         }
 
@@ -258,43 +285,26 @@ private:
 
     void layoutContent(int width)
     {
-        static constexpr const char* kCategories[8] = {
-            "UTILITY & PITCH",
-            "ACOUSTIC",
-            "BASS",
-            "DYNAMICS",
-            "DRIVE",
-            "MODULATION",
-            "DELAY & REVERB",
-            "AMP & CAB"
-        };
-
         content.headers.clear();
         int y = 4;
-        for (const char* cat : kCategories)
+        content.headers.push_back({ mountedOrder.empty() ? juce::String ("NENHUM PEDAL NA PEDALEIRA")
+                                                         : juce::String ("NA PEDALEIRA, NA ORDEM DO SINAL"), y });
+        y += 20;
+        for (auto* row : rows)
+            row->setVisible(false);
+        for (auto* row : mountedOrder)
         {
-            bool headerAdded = false;
-            for (auto* row : rows)
-            {
-                if (juce::String(row->meta.category) == cat)
-                {
-                    if (!headerAdded)
-                    {
-                        content.headers.push_back({ cat, y });
-                        y += 20;
-                        headerAdded = true;
-                    }
-                    row->setBounds(8, y, width - 16, 46);
-                    y += 50;
-                }
-            }
-            y += 4;
+            row->setBounds(8, y, width - 16, 46);
+            row->setVisible(true);
+            y += 50;
         }
-        content.setSize(width, std::max(y, viewport.getHeight()));
+        content.setSize(width, std::max(y + 4, viewport.getHeight()));
     }
 
     BossBD2Sim::PedalID hoveredPedal = BossBD2Sim::PedalID::Empty;
     juce::TextButton boardBtn;
+    juce::TextButton libraryBtn;
+    std::vector<PedalRowComponent*> mountedOrder;
     juce::Viewport viewport;
     ContentComponent content;
     juce::OwnedArray<PedalRowComponent> ownedRows;

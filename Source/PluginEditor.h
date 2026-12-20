@@ -195,6 +195,9 @@ private:
     void updatePedalLayoutAndVisibility();
     void updateUtilityBarLabels();
     void showPedalSelectorMenu();
+    void showSettingsMenu();
+    [[nodiscard]] int nextSoloRouteIndex(int delta) const;
+    [[nodiscard]] bool isPedalActive(BossBD2Sim::PedalID id) const;
     void showPresetSelectorMenu();
     void showPresetActionsMenu();
     void showSlotMoveMenu(int srcSlotIdx);
@@ -220,10 +223,10 @@ private:
     BossBD2Sim::UI::BD2LookAndFeel lookAndFeel;
 
     // Top header - Row 1 (36 px): Board Overview + AMP + Categorized Pedal Selector + Routing/Engine + Library
-    juce::TextButton routeChainBtn    { "BOARD" };
+    juce::TextButton routeChainBtn    { "PEDALEIRA" };
     juce::TextButton ampViewBtn       { "AMPS" };
     juce::TextButton pedalPrevBtn     { "<" };
-    juce::TextButton pedalSelectBtn   { "Select Pedal..." };
+    juce::TextButton pedalSelectBtn   { "Ver um pedal..." };
     juce::TextButton pedalNextBtn     { ">" };
     juce::TextButton topBypassBtn     { "ACTIVE" };
     juce::TextButton namQuickBtn      { "NAM: OFF" };
@@ -236,7 +239,8 @@ private:
     std::unique_ptr<juce::FileChooser> namFileChooser;
     juce::TextButton oversamplingBtn  { "OS: 4x" };
     juce::TextButton muteLoopbackBtn  { "IN: MUTED" };
-    juce::TextButton libraryToggleBtn { "LIBRARY" };
+    juce::TextButton libraryToggleBtn { "+ PEDAIS" };
+    juce::TextButton settingsBtn      { "AJUSTES" };
 
     // Side navigation arrows in single-pedal mode
     juce::TextButton navPrevPedalBtn { "<" };
@@ -249,7 +253,7 @@ private:
     juce::TextButton presetPrevBtn     { "<" };
     juce::TextButton presetNameBtn     { "Classic Blues" };
     juce::TextButton presetNextBtn     { ">" };
-    juce::TextButton presetSaveBtn     { "SAVE" };
+    juce::TextButton presetSaveBtn     { "SALVAR" };
     juce::TextButton presetMenuBtn     { "..." };
     juce::TextButton cleanResetBtn     { "CLEAN" };
     juce::TextButton updateAvailableBtn { "UPDATE" };

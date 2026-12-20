@@ -2067,6 +2067,11 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     styleUtilityButton(topBypassBtn);
     styleUtilityButton(oversamplingBtn);
     styleUtilityButton(libraryToggleBtn, juce::Colour(0xff1e3754), juce::Colour(0xffd2e8ff));
+    styleUtilityButton(settingsBtn);
+    settingsBtn.getProperties().set("dropdownArrow", true);
+    settingsBtn.setTooltip(juce::String::fromUTF8 ("Oversampling, posição do PX-1, silenciar a entrada, controles avançados e zerar a pedaleira."));
+    settingsBtn.onClick = [this] { showSettingsMenu(); };
+    addAndMakeVisible(settingsBtn);
 
     auto setRouting = [this](int modeIdx)
     {
@@ -2099,23 +2104,9 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         updateUtilityBarLabels();
     };
 
-    pedalPrevBtn.onClick = [this, setRouting]
-    {
-        constexpr int n = static_cast<int>(BossBD2Sim::PedalRoute::NumPedals);
-        if (lastRoutingMode >= n)
-            setRouting(n - 1);
-        else
-            setRouting((juce::jlimit(0, n - 1, lastRoutingMode) + n - 1) % n);
-    };
+    pedalPrevBtn.onClick = [this, setRouting] { setRouting(nextSoloRouteIndex(-1)); };
 
-    pedalNextBtn.onClick = [this, setRouting]
-    {
-        constexpr int n = static_cast<int>(BossBD2Sim::PedalRoute::NumPedals);
-        if (lastRoutingMode >= n)
-            setRouting(0);
-        else
-            setRouting((juce::jlimit(0, n - 1, lastRoutingMode) + 1) % n);
-    };
+    pedalNextBtn.onClick = [this, setRouting] { setRouting(nextSoloRouteIndex(1)); };
 
     pedalSelectBtn.onClick = [this] { showPedalSelectorMenu(); };
 
@@ -2164,18 +2155,8 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
 
     styleUtilityButton(navPrevPedalBtn, juce::Colour(0x881b2028), juce::Colour(0xffd0dce8));
     styleUtilityButton(navNextPedalBtn, juce::Colour(0x881b2028), juce::Colour(0xffd0dce8));
-    navPrevPedalBtn.onClick = [this, setRouting]
-    {
-        constexpr int n = static_cast<int>(BossBD2Sim::PedalRoute::NumPedals);
-        const int cur   = juce::jlimit(0, n - 1, lastRoutingMode);
-        setRouting((cur + n - 1) % n);
-    };
-    navNextPedalBtn.onClick = [this, setRouting]
-    {
-        constexpr int n = static_cast<int>(BossBD2Sim::PedalRoute::NumPedals);
-        const int cur   = juce::jlimit(0, n - 1, lastRoutingMode);
-        setRouting((cur + 1) % n);
-    };
+    navPrevPedalBtn.onClick = [this, setRouting] { setRouting(nextSoloRouteIndex(-1)); };
+    navNextPedalBtn.onClick = [this, setRouting] { setRouting(nextSoloRouteIndex(1)); };
     addChildComponent(navPrevPedalBtn);
     addChildComponent(navNextPedalBtn);
 
@@ -2379,37 +2360,37 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     addAndMakeVisible(libraryToggleBtn);
 
     // Concise, descriptive tooltips for all top header & Pro Edit controls
-    routeChainBtn.setTooltip(juce::String::fromUTF8 ("Pedalboard (8 Slots) — Exibe os 8 slots em cadeia na ordem do sinal."));
-    ampViewBtn.setTooltip(juce::String::fromUTF8 ("Amplifiers & Cabinets — Abre o painel de amplificadores, gabinetes, IRs e NAM."));
-    pedalPrevBtn.setTooltip(juce::String::fromUTF8 ("Previous Pedal — Seleciona o pedal anterior para visualização solo."));
-    pedalSelectBtn.setTooltip(juce::String::fromUTF8 ("Select Solo Pedal — Abre a lista para visualizar ou montar um pedal específico."));
-    pedalNextBtn.setTooltip(juce::String::fromUTF8 ("Next Pedal — Seleciona o próximo pedal para visualização solo."));
-    proEditToggleBtn.setTooltip(juce::String::fromUTF8 ("Pro Edit — Mostra ou oculta controles extras (Stereo, Tempo Sync e Amp)."));
-    proEditStereoBtn.setTooltip(juce::String::fromUTF8 ("Stereo / Mono — Alterna o processamento de saída entre estéreo e mono."));
-    proEditSyncBtn.setTooltip(juce::String::fromUTF8 ("DAW Tempo Sync — Sincroniza delays e modulações com o BPM do projeto."));
-    proEditSubdivBtn.setTooltip(juce::String::fromUTF8 ("Tempo Subdivision — Define a figura rítmica (1/4, 1/8, etc.) do Tempo Sync."));
-    proEditAmpBtn.setTooltip(juce::String::fromUTF8 ("Open Amps & Cabs — Atalho direto para a tela de amplificadores e gabinetes."));
-    px1PositionBtn.setTooltip(juce::String::fromUTF8 ("PX-1 Position — Alterna o PX-1 entre Pré (antes do drive) e Pós (depois)."));
-    oversamplingBtn.setTooltip(juce::String::fromUTF8 ("Oversampling Quality — Aumenta a taxa interna (4x = mais fiel e menos aliasing; 1x = menor uso de CPU)."));
-    muteLoopbackBtn.setTooltip(juce::String::fromUTF8 ("Input Mute / Loopback — Silencia a entrada ou ativa loopback para evitar microfonia."));
-    libraryToggleBtn.setTooltip(juce::String::fromUTF8 ("Pedal Library — Abre a biblioteca para montar ou trocar pedais nos 8 slots."));
-    presetPrevBtn.setTooltip(juce::String::fromUTF8 ("Previous Preset — Carrega o preset anterior da lista."));
-    presetNameBtn.setTooltip(juce::String::fromUTF8 ("Select Preset — Abre o menu de presets de fábrica e do usuário."));
-    presetNextBtn.setTooltip(juce::String::fromUTF8 ("Next Preset — Carrega o próximo preset da lista."));
-    presetSaveBtn.setTooltip(juce::String::fromUTF8 ("Save Preset — Salva as configurações atuais como um novo preset."));
-    presetMenuBtn.setTooltip(juce::String::fromUTF8 ("Preset Menu — Opções extras de preset (renomear, excluir, importar/exportar)."));
-    cleanResetBtn.setTooltip(juce::String::fromUTF8 ("Clean Reset — Desliga TODOS os pedais, amp, cab, NAM e limpa delays/reverbs instantaneamente."));
-    updateAvailableBtn.setTooltip(juce::String::fromUTF8 ("Nova versão disponível no GitHub — Clique para abrir a página de download."));
-    ampTogglePillBtn.setTooltip(juce::String::fromUTF8 ("Amp Power — Liga ou desliga o estágio de amplificador."));
-    cabTogglePillBtn.setTooltip(juce::String::fromUTF8 ("Quick Cabinet / IR — Liga/desliga o gabinete ou troca o Impulse Response."));
-    fxLoopPillBtn.setTooltip(juce::String::fromUTF8 ("FX Loop — Alterna o envio de efeitos (modulação/delay/reverb) entre Pre e Post Amp."));
-    topBypassBtn.setTooltip(juce::String::fromUTF8 ("Pedal Bypass — Ativa ou coloca em bypass o pedal em foco no modo solo."));
-    outputGainSlider.setTooltip(juce::String::fromUTF8 ("Output Gain — Ajusta o volume final de saída do pedalboard."));
-    trimDownBtn.setTooltip(juce::String::fromUTF8 ("Input Trim - — Reduz o ganho de entrada em passos."));
-    inputTrimSlider.setTooltip(juce::String::fromUTF8 ("Input Trim — Ajusta o nível do sinal da guitarra antes do primeiro pedal."));
-    trimUpBtn.setTooltip(juce::String::fromUTF8 ("Input Trim + — Aumenta o ganho de entrada em passos."));
+    routeChainBtn.setTooltip(juce::String::fromUTF8 ("Mostra os 8 pedais da pedaleira na ordem do sinal."));
+    ampViewBtn.setTooltip(juce::String::fromUTF8 ("Abre o painel de amplificadores, gabinetes, IRs e NAM."));
+    pedalPrevBtn.setTooltip(juce::String::fromUTF8 ("Seleciona o pedal anterior para visualização solo."));
+    pedalSelectBtn.setTooltip(juce::String::fromUTF8 ("Escolhe um dos pedais da pedaleira para ver e editar sozinho."));
+    pedalNextBtn.setTooltip(juce::String::fromUTF8 ("Seleciona o próximo pedal para visualização solo."));
+    proEditToggleBtn.setTooltip(juce::String::fromUTF8 ("Mostra ou oculta controles extras (Stereo, Tempo Sync e Amp)."));
+    proEditStereoBtn.setTooltip(juce::String::fromUTF8 ("Alterna o processamento de saída entre estéreo e mono."));
+    proEditSyncBtn.setTooltip(juce::String::fromUTF8 ("Sincroniza delays e modulações com o BPM do projeto."));
+    proEditSubdivBtn.setTooltip(juce::String::fromUTF8 ("Define a figura rítmica (1/4, 1/8, etc.) do Tempo Sync."));
+    proEditAmpBtn.setTooltip(juce::String::fromUTF8 ("Atalho direto para a tela de amplificadores e gabinetes."));
+    px1PositionBtn.setTooltip(juce::String::fromUTF8 ("Alterna o PX-1 entre Pré (antes do drive) e Pós (depois)."));
+    oversamplingBtn.setTooltip(juce::String::fromUTF8 ("Aumenta a taxa interna (4x = mais fiel e menos aliasing; 1x = menor uso de CPU)."));
+    muteLoopbackBtn.setTooltip(juce::String::fromUTF8 ("Silencia a entrada ou ativa loopback para evitar microfonia."));
+    libraryToggleBtn.setTooltip(juce::String::fromUTF8 ("Abre a biblioteca para adicionar ou trocar pedais nos 8 slots."));
+    presetPrevBtn.setTooltip(juce::String::fromUTF8 ("Carrega o preset anterior da lista."));
+    presetNameBtn.setTooltip(juce::String::fromUTF8 ("Abre o menu de presets de fábrica e do usuário."));
+    presetNextBtn.setTooltip(juce::String::fromUTF8 ("Carrega o próximo preset da lista."));
+    presetSaveBtn.setTooltip(juce::String::fromUTF8 ("Salva as configurações atuais como um novo preset."));
+    presetMenuBtn.setTooltip(juce::String::fromUTF8 ("Opções extras de preset (renomear, excluir, importar/exportar)."));
+    cleanResetBtn.setTooltip(juce::String::fromUTF8 ("Desliga TODOS os pedais, amp, cab, NAM e limpa delays/reverbs instantaneamente."));
+    updateAvailableBtn.setTooltip(juce::String::fromUTF8 ("Clique para abrir a página de download."));
+    ampTogglePillBtn.setTooltip(juce::String::fromUTF8 ("Liga ou desliga o estágio de amplificador."));
+    cabTogglePillBtn.setTooltip(juce::String::fromUTF8 ("Liga/desliga o gabinete ou troca o Impulse Response."));
+    fxLoopPillBtn.setTooltip(juce::String::fromUTF8 ("Alterna o envio de efeitos (modulação/delay/reverb) entre Pre e Post Amp."));
+    topBypassBtn.setTooltip(juce::String::fromUTF8 ("Ativa ou coloca em bypass o pedal em foco no modo solo."));
+    outputGainSlider.setTooltip(juce::String::fromUTF8 ("Ajusta o volume final de saída do pedalboard."));
+    trimDownBtn.setTooltip(juce::String::fromUTF8 ("Reduz o ganho de entrada em passos."));
+    inputTrimSlider.setTooltip(juce::String::fromUTF8 ("Ajusta o nível do sinal da guitarra antes do primeiro pedal."));
+    trimUpBtn.setTooltip(juce::String::fromUTF8 ("Aumenta o ganho de entrada em passos."));
     addChildComponent(muteLoopbackBtn);
-    muteLoopbackBtn.setVisible(BossBD2Sim::StandaloneMuteBridge::isAvailable());
+    muteLoopbackBtn.setVisible(false); // moved into the AJUSTES menu
     {
         static bool sAutoSelectScheduled = false;
         if (!sAutoSelectScheduled && BossBD2Sim::StandaloneMuteBridge::autoSelectExternalInterface != nullptr)
@@ -2485,6 +2466,11 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         if (auto* param = audioProcessor.getAPVTS().getParameter("pedalRouting"))
             param->setValueNotifyingHost(param->convertTo0to1(static_cast<float>(static_cast<int>(BossBD2Sim::PedalRoute::AllChain))));
         setPedalSelectorOpen(false);
+    };
+    pedalSelector.onOpenLibrary = [this]
+    {
+        setPedalSelectorOpen(false);
+        libraryToggleBtn.triggerClick();
     };
     pedalSelector.onPedalSelected = [this](BossBD2Sim::PedalID pid, bool /*isMounted*/)
     {
@@ -3786,7 +3772,7 @@ void BossBD2AudioProcessorEditor::updateMuteLoopbackButton(bool force)
         styleUtilityButton(muteLoopbackBtn,
                            muted ? juce::Colour(0xff4a2a18) : juce::Colour(0xff1b3a29),
                            muted ? juce::Colour(0xffffcf86) : juce::Colour(0xff80ffaa));
-        muteLoopbackBtn.setVisible(true);
+        muteLoopbackBtn.setVisible(false); // moved into the AJUSTES menu
     }
 }
 
@@ -4848,7 +4834,7 @@ void BossBD2AudioProcessorEditor::updatePedalLayoutAndVisibility()
     navPrevPedalBtn.setVisible(!isChain && !hideBoard);
     navNextPedalBtn.setVisible(!isChain && !hideBoard);
     soloHeaderBar.setVisible(!isChain && !hideBoard);
-    proEditToggleBtn.setVisible(isChain);
+    proEditToggleBtn.setVisible(false); // moved into the AJUSTES menu
     if (!isChain && !hideBoard)
         syncSoloHeaderBar();
 
@@ -4916,7 +4902,7 @@ void BossBD2AudioProcessorEditor::updatePedalLayoutAndVisibility()
     footswitchButton.setVisible(showBd2);
 
     // PX-1
-    px1PositionBtn.setVisible(true);
+    px1PositionBtn.setVisible(false); // moved into the AJUSTES menu
     px1Display.setVisible(showPx1);
     px1P1Slider.setVisible(showPx1);
     px1P2Slider.setVisible(showPx1);
@@ -5042,14 +5028,15 @@ void BossBD2AudioProcessorEditor::updatePedalLayoutAndVisibility()
     pedalPrevBtn.setVisible(true);
     pedalSelectBtn.setVisible(true);
     pedalNextBtn.setVisible(true);
-    oversamplingBtn.setVisible(true);
+    oversamplingBtn.setVisible(false); // moved into the AJUSTES menu
+    settingsBtn.setVisible(true);
     libraryToggleBtn.setVisible(true);
     presetPrevBtn.setVisible(true);
     presetNameBtn.setVisible(true);
     presetNextBtn.setVisible(true);
     presetSaveBtn.setVisible(true);
     presetMenuBtn.setVisible(true);
-    cleanResetBtn.setVisible(true);
+    cleanResetBtn.setVisible(false); // moved into the AJUSTES menu
     ampTogglePillBtn.setVisible(false);
     cabTogglePillBtn.setVisible(false);
     fxLoopPillBtn.setVisible(false);
@@ -5547,34 +5534,34 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
             lastRoutingMode = r;
 
             static constexpr const char* kSoloLabels[static_cast<int>(PR::NumPedals)] = {
-                "Solo: TU-3W Tuner",
-                "Solo: XS-1 Shifter",
-                "Solo: CP-1X Comp",
-                "Solo: MO-2 Overtone",
-                "Solo: BP-1W Booster",
-                "Solo: BD-2w Drive",
-                "Solo: PX-1 Plugout",
-                "Solo: CE-2w Chorus",
-                "Solo: DC-2W Dim C",
-                "Solo: RT-2 Rotary",
-                "Solo: DM-2w Delay",
-                "Solo: RV-6 Reverb",
-                "Solo: AC-2 Acoustic",
-                "Solo: BC-1X Bass Comp",
-                "Solo: BB-1X Bass Driver",
-                "Solo: OC-2 Octave",
-                "Solo: GEB-7 Bass EQ",
-                "Solo: CEB-3 Bass Chorus",
-                "Solo: NS-1X Suppressor",
-                "Solo: GE-7 Equalizer",
-                "Solo: IR-2 Amp & Cab",
-                "Solo: OD-1 OverDrive",
-                "Solo: SD-1 Super OD",
-                "Solo: SD-1W Waza OD",
-                "Solo: IR-200 Dual IR",
-                "Solo: NAM-1 Neural Amp"
+                "TU-3W Tuner",
+                "XS-1 Shifter",
+                "CP-1X Comp",
+                "MO-2 Overtone",
+                "BP-1W Booster",
+                "BD-2w Drive",
+                "PX-1 Plugout",
+                "CE-2w Chorus",
+                "DC-2W Dim C",
+                "RT-2 Rotary",
+                "DM-2w Delay",
+                "RV-6 Reverb",
+                "AC-2 Acoustic",
+                "BC-1X Bass Comp",
+                "BB-1X Bass Driver",
+                "OC-2 Octave",
+                "GEB-7 Bass EQ",
+                "CEB-3 Bass Chorus",
+                "NS-1X Suppressor",
+                "GE-7 Equalizer",
+                "IR-2 Amp & Cab",
+                "OD-1 OverDrive",
+                "SD-1 Super OD",
+                "SD-1W Waza OD",
+                "IR-200 Dual IR",
+                "NAM-1 Neural Amp"
             };
-            pedalSelectBtn.setButtonText(isChain ? "Select Pedal..."
+            pedalSelectBtn.setButtonText(isChain ? "Ver um pedal..."
                                                  : kSoloLabels[juce::jlimit(0, static_cast<int>(PR::NumPedals) - 1, r)]);
             styleUtilityButton(pedalSelectBtn,
                                isChain ? juce::Colour(0xff22262e) : juce::Colour(0xff1e3554),
@@ -5683,12 +5670,12 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
         --saveFeedbackTicks;
         if (saveFeedbackTicks == 35 || firstSync)
         {
-            presetSaveBtn.setButtonText("SAVED");
+            presetSaveBtn.setButtonText("SALVO");
             styleUtilityButton(presetSaveBtn, juce::Colour(0xff1f5c39), juce::Colour(0xffc6ffe0));
         }
         else if (saveFeedbackTicks == 0)
         {
-            presetSaveBtn.setButtonText("SAVE");
+            presetSaveBtn.setButtonText("SALVAR");
             styleUtilityButton(presetSaveBtn,
                                dirty ? juce::Colour(0xff7a5216) : juce::Colour(0xff262b33),
                                dirty ? juce::Colour(0xffffe59e) : juce::Colour(0xffc8d0dc));
@@ -5696,7 +5683,7 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
     }
     else if (dirty != lastPresetDirty || firstSync)
     {
-        presetSaveBtn.setButtonText("SAVE");
+        presetSaveBtn.setButtonText("SALVAR");
         styleUtilityButton(presetSaveBtn,
                            dirty ? juce::Colour(0xff7a5216) : juce::Colour(0xff262b33),
                            dirty ? juce::Colour(0xffffe59e) : juce::Colour(0xffc8d0dc));
@@ -6802,9 +6789,6 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
         g.setColour(juce::Colour(0xff262d3c));
         g.drawRoundedRectangle(soloStageRect, 8.0f, 1.0f);
 
-        g.setColour(juce::Colour(0xff5f6b7e));
-        g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 9.5f, juce::Font::bold)));
-        g.drawText("BOSS Effects Pedals", 282, 694, 416, 15, juce::Justification::centred, false);
     }
     if (isChain && !ampViewOpen)
     {
@@ -7278,7 +7262,17 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                     juce::Rectangle<float>(xOffset, yOffset, 440.0f * pedScale, 764.0f * pedScale),
                     juce::RectanglePlacement::stretchToFit);
 
-        drawCheckLed(g, xOffset + ledX * pedScale, yOffset + ledY * pedScale, isBypassed, compactLed, activeLedCol, pedScale);
+        const float ledCx = xOffset + ledX * pedScale;
+        const float ledCy = yOffset + ledY * pedScale;
+        if (isChain && !isBypassed)
+        {
+            juce::ColourGradient ledGlow(activeLedCol.withAlpha(0.75f), ledCx, ledCy,
+                                         activeLedCol.withAlpha(0.0f), ledCx + 13.0f, ledCy, true);
+            g.setGradientFill(ledGlow);
+            g.fillEllipse(ledCx - 13.0f, ledCy - 13.0f, 26.0f, 26.0f);
+        }
+        // In the board the cards are small, so give the LED a readable minimum size.
+        drawCheckLed(g, ledCx, ledCy, isBypassed, compactLed, activeLedCol, isChain ? std::max(pedScale, 0.72f) : pedScale);
         g.setColour(juce::Colours::white);
     };
 
@@ -7643,6 +7637,22 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                 if (id != PID::Empty)
                 {
                     const auto orig = slotPedalOrigin(s);
+                    if (isPedalActive(id))
+                    {
+                        // Soft halo in the pedal's own colour so "on" reads from across the room.
+                        const juce::Rectangle<float> card(orig.x + 12.0f * pedScale, orig.y + 66.0f * pedScale,
+                                                          416.0f * pedScale, 678.0f * pedScale);
+                        const auto* meta = BossBD2Sim::getPedalMetadata(id);
+                        const juce::Colour glow = meta != nullptr ? juce::Colour(meta->accentArgb) : juce::Colour(0xffff3a2f);
+                        for (int ring = 4; ring >= 1; --ring)
+                        {
+                            const float grow = 3.0f * static_cast<float>(ring);
+                            g.setColour(glow.withAlpha(0.085f + 0.02f * static_cast<float>(4 - ring)));
+                            g.fillRoundedRectangle(card.expanded(grow), 10.0f + grow);
+                        }
+                        g.setColour(glow.withAlpha(0.85f));
+                        g.drawRoundedRectangle(card.expanded(2.5f), 11.5f, 1.6f);
+                    }
                     drawPedalById(id, orig.x, orig.y);
                 }
             }
@@ -7669,76 +7679,6 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                 g.setColour(accent.withAlpha(0.26f));
                 g.drawRoundedRectangle(stageRect, 14.0f, 1.2f);
 
-                // Left minimalist spec panel (Roland Cloud solo view style)
-                const juce::Rectangle<float> leftCard(94.0f, 168.0f, 174.0f, 238.0f);
-                g.setColour(juce::Colour(0x9912161e));
-                g.fillRoundedRectangle(leftCard, 10.0f);
-                g.setColour(accent.withAlpha(0.35f));
-                g.drawRoundedRectangle(leftCard, 10.0f, 1.0f);
-
-                // Category pill
-                const juce::Rectangle<float> catPill(leftCard.getX() + 14.0f, leftCard.getY() + 14.0f, 112.0f, 18.0f);
-                g.setColour(accent.withAlpha(0.22f));
-                g.fillRoundedRectangle(catPill, 9.0f);
-                g.setColour(accent.brighter(0.35f));
-                g.setFont(juce::Font(juce::FontOptions(8.6f).withStyle("Bold")));
-                g.drawFittedText(meta->category, catPill.toNearestInt(), juce::Justification::centred, 1, 0.85f);
-
-                // Pedal Short Name + Full Name
-                g.setColour(juce::Colours::white);
-                g.setFont(juce::Font(juce::FontOptions(22.0f).withStyle("Bold")));
-                g.drawFittedText(meta->shortName,
-                                 juce::Rectangle<int>(static_cast<int>(leftCard.getX() + 14.0f),
-                                                      static_cast<int>(leftCard.getY() + 40.0f),
-                                                      static_cast<int>(leftCard.getWidth() - 28.0f), 26),
-                                 juce::Justification::centredLeft, 1, 0.85f);
-
-                g.setColour(juce::Colour(0xffc9d3e0));
-                g.setFont(juce::Font(juce::FontOptions(11.0f).withStyle("Bold")));
-                g.drawFittedText(meta->subtitle,
-                                 juce::Rectangle<int>(static_cast<int>(leftCard.getX() + 14.0f),
-                                                      static_cast<int>(leftCard.getY() + 68.0f),
-                                                      static_cast<int>(leftCard.getWidth() - 28.0f), 28),
-                                 juce::Justification::topLeft, 2, 0.85f);
-
-                g.setColour(juce::Colour(0x28ffffff));
-                g.fillRect(leftCard.getX() + 14.0f, leftCard.getY() + 104.0f, leftCard.getWidth() - 28.0f, 1.0f);
-
-                g.setColour(juce::Colour(0xff9aa6b8));
-                g.setFont(juce::Font(juce::FontOptions(10.0f)));
-                g.drawFittedText(meta->chainRole,
-                                 juce::Rectangle<int>(static_cast<int>(leftCard.getX() + 14.0f),
-                                                      static_cast<int>(leftCard.getY() + 114.0f),
-                                                      static_cast<int>(leftCard.getWidth() - 28.0f), 112),
-                                 juce::Justification::topLeft, 6, 0.88f);
-
-                // Right minimalist status & quick-tip card
-                const juce::Rectangle<float> rightCard(712.0f, 168.0f, 174.0f, 146.0f);
-                g.setColour(juce::Colour(0x9912161e));
-                g.fillRoundedRectangle(rightCard, 10.0f);
-                g.setColour(accent.withAlpha(0.35f));
-                g.drawRoundedRectangle(rightCard, 10.0f, 1.0f);
-
-                const int mountedSlot = audioProcessor.getPresetManager().findPedalSlot(soloId);
-                g.setColour(juce::Colour(0xff8e9bad));
-                g.setFont(juce::Font(juce::FontOptions(8.6f).withStyle("Bold")));
-                g.drawText("SOLO VIEW", static_cast<int>(rightCard.getX() + 14.0f), static_cast<int>(rightCard.getY() + 14.0f), 120, 14, juce::Justification::centredLeft, false);
-
-                g.setColour(mountedSlot >= 0 ? juce::Colour(0xff5ce69a) : juce::Colour(0xff9cb4d0));
-                g.setFont(juce::Font(juce::FontOptions(11.2f).withStyle("Bold")));
-                g.drawText(mountedSlot >= 0 ? ("BOARD SLOT " + juce::String(mountedSlot + 1)) : "SOLO PREVIEW",
-                           static_cast<int>(rightCard.getX() + 14.0f), static_cast<int>(rightCard.getY() + 34.0f), 146, 18, juce::Justification::centredLeft, false);
-
-                g.setColour(juce::Colour(0x28ffffff));
-                g.fillRect(rightCard.getX() + 14.0f, rightCard.getY() + 62.0f, rightCard.getWidth() - 28.0f, 1.0f);
-
-                g.setColour(juce::Colour(0xff9aa6b8));
-                g.setFont(juce::Font(juce::FontOptions(9.8f)));
-                g.drawFittedText("SPACE: Toggle Bypass\nDouble-Click: Reset Knob\n< / >: Switch Pedal",
-                                 juce::Rectangle<int>(static_cast<int>(rightCard.getX() + 14.0f),
-                                                      static_cast<int>(rightCard.getY() + 74.0f),
-                                                      static_cast<int>(rightCard.getWidth() - 28.0f), 62),
-                                 juce::Justification::topLeft, 4, 0.90f);
             }
 
             drawPedalById(soloId, singleX, singleOriginY);
@@ -7824,7 +7764,7 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
         g.drawRoundedRectangle(presetWell, 6.0f, 1.0f);
 
         // Row 2 Center: Sleek Recessed Logic Pro IN/OUT Meter Well (x = 462..600)
-        const juce::Rectangle<float> meterWell(462.0f, 44.0f, 138.0f, 26.0f);
+        const juce::Rectangle<float> meterWell(338.0f, 44.0f, 262.0f, 26.0f);
         g.setColour(juce::Colour(0xff101318));
         g.fillRoundedRectangle(meterWell, 6.0f);
         g.setColour(juce::Colour(0xff2b313d));
@@ -7837,23 +7777,23 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
 
             g.setColour(juce::Colour(0xff7f8a9c));
             g.setFont(juce::Font(juce::FontOptions(8.0f).withStyle("Bold")));
-            g.drawText(label, 468, juce::roundToInt(y), 20, 11, juce::Justification::centredLeft, false);
+            g.drawText(label, 346, juce::roundToInt(y), 26, 11, juce::Justification::centredLeft, false);
 
-            const float barX = 490.0f;
-            const float barW = 72.0f;
-            const float barY = y + 2.0f;
-            const float barH = 7.0f;
+            const float barX = 372.0f;
+            const float barW = 172.0f;
+            const float barY = y + 1.0f;
+            const float barH = 9.0f;
             g.setColour(juce::Colour(0xff191e26));
             g.fillRoundedRectangle(barX, barY, barW, barH, 2.0f);
 
-            constexpr int kSegs = 14;
+            constexpr int kSegs = 28;
             const float segW    = (barW - 4.0f) / static_cast<float>(kSegs);
             const int litSegs   = juce::roundToInt(norm * static_cast<float>(kSegs));
             for (int s = 0; s < kSegs; ++s)
             {
                 const bool lit = (s < litSegs);
-                juce::Colour col = (s >= 12) ? juce::Colour(0xffff453a)
-                                 : (s >= 9)  ? juce::Colour(0xffffd60a)
+                juce::Colour col = (s >= 25) ? juce::Colour(0xffff453a)
+                                 : (s >= 19) ? juce::Colour(0xffffd60a)
                                              : juce::Colour(0xff30d158);
                 g.setColour(lit ? col : col.withAlpha(0.14f));
                 g.fillRoundedRectangle(barX + 2.0f + static_cast<float>(s) * segW + 0.5f,
@@ -7862,11 +7802,11 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
 
             const juce::String dbStr = (db <= -59.5f) ? "-inf" : (juce::String(db, 1));
             g.setColour(db > -1.0f ? juce::Colour(0xffff6961) : juce::Colour(0xff9aa6b8));
-            g.setFont(juce::Font(juce::FontOptions(7.8f).withStyle("Bold")));
-            g.drawText(dbStr, 565, juce::roundToInt(y), 32, 11, juce::Justification::centredLeft, false);
+            g.setFont(juce::Font(juce::FontOptions(8.6f).withStyle("Bold")));
+            g.drawText(dbStr, 548, juce::roundToInt(y), 48, 11, juce::Justification::centredRight, false);
         };
-        drawHeaderMeter("IN",  45.5f, footerInLevel);
-        drawHeaderMeter("OUT", 57.5f, footerOutLevel);
+        drawHeaderMeter("IN",  45.0f, footerInLevel);
+        drawHeaderMeter("OUT", 58.0f, footerOutLevel);
 
         // Row 2 Right: Compact OUT Gain Pill (x = 610..722)
         const juce::Rectangle<float> outPill(610.0f, 44.0f, 112.0f, 26.0f);
@@ -7909,8 +7849,9 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
 
         g.setColour(activeCount > 0 ? juce::Colour(0xffd6f7e3) : juce::Colour(0xff9aa4b2));
         g.setFont(juce::Font(juce::FontOptions(10.2f).withStyle("Bold")));
-        g.drawText(juce::String(activeCount) + " / 8 ON",
-                   juce::Rectangle<int>(static_cast<int>(activeBadge.getX()) + 22, 44, 56, 26),
+        g.setFont(juce::Font(juce::FontOptions(9.6f).withStyle("Bold")));
+        g.drawText(juce::String(activeCount) + "/8 ATIVOS",
+                   juce::Rectangle<int>(static_cast<int>(activeBadge.getX()) + 21, 44, 60, 26),
                    juce::Justification::centredLeft, false);
     }
 }
@@ -7920,6 +7861,28 @@ void BossBD2AudioProcessorEditor::paintOverChildren(juce::Graphics& g)
     g.addTransform(juce::AffineTransform::scale(std::max(0.5f, static_cast<float>(getWidth()) / 980.0f)));
     constexpr int kLogicalW = 980;
     constexpr int kLogicalH = 720;
+
+    // Board view: dim the pedals that are switched off (drawn over their knobs too), so the
+    // ones that are actually sounding stand out at a glance.
+    const bool boardVisible = (lastRoutingMode == static_cast<int>(BossBD2Sim::PedalRoute::AllChain))
+                              && !ampViewOpen && !pedalSelectorOpen && !libraryOpen;
+    if (boardVisible)
+    {
+        constexpr float s = 0.43f;
+        const auto& slots = lastSlotIds;
+        for (int slot = 0; slot < BossBD2Sim::kNumModularSlots; ++slot)
+        {
+            const auto id = slots[static_cast<std::size_t>(slot)];
+            if (id == BossBD2Sim::PedalID::Empty || isPedalActive(id))
+                continue;
+            const auto r = getModularSlotRect(slot);
+            const juce::Rectangle<float> card(static_cast<float>(r.getCentreX()) - 208.0f * s,
+                                              static_cast<float>(r.getY()),
+                                              416.0f * s, 678.0f * s);
+            g.setColour(juce::Colour(0x9a0e1116));
+            g.fillRoundedRectangle(card, 24.0f * s);
+        }
+    }
 
     if (dragHoverSlot >= 0 && dragHoverSlot < BossBD2Sim::kNumModularSlots)
     {
@@ -7997,7 +7960,7 @@ void BossBD2AudioProcessorEditor::paintOverChildren(juce::Graphics& g)
             const int ty = juce::roundToInt(balY + 14.0f);
             g.setColour(juce::Colour(meta->accentArgb).withAlpha(ease));
             g.setFont(juce::Font(juce::FontOptions(10.8f).withStyle("Bold")));
-            g.drawText(meta->category, tx, ty, tw, 15, juce::Justification::centredLeft, false);
+            g.drawText(juce::String::fromUTF8 (BossBD2Sim::categoryDisplayName (meta->category)), tx, ty, tw, 15, juce::Justification::centredLeft, false);
 
             g.setColour(juce::Colour(0xfff4f7fc).withAlpha(ease));
             g.setFont(juce::Font(juce::FontOptions(15.5f).withStyle("Bold")));
@@ -8009,7 +7972,7 @@ void BossBD2AudioProcessorEditor::paintOverChildren(juce::Graphics& g)
 
             g.setColour(juce::Colour(0xff78879b).withAlpha(ease));
             g.setFont(juce::Font(juce::FontOptions(10.0f).withStyle("Bold")));
-            g.drawText("Click or drag onto any board slot", tx, ty + 166, tw, 16, juce::Justification::centredLeft, false);
+            g.drawText("Clique ou arraste para um slot da pedaleira", tx, ty + 166, tw, 16, juce::Justification::centredLeft, false);
         }
     }
 
@@ -8066,7 +8029,7 @@ void BossBD2AudioProcessorEditor::paintOverChildren(juce::Graphics& g)
             const int ty = juce::roundToInt(balY + 14.0f);
             g.setColour(juce::Colour(meta->accentArgb).withAlpha(ease));
             g.setFont(juce::Font(juce::FontOptions(10.8f).withStyle("Bold")));
-            g.drawText(meta->category, tx, ty, tw, 15, juce::Justification::centredLeft, false);
+            g.drawText(juce::String::fromUTF8 (BossBD2Sim::categoryDisplayName (meta->category)), tx, ty, tw, 15, juce::Justification::centredLeft, false);
 
             g.setColour(juce::Colour(0xfff4f7fc).withAlpha(ease));
             g.setFont(juce::Font(juce::FontOptions(15.5f).withStyle("Bold")));
@@ -8078,23 +8041,8 @@ void BossBD2AudioProcessorEditor::paintOverChildren(juce::Graphics& g)
 
             g.setColour(juce::Colour(0xff78879b).withAlpha(ease));
             g.setFont(juce::Font(juce::FontOptions(10.0f).withStyle("Bold")));
-            g.drawText("Click to open pedal in Solo view", tx, ty + 166, tw, 16, juce::Justification::centredLeft, false);
+            g.drawText("Clique para ver e editar este pedal sozinho", tx, ty + 166, tw, 16, juce::Justification::centredLeft, false);
         }
-    }
-
-    // Permanent subtle version badge in the bottom-right corner frame (clear of Solo center column)
-    {
-        const juce::String verBadge = juce::String(JucePlugin_Name) + "  v" + juce::String(JucePlugin_VersionString);
-        const juce::Rectangle<float> badgeRect(static_cast<float>(kLogicalW - 216),
-                                               static_cast<float>(kLogicalH - 20),
-                                               204.0f, 16.0f);
-        g.setColour(juce::Colour(0xb80d1015));
-        g.fillRoundedRectangle(badgeRect, 4.0f);
-        g.setColour(juce::Colour(0x445a6778));
-        g.drawRoundedRectangle(badgeRect, 4.0f, 0.8f);
-        g.setColour(juce::Colour(0xff9aa6b8));
-        g.setFont(juce::Font(juce::FontOptions(9.8f).withStyle("Bold")));
-        g.drawText(verBadge, badgeRect.toNearestInt(), juce::Justification::centred, false);
     }
 
     // Non-blocking startup version banner overlay (~2.5 s visible + ~0.5 s fade-out, click-to-dismiss)
@@ -8158,20 +8106,14 @@ void BossBD2AudioProcessorEditor::resized()
     pedalNextBtn.setBounds(334, 7, 22, 24);
     topBypassBtn.setBounds(0, 0, 0, 0);
     namQuickBtn.setBounds(0, 0, 0, 0);
-    proEditToggleBtn.setBounds(372, 7, 88, 24);
-
+    // Retired from the bar: these now live in the AJUSTES menu (showSettingsMenu).
+    proEditToggleBtn.setBounds(0, 0, 0, 0);
+    px1PositionBtn.setBounds(0, 0, 0, 0);
+    oversamplingBtn.setBounds(0, 0, 0, 0);
+    muteLoopbackBtn.setBounds(0, 0, 0, 0);
     if (hasMuteBtn)
-    {
-        px1PositionBtn.setBounds(606, 7, 82, 24);
-        oversamplingBtn.setBounds(694, 7, 58, 24);
-        muteLoopbackBtn.setBounds(758, 7, 86, 24);
         updateMuteLoopbackButton(false);
-    }
-    else
-    {
-        px1PositionBtn.setBounds(694, 7, 82, 24);
-        oversamplingBtn.setBounds(782, 7, 58, 24);
-    }
+    settingsBtn.setBounds(752, 7, 92, 24);
     libraryToggleBtn.setBounds(852, 7, 116, 24);
 
     // Row 2 (38..76 px): LCD Preset Strip + Quick CAB + Meters + OUT Gain + IN Trim + Active
@@ -8180,7 +8122,7 @@ void BossBD2AudioProcessorEditor::resized()
     presetNextBtn.setBounds(233, 45, 20, 24);
     presetSaveBtn.setBounds(257, 45, 44, 24);
     presetMenuBtn.setBounds(303, 45, 22, 24);
-    cleanResetBtn.setBounds(331, 45, 58, 24);
+    cleanResetBtn.setBounds(0, 0, 0, 0);
     updateAvailableBtn.setBounds(kLogicalW - 216, kLogicalH - 46, 204, 22);
 
     ampTogglePillBtn.setBounds(0, 0, 0, 0);
@@ -8192,9 +8134,9 @@ void BossBD2AudioProcessorEditor::resized()
     inputTrimSlider.setBounds(762, 45, 84, 24);
     trimUpBtn.setBounds(849, 45, 24, 24);
 
-    navPrevPedalBtn.setBounds(216, 396, 44, 64);
-    navNextPedalBtn.setBounds(720, 396, 44, 64);
-    soloHeaderBar.setBounds(282, 80, 416, 114);
+    navPrevPedalBtn.setBounds(216, 410, 44, 64);
+    navNextPedalBtn.setBounds(720, 410, 44, 64);
+    soloHeaderBar.setBounds(282, 80, 416, 102);
 
     ampCabPanel.setBounds(0, 76, kLogicalW, kLogicalH - 76);
 
@@ -8206,7 +8148,7 @@ void BossBD2AudioProcessorEditor::resized()
         slotHoverBars[static_cast<std::size_t>(s)]->setBounds(rect.getCentreX() - 48, rect.getY() - 3, 96, 22);
     }
     libraryDrawer.setBounds(kLogicalW - 260, 76, 260, kLogicalH - 76);
-    pedalSelector.setBounds(186, 38, 320, 636);
+    pedalSelector.setBounds(110, 38, 320, 540);
 
     const bool showProBar = proEditOpen && !ampViewOpen && !pedalSelectorOpen;
     proEditBar.setVisible(showProBar);
@@ -8693,6 +8635,119 @@ void BossBD2AudioProcessorEditor::performRedo()
     }
     syncSoloHeaderBar();
     repaint();
+}
+
+bool BossBD2AudioProcessorEditor::isPedalActive(BossBD2Sim::PedalID id) const
+{
+    const auto* meta = BossBD2Sim::getPedalMetadata(id);
+    if (meta == nullptr)
+        return false;
+    if (const auto* p = audioProcessor.getAPVTS().getRawParameterValue(meta->bypassParamId))
+    {
+        const float v = p->load(std::memory_order_relaxed);
+        return (id == BossBD2Sim::PedalID::NAM) ? (v >= 0.5f) : (v < 0.5f);
+    }
+    return false;
+}
+
+int BossBD2AudioProcessorEditor::nextSoloRouteIndex(int delta) const
+{
+    // Step through the pedals that are on the board, in signal order. Falls back to the
+    // whole catalog when the board is empty.
+    constexpr int n = static_cast<int>(BossBD2Sim::PedalRoute::NumPedals);
+    std::vector<int> mounted;
+    for (const auto id : audioProcessor.getPresetManager().getCurrentSlots())
+    {
+        const int r = BossBD2Sim::pedalIdToRouteIndex(id);
+        if (r >= 0 && r < n && std::find(mounted.begin(), mounted.end(), r) == mounted.end())
+            mounted.push_back(r);
+    }
+
+    if (mounted.empty())
+    {
+        if (lastRoutingMode < 0 || lastRoutingMode >= n)
+            return delta > 0 ? 0 : n - 1;
+        return (lastRoutingMode + n + (delta > 0 ? 1 : -1)) % n;
+    }
+
+    const auto it = std::find(mounted.begin(), mounted.end(), lastRoutingMode);
+    if (it == mounted.end())
+        return delta > 0 ? mounted.front() : mounted.back();
+
+    const int count = static_cast<int>(mounted.size());
+    const int pos   = static_cast<int>(std::distance(mounted.begin(), it));
+    return mounted[static_cast<std::size_t>((pos + count + (delta > 0 ? 1 : -1)) % count)];
+}
+
+void BossBD2AudioProcessorEditor::showSettingsMenu()
+{
+    auto& apvts = audioProcessor.getAPVTS();
+
+    int osIdx = 2;
+    if (const auto* osP = apvts.getRawParameterValue("oversamplingMode"))
+        osIdx = juce::jlimit(0, 2, juce::roundToInt(osP->load(std::memory_order_relaxed)));
+
+    bool px1Post = true;
+    if (const auto* pxP = apvts.getRawParameterValue("px1_position"))
+        px1Post = pxP->load(std::memory_order_relaxed) >= 0.5f;
+
+    juce::PopupMenu osMenu;
+    osMenu.addItem(10, juce::String::fromUTF8 ("1× (menos CPU)"), true, osIdx == 0);
+    osMenu.addItem(11, juce::String::fromUTF8 ("2×"), true, osIdx == 1);
+    osMenu.addItem(12, juce::String::fromUTF8 ("4× (mais fiel, menos aliasing)"), true, osIdx == 2);
+
+    juce::PopupMenu pxMenu;
+    pxMenu.addItem(20, "Antes do drive (BD-2W)", true, !px1Post);
+    pxMenu.addItem(21, "Depois do drive (BD-2W)", true, px1Post);
+
+    juce::PopupMenu menu;
+    menu.addSectionHeader("AJUSTES");
+    menu.addSubMenu(juce::String::fromUTF8 ("Oversampling: ") + juce::String(osIdx == 0 ? 1 : (osIdx == 1 ? 2 : 4)) + juce::String::fromUTF8 ("×"), osMenu);
+    menu.addSubMenu(juce::String::fromUTF8 ("Posição do PX-1: ") + (px1Post ? "depois do drive" : "antes do drive"), pxMenu);
+    if (BossBD2Sim::StandaloneMuteBridge::isAvailable())
+        menu.addItem(30, "Silenciar a entrada (evita microfonia)", true, BossBD2Sim::StandaloneMuteBridge::getMuted());
+    menu.addItem(40, juce::String::fromUTF8 ("Controles avançados (Pro Edit: estéreo, sync, amp)"), true, proEditOpen);
+    menu.addSeparator();
+    menu.addItem(50, "Zerar a pedaleira (desliga todos os pedais)");
+    menu.addItem(60, juce::String::fromUTF8 ("Verificar atualizações..."));
+
+    juce::Component::SafePointer<BossBD2AudioProcessorEditor> safeThis(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(settingsBtn),
+                       [safeThis, px1Post](int choice)
+                       {
+                           if (safeThis == nullptr || choice == 0)
+                               return;
+                           auto& tree = safeThis->audioProcessor.getAPVTS();
+                           if (choice >= 10 && choice <= 12)
+                           {
+                               if (auto* param = tree.getParameter("oversamplingMode"))
+                                   param->setValueNotifyingHost(param->convertTo0to1(static_cast<float>(choice - 10)));
+                           }
+                           else if ((choice == 20 && px1Post) || (choice == 21 && !px1Post))
+                           {
+                               if (safeThis->px1PositionBtn.onClick)
+                                   safeThis->px1PositionBtn.onClick();
+                           }
+                           else if (choice == 30)
+                           {
+                               if (safeThis->muteLoopbackBtn.onClick)
+                                   safeThis->muteLoopbackBtn.onClick();
+                           }
+                           else if (choice == 40)
+                           {
+                               if (safeThis->proEditToggleBtn.onClick)
+                                   safeThis->proEditToggleBtn.onClick();
+                           }
+                           else if (choice == 50)
+                           {
+                               if (safeThis->cleanResetBtn.onClick)
+                                   safeThis->cleanResetBtn.onClick();
+                           }
+                           else if (choice == 60)
+                           {
+                               safeThis->triggerUpdateCheck(true);
+                           }
+                       });
 }
 
 void BossBD2AudioProcessorEditor::showSoloHeaderMenu()

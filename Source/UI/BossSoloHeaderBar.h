@@ -190,10 +190,6 @@ public:
         g.setColour(juce::Colour(0xff252c3b));
         g.drawRoundedRectangle(lcd, 3.0f, 1.0f);
 
-        const float divY = lcd.getY() + 36.0f;
-        g.setColour(juce::Colour(0xff1c222e));
-        g.drawHorizontalLine(juce::roundToInt(divY), lcd.getX() + 4.0f, lcd.getRight() - 4.0f);
-
         HandelFont::drawText(g, pedalModel,
                              lcd.getX() + 9.0f, lcd.getY() + 4.0f, 13.5f,
                              juce::Colour(0xfff4f7fc), juce::Justification::centredLeft,
@@ -203,66 +199,31 @@ public:
                              lcd.getX() + 9.0f, lcd.getY() + 20.5f, 10.8f,
                              juce::Colour(0xffced6e5), juce::Justification::centredLeft,
                              lcd.getWidth() - 32.0f);
-
-        g.setColour(juce::Colour(0xffcfd8e8));
-        g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 9.8f, juce::Font::bold)));
-        g.drawText(presetText,
-                   juce::roundToInt(lcd.getX() + 9.0f), juce::roundToInt(divY + 2.0f),
-                   juce::roundToInt(lcd.getWidth() - 30.0f), 16,
-                   juce::Justification::centredLeft, true);
-
-        // 4. IN / OUT labels + live mint-green meters
-        g.setColour(juce::Colour(0xff9aa5b8));
-        g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 8.8f, juce::Font::bold)));
-        g.drawText("IN",  10, 92, 18, 14, juce::Justification::centredLeft, false);
-        g.drawText("OUT", 164, 92, 26, 14, juce::Justification::centredLeft, false);
-
-        auto drawMeter = [&](juce::Rectangle<float> r, float norm)
-        {
-            g.setColour(juce::Colour(0xff090b10));
-            g.fillRoundedRectangle(r, 2.0f);
-            g.setColour(juce::Colour(0xff232a38));
-            g.drawRoundedRectangle(r, 2.0f, 0.8f);
-
-            const float fillW = (r.getWidth() - 2.0f) * juce::jlimit(0.0f, 1.0f, norm);
-            if (fillW > 1.0f)
-            {
-                const juce::Colour barCol = (norm > 0.92f) ? juce::Colour(0xffff5252)
-                                                           : juce::Colour(0xff2be8b5);
-                g.setColour(barCol);
-                g.fillRoundedRectangle(r.getX() + 1.0f, r.getY() + 1.0f, fillW, r.getHeight() - 2.0f, 1.5f);
-            }
-        };
-
-        drawMeter(inMeterRect.toFloat(),  inMeterNorm);
-        drawMeter(outMeterRect.toFloat(), outMeterNorm);
     }
 
     void resized() override
     {
+        // Preset name and IN/OUT are already in the top bar, so this header only carries
+        // what belongs to the pedal: its name, A/B compare, undo/redo and Pro Edit.
         const int w = getWidth();
         const int rightColW = 76;
         const int rightX = w - rightColW - 10;
         const int lcdW = rightX - 18;
 
-        lcdRect            = { 10, 24, lcdW, 56 };
-        pedalTitleHitRect  = { 10, 24, lcdW - 22, 36 };
-        presetTitleHitRect = { 10, 60, lcdW - 22, 20 };
+        lcdRect            = { 10, 26, lcdW, 40 };
+        pedalTitleHitRect  = { 10, 26, lcdW - 22, 40 };
+        presetTitleHitRect = {};
 
-        pedalUpBtn.setBounds(lcdRect.getRight() - 20, lcdRect.getY() + 3, 18, 15);
-        pedalDownBtn.setBounds(lcdRect.getRight() - 20, lcdRect.getY() + 19, 18, 15);
-        presetUpBtn.setBounds(lcdRect.getRight() - 18, lcdRect.getY() + 37, 16, 9);
-        presetDownBtn.setBounds(lcdRect.getRight() - 18, lcdRect.getY() + 46, 16, 9);
+        pedalUpBtn.setBounds(lcdRect.getRight() - 20, lcdRect.getY() + 3, 18, 16);
+        pedalDownBtn.setBounds(lcdRect.getRight() - 20, lcdRect.getY() + 21, 18, 16);
+        presetUpBtn.setBounds(0, 0, 0, 0);
+        presetDownBtn.setBounds(0, 0, 0, 0);
+        inKnob.setBounds(0, 0, 0, 0);
+        outKnob.setBounds(0, 0, 0, 0);
+        inMeterRect = {};
+        outMeterRect = {};
+        meterStripBounds = {};
 
-        // IN / OUT knobs & meters row (y = 86..110)
-        inKnob.setBounds(28, 87, 24, 24);
-        inMeterRect = { 56, 96, 98, 6 };
-
-        outKnob.setBounds(190, 87, 24, 24);
-        outMeterRect = { 218, 96, lcdRect.getRight() - 218, 6 };
-        meterStripBounds = { 54, 92, lcdRect.getRight() - 52, 14 };
-
-        // Right 5-row tactile button stack (exact Roland Cloud layout, dark-slate integrated palette)
         const int halfW = (rightColW - 2) / 2;
         menuBtn.setBounds(rightX, 6, rightColW, 17);
         copyAbBtn.setBounds(rightX, 25, rightColW, 17);
@@ -270,7 +231,7 @@ public:
         slotBBtn.setBounds(rightX + halfW + 2, 44, rightColW - halfW - 2, 17);
         undoBtn.setBounds(rightX, 63, halfW, 17);
         redoBtn.setBounds(rightX + halfW + 2, 63, rightColW - halfW - 2, 17);
-        proEditBtn.setBounds(rightX, 88, rightColW, 21);
+        proEditBtn.setBounds(rightX, 82, rightColW, 17);
     }
 
 private:

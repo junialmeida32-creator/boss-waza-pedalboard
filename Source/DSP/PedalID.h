@@ -169,6 +169,31 @@ inline constexpr const PedalMetadata* getPedalMetadata(PedalID id) noexcept
     return nullptr;
 }
 
+// Portuguese display label (UTF-8) for a catalog category. The catalog keeps the
+// English keys because presets and layout code match on them.
+inline constexpr const char* categoryDisplayName(const char* category) noexcept
+{
+    constexpr struct { const char* key; const char* label; } kMap[] = {
+        { "UTILITY & PITCH", "UTILIT\xC3\x81RIOS E PITCH" },
+        { "ACOUSTIC",        "VIOL\xC3\x83O" },
+        { "BASS",            "BAIXO" },
+        { "DYNAMICS",        "DIN\xC3\x82MICA" },
+        { "DRIVE",           "DRIVE" },
+        { "MODULATION",      "MODULA\xC3\x87\xC3\x83O" },
+        { "DELAY & REVERB",  "DELAY E REVERB" },
+        { "AMP & CAB",       "AMP E GABINETE" },
+    };
+    for (const auto& e : kMap)
+    {
+        const char* a = e.key;
+        const char* b = category;
+        while (*a != 0 && *a == *b) { ++a; ++b; }
+        if (*a == 0 && *b == 0)
+            return e.label;
+    }
+    return category;
+}
+
 inline constexpr int pedalIdToRouteIndex(PedalID id) noexcept
 {
     const int idx = static_cast<int>(id) - 1;
