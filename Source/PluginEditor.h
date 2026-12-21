@@ -258,7 +258,7 @@ private:
     void closeQuickEditor();
     // One board size while the editor is open, whatever pedal it shows, so the board never
     // jumps when switching pedals, opening the library or replacing a pedal.
-    [[nodiscard]] float boardPedalScale() const noexcept { return quickEditorOpen ? 0.277f : 0.43f; }
+    [[nodiscard]] float boardPedalScale() const noexcept { return quickEditorOpen ? 0.25f : 0.38f; }
     int quickEditorSlot = -1; // board slot of the pedal in the editor; follows a replacement
 
     // Top header - Row 2 (40 px): Presets v2 + Quick AMP/CAB/FX LOOP pills + Trim

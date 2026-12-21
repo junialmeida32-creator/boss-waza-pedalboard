@@ -3818,16 +3818,16 @@ juce::Rectangle<int> BossBD2AudioProcessorEditor::getModularSlotRect(int slotInd
     const int s   = juce::jlimit(0, BossBD2Sim::kNumModularSlots - 1, slotIndex);
     const int row = (s < 4) ? 0 : 1;
     const int col = s % 4;                        // L -> R visual & shortcut flow (Slot 1..4 top, 5..8 bottom)
+    // The pedals sit inside a pedalboard case, with foam to spare around them, so they are
+    // a little smaller than the board area. Columns stay put whether the editor is open or not.
+    const int centreX = 196 + col * 196;
     if (quickEditorOpen)
     {
-        // Smaller board above the docked quick editor (pedal scale 0.277).
-        const int w = 122, h = 188;
-        const int centreX = 163 + col * 218;
-        return { centreX - w / 2, (row == 0) ? 84 : 84 + h + 10, w, h };
+        const int w = 110, h = 170; // pedal scale 0.25, above the docked quick editor
+        return { centreX - w / 2, (row == 0) ? 114 : 114 + h + 8, w, h };
     }
-    const int x   = 68 + col * 218;               // 190 px slot centered over 179 px full-bleed Pinterest card
-    const int y   = (row == 0) ? 94 : 406;        // 292 px card + 20 px row gap
-    return { x, y, 190, 292 };
+    const int w = 167, h = 258;     // pedal scale 0.38
+    return { centreX - w / 2, (row == 0) ? 136 : 136 + h + 16, w, h };
 }
 
 int BossBD2AudioProcessorEditor::findSlotAtPoint(juce::Point<int> pt) const noexcept
@@ -6923,85 +6923,123 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
     {
         const float r0JackY = slotPedalOrigin(0).y + 348.0f * pedScale;
         const float r1JackY = slotPedalOrigin(4).y + 348.0f * pedScale;
-        const float k       = std::max(0.85f, pedScale / 0.43f); // cable and plug size follow the pedal size, readable when small
+        const float k       = std::max(0.85f, pedScale / 0.38f); // cable and plug size follow the pedal size, readable when small
 
-        // Pedalboard case (after the BOSS BCB cases): grey moulded frame with a handle,
-        // the bed foam from a photo of the real case, pedals casting shadows on it, jack plates
-        // on the side rails. Lit from the top left; dark enough that lit pedals stay in front.
-        const float caseBottom = quickEditorOpen ? 475.0f : 714.0f;
-        const juce::Rectangle<float> caseOuter(8.0f, 79.0f, 964.0f, caseBottom - 79.0f);
-        const auto foam = caseOuter.reduced(11.0f, 0.0f).withTrimmedTop(6.0f).withTrimmedBottom(7.0f);
+        // Pedalboard case, after the photos of the BOSS BCB cases: a thick grey moulded frame
+        // with a stepped lip, a cut-through carry handle, hinge tabs and feet, the bed foam from a
+        // photo of the real case, jack housings moulded into the side rails, and every pedal
+        // casting a shadow on the foam. Lit from the top left.
+        const bool  compact    = quickEditorOpen;
+        const float boardBot   = compact ? 477.0f : 720.0f;
+        const juce::Rectangle<float> caseOuter(12.0f, compact ? 80.0f : 84.0f, 956.0f, (compact ? 474.0f : 710.0f) - (compact ? 80.0f : 84.0f));
+        const float railTop    = compact ? 16.0f : 24.0f;
+        const float railSide   = 18.0f;
+        const float railBottom = compact ? 10.0f : 16.0f;
+        const auto foam = caseOuter.withTrimmedTop(railTop).withTrimmedBottom(railBottom).reduced(railSide, 0.0f);
         const auto foamTex = juce::ImageCache::getFromMemory(BossBD2Sim::UI::CaseTextures::kFoamJpg,
                                                               BossBD2Sim::UI::CaseTextures::kFoamJpgSize);
+        const juce::Colour floorCol(0xff0b0c0f);
+        juce::ColourGradient frameGrad(juce::Colour(0xff64676d), 0.0f, caseOuter.getY(),
+                                       juce::Colour(0xff3a3c40), 0.0f, caseOuter.getBottom(), false);
+        auto grain = [&](const juce::Path& area, float alpha)
         {
-            // Case shadow on the floor, then the moulded frame
-            juce::DropShadow(juce::Colour(0xc0000000), 10, { 0, 4 }).drawForRectangle(g, caseOuter.toNearestInt());
-            juce::ColourGradient frameGrad(juce::Colour(0xff55585d), 0.0f, caseOuter.getY(),
-                                           juce::Colour(0xff35373b), 0.0f, caseOuter.getBottom(), false);
-            g.setGradientFill(frameGrad);
-            g.fillRoundedRectangle(caseOuter, 12.0f);
-            if (foamTex.isValid())
+            if (!foamTex.isValid())
+                return;
+            g.setTiledImageFill(foamTex, 0, 0, alpha);
+            g.fillPath(area);
+        };
+        {
+            // Floor the case stands on
+            const juce::Rectangle<float> floorR(0.0f, kTopH, static_cast<float>(kLogicalW), boardBot - kTopH);
+            juce::ColourGradient floorGrad(juce::Colour(0xff17191d), 490.0f, 300.0f, floorCol, 0.0f, boardBot, true);
+            g.setGradientFill(floorGrad);
+            g.fillRect(floorR);
+
+            // Rubber feet and hinge tabs peeking out of the silhouette
+            g.setColour(juce::Colour(0xff1a1b1e));
+            for (float fx : { 150.0f, 750.0f })
+                g.fillRoundedRectangle(fx, caseOuter.getBottom() - 6.0f, 80.0f, 10.0f, 3.0f);
+            for (float tx : { 176.0f, 790.0f })
             {
-                // Matte plastic grain
-                g.setTiledImageFill(foamTex, 0, 0, 0.18f);
-                g.fillRoundedRectangle(caseOuter, 12.0f);
+                const juce::Rectangle<float> tab(tx, caseOuter.getY() - 5.0f, 14.0f, 10.0f);
+                g.setGradientFill(frameGrad);
+                g.fillRoundedRectangle(tab, 2.5f);
+                g.setColour(juce::Colour(0xff17181b));
+                g.fillRect(tab.getCentreX() - 2.0f, tab.getY() + 1.5f, 4.0f, 3.0f);
             }
-            // Bevel: light on the top/left lip, shade on the bottom/right
-            g.setColour(juce::Colour(0x40ffffff));
-            g.drawRoundedRectangle(caseOuter.reduced(1.0f), 11.0f, 1.2f);
-            juce::ColourGradient lipShade(juce::Colours::transparentBlack, 0.0f, caseOuter.getBottom() - 10.0f,
-                                          juce::Colour(0x70000000), 0.0f, caseOuter.getBottom(), false);
-            g.setGradientFill(lipShade);
-            g.fillRoundedRectangle(caseOuter.withTop(caseOuter.getBottom() - 10.0f), 10.0f);
 
-            // Foam bed
-            if (foamTex.isValid())
-                g.setTiledImageFill(foamTex, 0, 0, 1.0f);
-            else
-                g.setColour(juce::Colour(0xff222326));
-            g.fillRoundedRectangle(foam, 6.0f);
+            // Moulded frame with a stepped lip
+            juce::DropShadow(juce::Colour(0xe0000000), 20, { 0, 8 }).drawForRectangle(g, caseOuter.toNearestInt());
+            juce::Path outerP;
+            outerP.addRoundedRectangle(caseOuter, 18.0f);
+            g.setGradientFill(frameGrad);
+            g.fillPath(outerP);
+            grain(outerP, 0.16f);
+            g.setColour(juce::Colour(0x55ffffff));
+            g.drawRoundedRectangle(caseOuter.reduced(1.0f), 17.0f, 1.2f);
+            g.setColour(juce::Colour(0xa0000000));
+            g.drawRoundedRectangle(caseOuter, 18.0f, 1.0f);
+            const auto step = caseOuter.reduced(6.0f);
+            g.setColour(juce::Colour(0x60000000));
+            g.drawRoundedRectangle(step.translated(0.0f, 1.0f), 14.0f, 1.4f);
+            g.setColour(juce::Colour(0x30ffffff));
+            g.drawRoundedRectangle(step, 14.0f, 1.0f);
 
-            // The bed sits below the frame: inner shadow from the top and the sides.
+            // Foam bed, sunk below the lip
+            juce::Path foamP;
+            foamP.addRoundedRectangle(foam, 10.0f);
+            g.setColour(juce::Colour(0xff222326));
+            g.fillPath(foamP);
+            grain(foamP, 1.0f);
             {
                 juce::Graphics::ScopedSaveState clipFoam(g);
-                juce::Path fp;
-                fp.addRoundedRectangle(foam, 6.0f);
-                g.reduceClipRegion(fp);
-                juce::ColourGradient topSh(juce::Colour(0xb0000000), 0.0f, foam.getY(), juce::Colours::transparentBlack, 0.0f, foam.getY() + 16.0f, false);
+                g.reduceClipRegion(foamP);
+                juce::ColourGradient topSh(juce::Colour(0xc0000000), 0.0f, foam.getY(), juce::Colours::transparentBlack, 0.0f, foam.getY() + 22.0f, false);
                 g.setGradientFill(topSh);
-                g.fillRect(foam.withHeight(16.0f));
-                juce::ColourGradient lSh(juce::Colour(0x90000000), foam.getX(), 0.0f, juce::Colours::transparentBlack, foam.getX() + 10.0f, 0.0f, false);
+                g.fillRect(foam.withHeight(22.0f));
+                juce::ColourGradient lSh(juce::Colour(0xa0000000), foam.getX(), 0.0f, juce::Colours::transparentBlack, foam.getX() + 14.0f, 0.0f, false);
                 g.setGradientFill(lSh);
-                g.fillRect(foam.withWidth(10.0f));
-                juce::ColourGradient rSh(juce::Colour(0x60000000), foam.getRight(), 0.0f, juce::Colours::transparentBlack, foam.getRight() - 8.0f, 0.0f, false);
+                g.fillRect(foam.withWidth(14.0f));
+                juce::ColourGradient rSh(juce::Colour(0x70000000), foam.getRight(), 0.0f, juce::Colours::transparentBlack, foam.getRight() - 10.0f, 0.0f, false);
                 g.setGradientFill(rSh);
-                g.fillRect(foam.withLeft(foam.getRight() - 8.0f));
-                g.setColour(juce::Colour(0x18ffffff));
-                g.drawLine(foam.getX() + 6.0f, foam.getBottom() - 0.8f, foam.getRight() - 6.0f, foam.getBottom() - 0.8f, 1.0f);
+                g.fillRect(foam.withLeft(foam.getRight() - 10.0f));
 
-                // Faint pedal-placement marks pressed into the foam, as on the real bed
-                g.setColour(juce::Colour(0x30000000));
-                for (float my = foam.getY() + 70.0f; my < foam.getBottom() - 20.0f; my += 150.0f)
-                    for (float mx = foam.getX() + 60.0f; mx < foam.getRight() - 20.0f; mx += 120.0f)
+                // Pedal-placement marks pressed into the foam
+                g.setColour(juce::Colour(0x38000000));
+                for (float my = foam.getY() + 40.0f; my < foam.getBottom() - 16.0f; my += 96.0f)
+                    for (float mx = foam.getX() + 40.0f; mx < foam.getRight() - 16.0f; mx += 98.0f)
                     {
-                        g.fillRect(mx, my, 14.0f, 1.2f);
-                        g.fillRect(mx, my, 1.2f, 10.0f);
+                        g.fillRect(mx, my, 16.0f, 1.3f);
+                        g.fillRect(mx, my, 1.3f, 11.0f);
                     }
-
-                // Handle: the frame bulges into the foam at the top centre, with its grip.
-                const float hx = 490.0f;
-                const juce::Rectangle<float> bulge(hx - 80.0f, caseOuter.getY() - 12.0f, 160.0f, (quickEditorOpen ? 26.0f : 34.0f));
-                juce::DropShadow(juce::Colour(0x90000000), 8, { 0, 3 }).drawForRectangle(g, bulge.toNearestInt());
-                g.setGradientFill(frameGrad);
-                g.fillRoundedRectangle(bulge, 10.0f);
-                g.setColour(juce::Colour(0x30ffffff));
-                g.drawRoundedRectangle(bulge.reduced(1.0f), 9.0f, 1.0f);
-                const auto grip = bulge.reduced(34.0f, 0.0f).withTrimmedTop(14.0f).withTrimmedBottom(5.0f);
-                g.setColour(juce::Colour(0xff151618));
-                g.fillRoundedRectangle(grip, 4.0f);
-                g.setColour(juce::Colour(0x24ffffff));
-                g.drawLine(grip.getX() + 3.0f, grip.getBottom() + 0.8f, grip.getRight() - 3.0f, grip.getBottom() + 0.8f, 1.0f);
             }
+
+            // Carry handle: the frame loops into the foam at the top centre, cut through.
+            const float hx = 490.0f;
+            const float bulgeH = compact ? 13.0f : 20.0f;
+            const juce::Rectangle<float> handle(hx - 120.0f, caseOuter.getY() + 4.0f, 240.0f, foam.getY() + bulgeH - caseOuter.getY() - 4.0f);
+            juce::DropShadow(juce::Colour(0xb0000000), 10, { 0, 4 }).drawForRectangle(g, handle.withTrimmedTop(railTop).toNearestInt());
+            juce::Path handleP;
+            handleP.addRoundedRectangle(handle, 14.0f);
+            g.setGradientFill(frameGrad);
+            g.fillPath(handleP);
+            grain(handleP, 0.16f);
+            g.setColour(juce::Colour(0x40ffffff));
+            g.drawRoundedRectangle(handle.reduced(1.0f), 13.0f, 1.0f);
+            g.setColour(juce::Colour(0x80000000));
+            g.drawLine(handle.getX() + 12.0f, handle.getBottom() - 0.5f, handle.getRight() - 12.0f, handle.getBottom() - 0.5f, 1.2f);
+            const float holeH = compact ? 9.0f : 14.0f;
+            const juce::Rectangle<float> hole(hx - 70.0f, handle.getBottom() - holeH - (compact ? 6.0f : 9.0f), 140.0f, holeH);
+            g.setColour(floorCol);
+            g.fillRoundedRectangle(hole, holeH * 0.5f);
+            juce::ColourGradient holeSh(juce::Colour(0xff000000), 0.0f, hole.getY(), juce::Colours::transparentBlack, 0.0f, hole.getY() + holeH * 0.6f, false);
+            g.setGradientFill(holeSh);
+            g.fillRoundedRectangle(hole, holeH * 0.5f);
+            g.setColour(juce::Colour(0x38ffffff));
+            g.drawLine(hole.getX() + 6.0f, hole.getBottom() + 1.0f, hole.getRight() - 6.0f, hole.getBottom() + 1.0f, 1.0f);
+            g.setColour(juce::Colour(0xff26282b));
+            for (float dx : { -96.0f, 96.0f })
+                g.fillEllipse(hx + dx - 2.0f, hole.getCentreY() - 2.0f, 4.0f, 4.0f);
 
             // Every pedal on the board casts a soft shadow on the foam.
             for (int sIdx = 0; sIdx < BossBD2Sim::kNumModularSlots; ++sIdx)
@@ -7009,46 +7047,54 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                 if (slots[static_cast<std::size_t>(sIdx)] == PID::Empty)
                     continue;
                 const auto r = getModularSlotRect(sIdx).reduced(juce::roundToInt(4.0f * k), 0)
-                                   .translated(juce::roundToInt(8.0f * k), juce::roundToInt(12.0f * k));
-                juce::DropShadow(juce::Colours::black, juce::roundToInt(22.0f * k), {}).drawForRectangle(g, r);
-                juce::DropShadow(juce::Colours::black, juce::roundToInt(8.0f * k), {}).drawForRectangle(g, r.reduced(2));
-                g.setColour(juce::Colour(0xe0000000));
+                                   .translated(juce::roundToInt(6.0f * k), juce::roundToInt(9.0f * k));
+                juce::DropShadow(juce::Colour(0xd0000000), juce::roundToInt(22.0f * k), {}).drawForRectangle(g, r);
+                juce::DropShadow(juce::Colour(0x90000000), juce::roundToInt(6.0f * k), {}).drawForRectangle(g, r.reduced(2));
+                g.setColour(juce::Colour(0x90000000));
                 g.fillRoundedRectangle(r.toFloat(), 6.0f);
             }
         }
 
-        // Jack plate on a side rail: ENTRADA/RETORNO on the left, ENVIO/SAÍDA on the right.
-        auto drawJackPlate = [&g](float cx, float cy, const char* label, bool lit) -> juce::Point<float>
+        // Jack housing moulded into a side rail, with a black metal plate: ENTRADA/RETORNO on the
+        // left, ENVIO/SAÍDA on the right. Returns the socket centre.
+        const float foamL = foam.getX(), foamR = foam.getRight();
+        auto drawJackPlate = [&g, frameGrad, foamL, foamR](bool leftSide, float cy, const char* label, bool lit) -> juce::Point<float>
         {
-            const juce::Rectangle<float> plate(cx - 19.0f, cy - 18.0f, 38.0f, 36.0f);
-            juce::DropShadow(juce::Colour(0xa0000000), 6, { 1, 3 }).drawForRectangle(g, plate.toNearestInt());
-            juce::ColourGradient plateGrad(juce::Colour(0xff26282b), 0.0f, plate.getY(), juce::Colour(0xff101113), 0.0f, plate.getBottom(), false);
+            const float hw = 58.0f;
+            const juce::Rectangle<float> housing(leftSide ? foamL - 8.0f : foamR - hw + 8.0f, cy - 30.0f, hw, 60.0f);
+            juce::DropShadow(juce::Colour(0xc0000000), 10, { leftSide ? 3 : -1, 5 }).drawForRectangle(g, housing.toNearestInt());
+            g.setGradientFill(frameGrad);
+            g.fillRoundedRectangle(housing, 7.0f);
+            g.setColour(juce::Colour(0x40ffffff));
+            g.drawRoundedRectangle(housing.reduced(1.0f), 6.0f, 1.0f);
+            g.setColour(juce::Colour(0x90000000));
+            g.drawRoundedRectangle(housing, 7.0f, 1.0f);
+
+            const auto plate = housing.reduced(7.0f, 7.0f).translated(leftSide ? 3.0f : -3.0f, 0.0f);
+            juce::ColourGradient plateGrad(juce::Colour(0xff2a2c2f), 0.0f, plate.getY(), juce::Colour(0xff0f1012), 0.0f, plate.getBottom(), false);
             g.setGradientFill(plateGrad);
-            g.fillRoundedRectangle(plate, 4.0f);
+            g.fillRoundedRectangle(plate, 3.0f);
             g.setColour(juce::Colour(0x30ffffff));
             g.drawLine(plate.getX() + 3.0f, plate.getY() + 0.8f, plate.getRight() - 3.0f, plate.getY() + 0.8f, 1.0f);
-            g.setColour(juce::Colour(0xff050506));
-            g.drawRoundedRectangle(plate, 4.0f, 1.0f);
-            for (auto sp : { plate.getTopLeft() + juce::Point<float>(4.5f, 4.5f), plate.getBottomRight() - juce::Point<float>(4.5f, 4.5f) })
+            for (auto sp : { plate.getTopLeft() + juce::Point<float>(4.0f, 4.0f), plate.getBottomRight() - juce::Point<float>(4.0f, 4.0f) })
             {
-                g.setColour(juce::Colour(0xff7b7f86));
-                g.fillEllipse(sp.x - 1.6f, sp.y - 1.6f, 3.2f, 3.2f);
+                g.setColour(juce::Colour(0xff8a8e95));
+                g.fillEllipse(sp.x - 1.8f, sp.y - 1.8f, 3.6f, 3.6f);
                 g.setColour(juce::Colour(0xff2a2c30));
-                g.drawLine(sp.x - 1.1f, sp.y, sp.x + 1.1f, sp.y, 0.6f);
+                g.drawLine(sp.x - 1.2f, sp.y, sp.x + 1.2f, sp.y, 0.7f);
             }
-            // Jack: knurled nut, then the socket
-            const juce::Point<float> jack(cx, cy + 5.0f);
-            juce::ColourGradient nut(juce::Colour(0xffe2e5ea), jack.x - 5.0f, jack.y - 6.0f, juce::Colour(0xff6b7078), jack.x + 5.0f, jack.y + 6.0f, false);
-            g.setGradientFill(nut);
-            g.fillEllipse(jack.x - 6.5f, jack.y - 6.5f, 13.0f, 13.0f);
-            g.setColour(juce::Colour(0xff3c3f45));
-            g.drawEllipse(jack.x - 6.5f, jack.y - 6.5f, 13.0f, 13.0f, 0.7f);
-            g.setColour(juce::Colour(0xff030303));
-            g.fillEllipse(jack.x - 3.5f, jack.y - 3.5f, 7.0f, 7.0f);
-            g.setColour(lit ? juce::Colour(0xffffb347) : juce::Colour(0xffc4c9d0));
-            g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 7.0f, juce::Font::bold)));
-            g.drawFittedText(juce::String::fromUTF8(label), juce::Rectangle<float>(plate.getX(), plate.getY() + 2.5f, plate.getWidth(), 9.0f).toNearestInt(),
+            g.setColour(lit ? juce::Colour(0xffffb347) : juce::Colour(0xffd6dbe2));
+            g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 7.5f, juce::Font::bold)));
+            g.drawFittedText(juce::String::fromUTF8(label), juce::Rectangle<float>(plate.getX() + 2.0f, plate.getY() + 3.0f, plate.getWidth() - 4.0f, 9.0f).toNearestInt(),
                              juce::Justification::centred, 1, 0.7f);
+            const juce::Point<float> jack(plate.getCentreX(), plate.getCentreY() + 6.0f);
+            juce::ColourGradient nut(juce::Colour(0xffeef0f3), jack.x - 6.0f, jack.y - 7.0f, juce::Colour(0xff656a72), jack.x + 6.0f, jack.y + 7.0f, false);
+            g.setGradientFill(nut);
+            g.fillEllipse(jack.x - 8.0f, jack.y - 8.0f, 16.0f, 16.0f);
+            g.setColour(juce::Colour(0xff34373c));
+            g.drawEllipse(jack.x - 8.0f, jack.y - 8.0f, 16.0f, 16.0f, 0.8f);
+            g.setColour(juce::Colour(0xff030303));
+            g.fillEllipse(jack.x - 4.2f, jack.y - 4.2f, 8.4f, 8.4f);
             return jack;
         };
 
@@ -7103,10 +7149,10 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
             auto inJack  = [&](int s) { return juce::Point<float>(slotPedalOrigin(s).x + 12.0f * pedScale,  s < 4 ? r0JackY : r1JackY); };
 
             const bool loop = (lastFxLoopMode == 1);
-            const auto entrada = drawJackPlate(29.0f, r0JackY - 4.0f, "ENTRADA", false);
-            const auto retorno = drawJackPlate(29.0f, r1JackY - 4.0f, "RETORNO", loop);
-            const auto envio   = drawJackPlate(951.0f, r0JackY - 4.0f, "ENVIO", loop);
-            const auto saida   = drawJackPlate(951.0f, r1JackY - 4.0f, "SA\xc3\x8d" "DA", false);
+            const auto entrada = drawJackPlate(true,  r0JackY - 6.0f, "ENTRADA", false);
+            const auto retorno = drawJackPlate(true,  r1JackY - 6.0f, "RETORNO", loop);
+            const auto envio   = drawJackPlate(false, r0JackY - 6.0f, "ENVIO", loop);
+            const auto saida   = drawJackPlate(false, r1JackY - 6.0f, "SA\xc3\x8d" "DA", false);
 
             drawCable(entrada, inJack(0), false);
             for (int s = 0; s < 3; ++s)
@@ -7658,6 +7704,8 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                 const auto micAName = BossBD2Sim::DSP::BossIR200::getIrPresetMicName(lastIr200CabA);
                 const auto cabBName = BossBD2Sim::DSP::BossIR200::getIrPresetCabName(lastIr200CabB);
                 const float s = pedScale;
+                // Tiny on the board: let the text shrink with the screen instead of overlapping.
+                const float fMin = s < 0.6f ? 0.45f : 1.0f;
                 const juce::Rectangle<float> lcd(px + 37.0f * s, py + 121.0f * s, 230.0f * s, 76.0f * s);
                 g.setColour(juce::Colour(0xff2e2660));
                 g.fillRoundedRectangle(lcd, 3.0f * s);
@@ -7680,7 +7728,7 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                     const float tDb = (trebleN - 0.5f) * 16.0f;
 
                     g.setColour(juce::Colour(0xff9ce2ff));
-                    g.setFont(juce::Font(juce::FontOptions(std::max(7.0f, 9.5f * s)).withStyle("Bold")));
+                    g.setFont(juce::Font(juce::FontOptions(std::max(7.0f * fMin, 9.5f * s)).withStyle("Bold")));
                     g.drawText("EQ  B:" + juce::String(bDb >= 0.0f ? "+" : "") + juce::String(bDb, 1)
                                    + "  M:" + juce::String(mDb >= 0.0f ? "+" : "") + juce::String(mDb, 1)
                                    + "  T:" + juce::String(tDb >= 0.0f ? "+" : "") + juce::String(tDb, 1),
@@ -7727,7 +7775,7 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                     g.setColour(juce::Colour(0x4584d8ff));
                     g.fillPath(eqFill);
                     g.setColour(juce::Colours::white);
-                    g.strokePath(eqPath, juce::PathStrokeType(std::max(1.2f, 1.8f * s),
+                    g.strokePath(eqPath, juce::PathStrokeType(std::max(1.2f * fMin, 1.8f * s),
                                                               juce::PathStrokeType::curved,
                                                               juce::PathStrokeType::rounded));
                 }
@@ -7736,12 +7784,12 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                     // DUAL IR Page
                     const int mixPct = juce::roundToInt(ir200IrMixSlider.getValue() * 100.0);
                     g.setColour(juce::Colour(0xff9ce2ff));
-                    g.setFont(juce::Font(juce::FontOptions(std::max(7.5f, 10.5f * s)).withStyle("Bold")));
+                    g.setFont(juce::Font(juce::FontOptions(std::max(7.5f * fMin, 10.5f * s)).withStyle("Bold")));
                     g.drawText("IR DUPLO DE CAIXA",
                                lcd.withTrimmedBottom(lcd.getHeight() * 0.66f).reduced(7.0f * s, 2.0f * s).toNearestInt(),
                                juce::Justification::centredLeft, false);
                     g.setColour(juce::Colours::white);
-                    g.setFont(juce::Font(juce::FontOptions(std::max(7.2f, 10.5f * s)).withStyle("Bold")));
+                    g.setFont(juce::Font(juce::FontOptions(std::max(7.2f * fMin, 10.5f * s)).withStyle("Bold")));
                     g.drawText("A: " + cabAName + " (" + micAName + ")",
                                lcd.withTrimmedTop(24.0f * s).withTrimmedBottom(22.0f * s).reduced(7.0f * s, 1.0f * s).toNearestInt(),
                                juce::Justification::centredLeft, false);
@@ -7754,12 +7802,12 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                     // AMBIENCE Page
                     const int ambPct = juce::roundToInt(ir200AmbienceSlider.getValue() * 100.0);
                     g.setColour(juce::Colour(0xff9ce2ff));
-                    g.setFont(juce::Font(juce::FontOptions(std::max(7.5f, 10.5f * s)).withStyle("Bold")));
+                    g.setFont(juce::Font(juce::FontOptions(std::max(7.5f * fMin, 10.5f * s)).withStyle("Bold")));
                     g.drawText(juce::String::fromUTF8("AMBIÊNCIA"),
                                lcd.withTrimmedBottom(lcd.getHeight() * 0.66f).reduced(7.0f * s, 2.0f * s).toNearestInt(),
                                juce::Justification::centredLeft, false);
                     g.setColour(juce::Colours::white);
-                    g.setFont(juce::Font(juce::FontOptions(std::max(8.0f, 12.0f * s)).withStyle("Bold")));
+                    g.setFont(juce::Font(juce::FontOptions(std::max(8.0f * fMin, 12.0f * s)).withStyle("Bold")));
                     g.drawText("TIPO: " + juce::String::fromUTF8(kAmbShort[static_cast<std::size_t>(lastIr200AmbType)]),
                                lcd.withTrimmedTop(24.0f * s).withTrimmedBottom(22.0f * s).reduced(7.0f * s, 1.0f * s).toNearestInt(),
                                juce::Justification::centredLeft, false);
@@ -7783,19 +7831,19 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                     g.setColour(juce::Colours::white);
                     g.fillRoundedRectangle(memBox, 2.0f * s);
                     g.setColour(juce::Colour(0xff241c4a));
-                    g.setFont(juce::Font(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), std::max(12.0f, 20.0f * s), juce::Font::bold)));
+                    g.setFont(juce::Font(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), std::max(12.0f * fMin, 20.0f * s), juce::Font::bold)));
                     g.drawText(juce::String::formatted("%03d", displayMemNum), memBox.toNearestInt(), juce::Justification::centred, false);
 
                     const int mixPct = juce::roundToInt(ir200IrMixSlider.getValue() * 100.0);
 
                     g.setColour(juce::Colours::white);
-                    g.setFont(juce::Font(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), std::max(7.0f, 9.2f * s), juce::Font::bold)));
+                    g.setFont(juce::Font(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), std::max(7.0f * fMin, 9.2f * s), juce::Font::bold)));
                     g.drawText("MIST:" + juce::String(mixPct) + "%",
                                juce::Rectangle<float>(memBox.getRight() + 8.0f * s, lcd.getY() + 5.0f * s,
                                                       lcd.getWidth() - 82.0f * s, 12.0f * s).toNearestInt(),
                                juce::Justification::centredRight, false);
 
-                    g.setFont(juce::Font(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), std::max(7.8f, 10.8f * s), juce::Font::bold)));
+                    g.setFont(juce::Font(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), std::max(7.8f * fMin, 10.8f * s), juce::Font::bold)));
                     g.drawFittedText(memTitle,
                                      juce::Rectangle<float>(memBox.getRight() + 8.0f * s, lcd.getY() + 19.0f * s,
                                                             lcd.getWidth() - 82.0f * s, 17.0f * s).toNearestInt(),
@@ -7808,7 +7856,7 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                     if (lastReadoutIr200.isNotEmpty())
                     {
                         g.setColour(juce::Colour(0xffa8e6ff));
-                        g.setFont(juce::Font(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), std::max(7.5f, 10.5f * s), juce::Font::bold)));
+                        g.setFont(juce::Font(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), std::max(7.5f * fMin, 10.5f * s), juce::Font::bold)));
                         g.drawFittedText(lastReadoutIr200,
                                          lcd.withTrimmedTop(44.0f * s).reduced(6.0f * s, 3.0f * s).toNearestInt(),
                                          juce::Justification::centredLeft, 1, 0.8f);
@@ -7818,7 +7866,7 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                         const int ambPct = juce::roundToInt(ir200AmbienceSlider.getValue() * 100.0);
                         const auto botRow = lcd.withTrimmedTop(43.0f * s).reduced(6.0f * s, 2.0f * s);
                         g.setColour(juce::Colours::white);
-                        g.setFont(juce::Font(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), std::max(6.8f, 8.6f * s), juce::Font::bold)));
+                        g.setFont(juce::Font(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), std::max(6.8f * fMin, 8.6f * s), juce::Font::bold)));
                         g.drawFittedText(ampStr,
                                          botRow.withWidth(60.0f * s).toNearestInt(),
                                          juce::Justification::centredLeft, 1, 0.75f);
@@ -7836,7 +7884,7 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                 if (s >= 0.45f)
                 {
                     g.setColour(juce::Colour(0x1609081a));
-                    const float stepY = std::max(1.8f, 2.3f * s);
+                    const float stepY = std::max(1.8f * fMin, 2.3f * s);
                     for (float pyLine = lcd.getY() + stepY; pyLine < lcd.getBottom(); pyLine += stepY)
                         g.fillRect(lcd.getX(), pyLine, lcd.getWidth(), 0.75f);
                 }
