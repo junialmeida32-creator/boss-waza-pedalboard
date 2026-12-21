@@ -86,11 +86,11 @@ void drawStereoDualIoSilkscreen(juce::Graphics& g,
 
     // Row A (top)
     drawRoundedLeftArrow(g, 68.0f, 84.0f, 323.0f + yOffset);
-    g.drawFittedText("OUTPUT", 87, 315 + static_cast<int>(yOffset), 58, 16, juce::Justification::centredLeft, 1, 0.90f);
+    g.drawFittedText(juce::String::fromUTF8("SAÍDA"), 87, 315 + static_cast<int>(yOffset), 58, 16, juce::Justification::centredLeft, 1, 0.5f);
     drawIoBadgeBox(g, { 147.0f, 315.0f + yOffset, 18.0f, 16.0f }, "A", inkCol, badgeTextCol);
 
     g.setColour(inkCol);
-    g.drawFittedText("INPUT", 268, 315 + static_cast<int>(yOffset), 54, 16, juce::Justification::centredRight, 1, 0.90f);
+    g.drawFittedText("ENTRADA", 268, 315 + static_cast<int>(yOffset), 54, 16, juce::Justification::centredRight, 1, 0.5f);
     drawIoBadgeBox(g, { 326.0f, 315.0f + yOffset, 18.0f, 16.0f }, "A", inkCol, badgeTextCol);
     g.setColour(inkCol);
     drawRoundedLeftArrow(g, 350.0f, 366.0f, 323.0f + yOffset);
@@ -103,11 +103,11 @@ void drawStereoDualIoSilkscreen(juce::Graphics& g,
     // Row B (bottom)
     g.setFont(juce::Font(juce::FontOptions(14.0f).withStyle("Bold")));
     drawRoundedLeftArrow(g, 68.0f, 84.0f, 347.0f + yOffset);
-    g.drawFittedText("OUTPUT", 87, 339 + static_cast<int>(yOffset), 58, 16, juce::Justification::centredLeft, 1, 0.90f);
+    g.drawFittedText(juce::String::fromUTF8("SAÍDA"), 87, 339 + static_cast<int>(yOffset), 58, 16, juce::Justification::centredLeft, 1, 0.5f);
     drawIoBadgeBox(g, { 147.0f, 339.0f + yOffset, 18.0f, 16.0f }, "B", inkCol, badgeTextCol);
 
     g.setColour(inkCol);
-    g.drawFittedText("INPUT", 268, 339 + static_cast<int>(yOffset), 54, 16, juce::Justification::centredRight, 1, 0.90f);
+    g.drawFittedText("ENTRADA", 268, 339 + static_cast<int>(yOffset), 54, 16, juce::Justification::centredRight, 1, 0.5f);
     drawIoBadgeBox(g, { 326.0f, 339.0f + yOffset, 18.0f, 16.0f }, "B", inkCol, badgeTextCol);
     g.setColour(inkCol);
     drawRoundedLeftArrow(g, 350.0f, 366.0f, 347.0f + yOffset);
@@ -129,7 +129,7 @@ void drawBossGeometricText(juce::Graphics& g,
 
 void drawBossBD2wTypography(juce::Graphics& g, juce::Colour inkColour, float yOffset)
 {
-    BossBD2Sim::UI::HandelFont::drawText(g, "Blues Driver", 70.0f, 350.0f + yOffset, 33.0f, inkColour, juce::Justification::centred, 300.0f);
+    BossBD2Sim::UI::HandelFont::drawText(g, "Drive de Blues", 70.0f, 350.0f + yOffset, 33.0f, inkColour, juce::Justification::centred, 300.0f);
     BossBD2Sim::UI::HandelFont::drawText(g, "BD-2w",        74.0f, 396.0f + yOffset, 21.5f, inkColour, juce::Justification::centredRight, 290.0f);
 }
 
@@ -147,15 +147,15 @@ void drawBossDM2wTypography(juce::Graphics& g, juce::Colour inkColour, float yOf
 
 void drawBossTU3wTypography(juce::Graphics& g, juce::Colour inkColour, float yOffset)
 {
-    BossBD2Sim::UI::HandelFont::drawText(g, "Chromatic", 76.0f, 345.0f + yOffset, 23.0f, inkColour, juce::Justification::centredLeft, 288.0f);
-    BossBD2Sim::UI::HandelFont::drawText(g, "Tuner",     96.0f, 372.0f + yOffset, 24.0f, inkColour, juce::Justification::centredLeft, 268.0f);
+    BossBD2Sim::UI::HandelFont::drawText(g, "Afinador", 76.0f, 345.0f + yOffset, 23.0f, inkColour, juce::Justification::centredLeft, 288.0f);
+    BossBD2Sim::UI::HandelFont::drawText(g, juce::String::fromUTF8("Cromático"),     96.0f, 372.0f + yOffset, 24.0f, inkColour, juce::Justification::centredLeft, 268.0f);
     BossBD2Sim::UI::HandelFont::drawText(g, "TU-3w",     74.0f, 400.0f + yOffset, 19.5f, inkColour, juce::Justification::centredRight, 290.0f);
 }
 
 void drawBossBP1wTypography(juce::Graphics& g, juce::Colour inkColour, float yOffset)
 {
     BossBD2Sim::UI::HandelFont::drawText(g, "Booster /", 76.0f, 345.0f + yOffset, 23.0f, inkColour, juce::Justification::centredLeft, 288.0f);
-    BossBD2Sim::UI::HandelFont::drawText(g, "Preamp",   106.0f, 372.0f + yOffset, 24.0f, inkColour, juce::Justification::centredLeft, 258.0f);
+    BossBD2Sim::UI::HandelFont::drawText(g, juce::String::fromUTF8("Pré-amp"),   106.0f, 372.0f + yOffset, 24.0f, inkColour, juce::Justification::centredLeft, 258.0f);
     BossBD2Sim::UI::HandelFont::drawText(g, "BP-1w",     74.0f, 400.0f + yOffset, 19.5f, inkColour, juce::Justification::centredRight, 290.0f);
 }
 
@@ -173,8 +173,8 @@ void drawBossPX1Typography(juce::Graphics& g, juce::Colour inkColour, float yOff
 
 void drawBossXS1Typography(juce::Graphics& g, juce::Colour inkColour, float yOffset)
 {
-    BossBD2Sim::UI::HandelFont::drawText(g, "Poly",    78.0f, 345.0f + yOffset, 23.0f, inkColour, juce::Justification::centredLeft, 200.0f);
-    BossBD2Sim::UI::HandelFont::drawText(g, "Shifter", 98.0f, 372.0f + yOffset, 24.0f, inkColour, juce::Justification::centredLeft, 266.0f);
+    BossBD2Sim::UI::HandelFont::drawText(g, "Transpositor", 78.0f, 345.0f + yOffset, 23.0f, inkColour, juce::Justification::centredLeft, 286.0f);
+    BossBD2Sim::UI::HandelFont::drawText(g, juce::String::fromUTF8("Polifônico"), 98.0f, 372.0f + yOffset, 24.0f, inkColour, juce::Justification::centredLeft, 266.0f);
     BossBD2Sim::UI::HandelFont::drawText(g, "XS-1",    74.0f, 400.0f + yOffset, 19.0f, inkColour, juce::Justification::centredRight, 290.0f);
 }
 
@@ -388,7 +388,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
     // Silkscreen Graphics (crisp Helvetica Neue Bold CHECK label with generous breathing room above LED)
     g.setColour(theme.silkscreen);
     g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 12.0f, juce::Font::bold)));
-    g.drawText("CHECK", 180, 60 + static_cast<int>(yOff), 80, 14, juce::Justification::centred, false);
+    g.drawFittedText("INDICADOR", 180, 60 + static_cast<int>(yOff), 80, 14, juce::Justification::centred, 1, 0.5f);
 
     if (theme.type == PedalVisualType::TU3w)
     {
@@ -414,7 +414,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         // Top CHECK label (to the right of top CHECK LED) & -50 / 0 / +50 scale
         g.setColour(juce::Colour(0xffedf1f7));
         g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
-        g.drawText("CHECK", 213, 69 + static_cast<int>(yOff), 48, 14, juce::Justification::centredLeft, false);
+        g.drawFittedText("INDICADOR", 213, 69 + static_cast<int>(yOff), 48, 14, juce::Justification::centredLeft, 1, 0.5f);
 
         g.setFont(juce::Font(juce::FontOptions(10.0f).withStyle("Bold")));
         g.drawText("-50", 78, 102 + static_cast<int>(yOff), 28, 13, juce::Justification::centredLeft, false);
@@ -455,17 +455,17 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
             { -0.49f, "3",         7.6f },
             { -0.44f, "2",         7.6f },
             { -0.39f, "b",         7.6f },
-            { -0.30f, "BASS",      7.6f },
+            { -0.30f, "BAIXO",     7.0f },
             { -0.19f, "6",         7.6f },
             { -0.14f, "5",         7.6f },
             { -0.09f, "4",         7.6f },
             { -0.04f, "3",         7.6f },
             {  0.01f, "2",         7.6f },
             {  0.06f, "b",         7.6f },
-            {  0.16f, "GUITAR",    7.6f },
+            {  0.17f, "GUITARRA",  6.2f },
             {  0.27f, "2",         7.6f },
             {  0.32f, "b",         7.6f },
-            {  0.45f, "CHROMATIC", 7.4f }
+            {  0.45f, "CROM\xC3\x81TICO", 7.4f }
         };
         for (const auto& m : kModeMarks)
         {
@@ -475,13 +475,13 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
             const float ly = arcCy - std::cos(m.angle) * rLabel;
             g.addTransform(juce::AffineTransform::rotation(m.angle, lx, ly));
             g.setFont(juce::Font(juce::FontOptions(m.fontSize).withStyle("Bold")));
-            g.drawText(m.text, juce::roundToInt(lx - 28.0f), juce::roundToInt(ly - 6.0f), 56, 12, juce::Justification::centred, false);
+            g.drawText(juce::String::fromUTF8(m.text), juce::roundToInt(lx - 28.0f), juce::roundToInt(ly - 6.0f), 56, 12, juce::Justification::centred, false);
         }
 
         // Left button label: STREAM/CENT + sun icon + (PRESS & HOLD)
         g.setColour(juce::Colour(0xffe6ecf5));
         g.setFont(juce::Font(juce::FontOptions(8.4f).withStyle("Bold")));
-        g.drawText("STREAM/CENT", 88, 165 + static_cast<int>(yOff), 84, 11, juce::Justification::centred, false);
+        g.drawFittedText("FLUXO/CENT", 88, 165 + static_cast<int>(yOff), 84, 11, juce::Justification::centred, 1, 0.5f);
         // Sun icon for High-Brightness
         {
             const float sx = 96.0f, sy = 181.5f + yOff;
@@ -494,11 +494,11 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
             }
         }
         g.setFont(juce::Font(juce::FontOptions(7.2f).withStyle("Bold")));
-        g.drawText("(PRESS & HOLD)", 101, 176 + static_cast<int>(yOff), 74, 11, juce::Justification::centredLeft, false);
+        g.drawFittedText("(APERTE E SEGURE)", 101, 176 + static_cast<int>(yOff), 74, 11, juce::Justification::centredLeft, 1, 0.5f);
 
         // Right button label: MODE
         g.setFont(juce::Font(juce::FontOptions(8.8f).withStyle("Bold")));
-        g.drawText("MODE", 272, 172 + static_cast<int>(yOff), 60, 12, juce::Justification::centred, false);
+        g.drawFittedText("MODO", 272, 172 + static_cast<int>(yOff), 60, 12, juce::Justification::centred, 1, 0.5f);
 
         // "-#" indicator next to 7-segment display
         g.setFont(juce::Font(juce::FontOptions(10.0f).withStyle("Bold")));
@@ -512,7 +512,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
             g.fillPath(triDown);
             g.fillRect(144.0f, py - 0.8f, 42.0f, 1.6f);
             g.setFont(juce::Font(juce::FontOptions(9.5f).withStyle("Bold")));
-            g.drawText("PITCH", 188, static_cast<int>(py - 6.0f), 64, 12, juce::Justification::centred, false);
+            g.drawFittedText(juce::String::fromUTF8("AFINAÇÃO"), 188, static_cast<int>(py - 6.0f), 64, 12, juce::Justification::centred, 1, 0.5f);
             g.fillRect(254.0f, py - 0.8f, 42.0f, 1.6f);
             juce::Path triUp;
             triUp.addTriangle(302.0f, py + 4.0f, 310.0f, py + 4.0f, 306.0f, py - 3.0f);
@@ -523,11 +523,11 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         g.setColour(theme.silkscreen);
         g.setFont(juce::Font(juce::FontOptions(12.0f).withStyle("Bold")));
         drawRoundedLeftArrow(g, 66.0f, 83.0f, 300.0f + yOff);
-        g.drawText("OUTPUT", 87, 293 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, false);
+        g.drawFittedText(juce::String::fromUTF8("SAÍDA"), 87, 293 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, 1, 0.5f);
         drawRoundedLeftArrow(g, 66.0f, 83.0f, 326.0f + yOff);
-        g.drawText("BYPASS", 87, 319 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, false);
+        g.drawFittedText("DESVIO", 87, 319 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, 1, 0.5f);
 
-        g.drawText("INPUT", 296, 303 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, false);
+        g.drawFittedText("ENTRADA", 296, 303 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, 1, 0.5f);
         drawRoundedLeftArrow(g, 354.0f, 371.0f, 310.0f + yOff);
 
         drawBossTU3wTypography(g, theme.silkscreen, yOff);
@@ -546,8 +546,8 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         g.drawText("CE", 220, 200 + static_cast<int>(yOff), 34, 14, juce::Justification::centred, false);
 
         g.setFont(juce::Font(juce::FontOptions(13.0f).withStyle("Bold")));
-        g.drawText("LEVEL", 84, 192 + static_cast<int>(yOff), 94, 16, juce::Justification::centred, false);
-        g.drawText("GAIN", 262, 192 + static_cast<int>(yOff), 94, 16, juce::Justification::centred, false);
+        g.drawFittedText("VOLUME", 84, 192 + static_cast<int>(yOff), 94, 16, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("GANHO", 262, 192 + static_cast<int>(yOff), 94, 16, juce::Justification::centred, 1, 0.5f);
 
         // 2 bottom dots under each knob (matching reference photo)
         for (float kx : { 131.0f, 309.0f })
@@ -563,8 +563,8 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
 
         g.setFont(juce::Font(juce::FontOptions(12.0f).withStyle("Bold")));
         drawRoundedLeftArrow(g, 66.0f, 83.0f, 333.0f + yOff);
-        g.drawText("OUTPUT", 87, 326 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, false);
-        g.drawText("INPUT", 296, 326 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, false);
+        g.drawFittedText(juce::String::fromUTF8("SAÍDA"), 87, 326 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, 1, 0.5f);
+        g.drawFittedText("ENTRADA", 296, 326 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, 1, 0.5f);
         drawRoundedLeftArrow(g, 354.0f, 371.0f, 333.0f + yOff);
 
         drawBossBP1wTypography(g, theme.silkscreen, yOff);
@@ -580,13 +580,13 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         const juce::Colour plateInk(0xfff5f8fc);
         g.setColour(plateInk);
         g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 11.5f, juce::Font::bold)));
-        g.drawText("CHECK", 180, 61 + static_cast<int>(yOff), 80, 13, juce::Justification::centred, false);
+        g.drawFittedText("INDICADOR", 180, 61 + static_cast<int>(yOff), 80, 13, juce::Justification::centred, 1, 0.5f);
 
         g.setFont(juce::Font(juce::FontOptions(11.0f).withStyle("Bold")));
-        g.drawText("LEVEL",  70,  102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, false);
-        g.drawText("ATTACK", 147, 102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, false);
-        g.drawText("RATIO",  224, 102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, false);
-        g.drawText("COMP",   301, 102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, false);
+        g.drawFittedText("VOLUME",  70,  102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("ATAQUE", 147, 102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("TAXA",  224, 102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText(juce::String::fromUTF8("COMPRESSÃO"),   301, 102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.5f);
 
         // Reference dots around the 4 inline knobs (symmetric centers: 104.5, 181.5, 258.5, 335.5)
         for (float kx : { 104.5f, 181.5f, 258.5f, 335.5f })
@@ -620,8 +620,8 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         g.setColour(theme.silkscreen);
         g.setFont(juce::Font(juce::FontOptions(12.0f).withStyle("Bold")));
         drawRoundedLeftArrow(g, 66.0f, 83.0f, 333.0f + yOff);
-        g.drawText("OUTPUT", 87, 326 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, false);
-        g.drawText("INPUT", 296, 326 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, false);
+        g.drawFittedText(juce::String::fromUTF8("SAÍDA"), 87, 326 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, 1, 0.5f);
+        g.drawFittedText("ENTRADA", 296, 326 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, 1, 0.5f);
         drawRoundedLeftArrow(g, 354.0f, 371.0f, 333.0f + yOff);
 
         drawBossCP1XTypography(g, theme.silkscreen, yOff);
@@ -639,16 +639,16 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         g.drawText("C", 238, 104 + static_cast<int>(yOff), 18, 16, juce::Justification::centredLeft, false);
 
         g.setFont(juce::Font(juce::FontOptions(12.5f).withStyle("Bold")));
-        g.drawText("LEVEL", 84, 206 + static_cast<int>(yOff), 94, 16, juce::Justification::centred, false);
-        g.drawText("GAIN", 262, 206 + static_cast<int>(yOff), 94, 16, juce::Justification::centred, false);
+        g.drawFittedText("VOLUME", 84, 206 + static_cast<int>(yOff), 94, 16, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("GANHO", 262, 206 + static_cast<int>(yOff), 94, 16, juce::Justification::centred, 1, 0.5f);
         drawThreeReferenceDots(g, { 131.0f, 149.0f + yOff }, 52.0f, theme.silkscreen);
         drawThreeReferenceDots(g, { 309.0f, 149.0f + yOff }, 52.0f, theme.silkscreen);
-        g.drawText("TONE", 185, 164 + static_cast<int>(yOff), 70, 16, juce::Justification::centred, false);
+        g.drawFittedText("TOM", 185, 164 + static_cast<int>(yOff), 70, 16, juce::Justification::centred, 1, 0.5f);
 
         g.setFont(juce::Font(juce::FontOptions(12.0f).withStyle("Bold")));
         drawRoundedLeftArrow(g, 66.0f, 83.0f, 333.0f + yOff);
-        g.drawText("OUTPUT", 87, 326 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, false);
-        g.drawText("INPUT", 296, 326 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, false);
+        g.drawFittedText(juce::String::fromUTF8("SAÍDA"), 87, 326 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, 1, 0.5f);
+        g.drawFittedText("ENTRADA", 296, 326 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, 1, 0.5f);
         drawRoundedLeftArrow(g, 354.0f, 371.0f, 333.0f + yOff);
 
         drawBossBD2wTypography(g, theme.silkscreen, yOff);
@@ -659,15 +659,15 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         g.drawText("S   CE-1   V", 174, 112 + static_cast<int>(yOff), 92, 14, juce::Justification::centred, false);
 
         g.setFont(juce::Font(juce::FontOptions(13.0f).withStyle("Bold")));
-        g.drawText("RATE", 84, 224 + static_cast<int>(yOff), 94, 16, juce::Justification::centred, false);
-        g.drawText("DEPTH", 262, 224 + static_cast<int>(yOff), 94, 16, juce::Justification::centred, false);
+        g.drawFittedText("VELOCIDADE", 84, 224 + static_cast<int>(yOff), 94, 16, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("PROFUNDIDADE", 262, 224 + static_cast<int>(yOff), 94, 16, juce::Justification::centred, 1, 0.5f);
         drawThreeReferenceDots(g, { 131.0f, 166.0f + yOff }, 52.0f, theme.silkscreen);
         drawThreeReferenceDots(g, { 309.0f, 166.0f + yOff }, 52.0f, theme.silkscreen);
 
         g.setFont(juce::Font(juce::FontOptions(12.0f).withStyle("Bold")));
         drawRoundedLeftArrow(g, 66.0f, 83.0f, 333.0f + yOff);
-        g.drawText("OUTPUT", 87, 326 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, false);
-        g.drawText("INPUT", 296, 326 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, false);
+        g.drawFittedText(juce::String::fromUTF8("SAÍDA"), 87, 326 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, 1, 0.5f);
+        g.drawFittedText("ENTRADA", 296, 326 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, 1, 0.5f);
         drawRoundedLeftArrow(g, 354.0f, 371.0f, 333.0f + yOff);
 
         drawBossCE2wTypography(g, theme.silkscreen, yOff);
@@ -677,11 +677,11 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         // Left knob: BALANCE + 3 reference dots + TOGGLE / MOMENT labels below micro-switch (center 144)
         drawThreeReferenceDots(g, { 144.0f, 146.0f + yOff }, 48.0f, theme.silkscreen);
         g.setFont(juce::Font(juce::FontOptions(11.5f).withStyle("Bold")));
-        g.drawText("BALANCE", 96, 200 + static_cast<int>(yOff), 96, 15, juce::Justification::centred, false);
+        g.drawFittedText(juce::String::fromUTF8("EQUILÍBRIO"), 96, 200 + static_cast<int>(yOff), 96, 15, juce::Justification::centred, 1, 0.5f);
 
         g.setFont(juce::Font(juce::FontOptions(8.2f).withStyle("Bold")));
-        g.drawText("TOGGLE", 86, 241 + static_cast<int>(yOff), 48, 11, juce::Justification::centredRight, false);
-        g.drawText("MOMENT", 152, 241 + static_cast<int>(yOff), 52, 11, juce::Justification::centredLeft, false);
+        g.drawFittedText("ALTERNA", 86, 241 + static_cast<int>(yOff), 48, 11, juce::Justification::centredRight, 1, 0.5f);
+        g.drawFittedText("MOMENTO", 152, 241 + static_cast<int>(yOff), 52, 11, juce::Justification::centredLeft, 1, 0.5f);
 
         // Right knob: SHIFT 10-position SEMITONE (1..7) + filled silver OCT (1..3) scale (center 296)
         {
@@ -714,7 +714,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
                 const float lx  = sx + (arcR + 13.0f) * std::sin(ang);
                 const float ly  = sy - (arcR + 13.0f) * std::cos(ang);
                 g.addTransform(juce::AffineTransform::rotation(ang, lx, ly));
-                g.drawText("SEMITONE", juce::roundToInt(lx - 26.0f), juce::roundToInt(ly - 5.0f), 52, 10, juce::Justification::centred, false);
+                g.drawFittedText("SEMITOM", juce::roundToInt(lx - 26.0f), juce::roundToInt(ly - 5.0f), 52, 10, juce::Justification::centred, 1, 0.5f);
             }
 
             // Angled OCT label at bottom-right tip (around +136 deg)
@@ -726,7 +726,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
                 const float lx  = sx + (arcR + 11.0f) * std::sin(ang);
                 const float ly  = sy - (arcR + 11.0f) * std::cos(ang);
                 g.addTransform(juce::AffineTransform::rotation(ang - juce::degreesToRadians(90.0f), lx, ly));
-                g.drawText("OCT", juce::roundToInt(lx - 14.0f), juce::roundToInt(ly - 5.0f), 28, 10, juce::Justification::centred, false);
+                g.drawFittedText("OIT.", juce::roundToInt(lx - 14.0f), juce::roundToInt(ly - 5.0f), 28, 10, juce::Justification::centred, 1, 0.5f);
             }
 
             // 10 position numbers: 1..7 in white along thin arc, 1..3 in dark inside silver arc
@@ -749,7 +749,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
 
         g.setColour(theme.silkscreen);
         g.setFont(juce::Font(juce::FontOptions(11.5f).withStyle("Bold")));
-        g.drawText("SHIFT", 246, 200 + static_cast<int>(yOff), 96, 15, juce::Justification::centred, false);
+        g.drawFittedText("INTERVALO", 246, 200 + static_cast<int>(yOff), 96, 15, juce::Justification::centred, 1, 0.5f);
 
         // 3-way switch labels: ▼ (left), DETUNE (center below), ▲ (right)
         {
@@ -763,7 +763,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
             g.fillPath(triUp);
 
             g.setFont(juce::Font(juce::FontOptions(8.2f).withStyle("Bold")));
-            g.drawText("DETUNE", 268, 241 + static_cast<int>(yOff), 52, 11, juce::Justification::centred, false);
+            g.drawFittedText("DESAFINAR", 268, 241 + static_cast<int>(yOff), 52, 11, juce::Justification::centred, 1, 0.5f);
         }
 
         // Blue central strip: OUTPUT <-, INPUT <-, CTL/EXP <- and Poly Shifter XS-1 logo
@@ -771,10 +771,10 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         g.setColour(stripCol);
         g.setFont(juce::Font(juce::FontOptions(11.0f).withStyle("Bold")));
         drawRoundedLeftArrow(g, 66.0f, 83.0f, 333.0f + yOff);
-        g.drawText("OUTPUT", 87, 326 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, false);
+        g.drawFittedText(juce::String::fromUTF8("SAÍDA"), 87, 326 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, 1, 0.5f);
 
         g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
-        g.drawText("INPUT", 304, 321 + static_cast<int>(yOff), 46, 13, juce::Justification::centredRight, false);
+        g.drawFittedText("ENTRADA", 304, 321 + static_cast<int>(yOff), 46, 13, juce::Justification::centredRight, 1, 0.5f);
         drawRoundedLeftArrow(g, 354.0f, 371.0f, 327.5f + yOff);
 
         g.setFont(juce::Font(juce::FontOptions(9.5f).withStyle("Bold")));
@@ -791,18 +791,18 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         g.drawText("C", 238, 104 + static_cast<int>(yOff), 18, 16, juce::Justification::centredLeft, false);
 
         g.setFont(juce::Font(juce::FontOptions(11.0f).withStyle("Bold")));
-        g.drawText("REPEAT RATE", 80, 206 + static_cast<int>(yOff), 102, 16, juce::Justification::centred, false);
-        g.drawText("INTENSITY", 258, 206 + static_cast<int>(yOff), 102, 16, juce::Justification::centred, false);
+        g.drawFittedText("TEMPO", 80, 206 + static_cast<int>(yOff), 102, 16, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText(juce::String::fromUTF8("REPETIÇÕES"), 258, 206 + static_cast<int>(yOff), 102, 16, juce::Justification::centred, 1, 0.5f);
         drawThreeReferenceDots(g, { 131.0f, 149.0f + yOff }, 52.0f, theme.silkscreen);
         drawThreeReferenceDots(g, { 309.0f, 149.0f + yOff }, 52.0f, theme.silkscreen);
 
         g.setFont(juce::Font(juce::FontOptions(12.5f).withStyle("Bold")));
-        g.drawText("ECHO", 185, 164 + static_cast<int>(yOff), 70, 16, juce::Justification::centred, false);
+        g.drawFittedText("ECO", 185, 164 + static_cast<int>(yOff), 70, 16, juce::Justification::centred, 1, 0.5f);
 
         g.setFont(juce::Font(juce::FontOptions(12.0f).withStyle("Bold")));
         drawRoundedLeftArrow(g, 66.0f, 83.0f, 333.0f + yOff);
-        g.drawText("OUTPUT", 87, 326 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, false);
-        g.drawText("INPUT", 296, 326 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, false);
+        g.drawFittedText(juce::String::fromUTF8("SAÍDA"), 87, 326 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, 1, 0.5f);
+        g.drawFittedText("ENTRADA", 296, 326 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, 1, 0.5f);
         drawRoundedLeftArrow(g, 354.0f, 371.0f, 333.0f + yOff);
 
         drawBossDM2wTypography(g, theme.silkscreen, yOff);
@@ -817,14 +817,14 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         const juce::Colour rvInk = theme.silkscreen;
         g.setColour(rvInk);
         g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 11.5f, juce::Font::bold)));
-        g.drawText("CHECK", 180, 61 + static_cast<int>(yOff), 80, 13, juce::Justification::centred, false);
+        g.drawFittedText("INDICADOR", 180, 61 + static_cast<int>(yOff), 80, 13, juce::Justification::centred, 1, 0.5f);
 
         // 4 inline knob headers above E.LEVEL / TONE / TIME / MODE (symmetric centers: 112, 184, 256, 328)
         g.setFont(juce::Font(juce::FontOptions(11.2f).withStyle("Bold")));
-        g.drawFittedText("E.LEVEL", 79,  117 + static_cast<int>(yOff), 66, 14, juce::Justification::centred, 1, 0.88f);
-        g.drawFittedText("TONE",    151, 117 + static_cast<int>(yOff), 66, 14, juce::Justification::centred, 1, 0.88f);
-        g.drawFittedText("TIME",    223, 117 + static_cast<int>(yOff), 66, 14, juce::Justification::centred, 1, 0.88f);
-        g.drawFittedText("MODE",    295, 117 + static_cast<int>(yOff), 66, 14, juce::Justification::centred, 1, 0.88f);
+        g.drawFittedText("MISTURA", 79,  117 + static_cast<int>(yOff), 66, 14, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("TOM",    151, 117 + static_cast<int>(yOff), 66, 14, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("TEMPO",    223, 117 + static_cast<int>(yOff), 66, 14, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("MODO",    295, 117 + static_cast<int>(yOff), 66, 14, juce::Justification::centred, 1, 0.5f);
 
         // Reference dots around E.LEVEL / TONE / TIME knobs
         for (float kx : { 112.0f, 184.0f, 256.0f })
@@ -860,13 +860,13 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         g.setColour(juce::Colour(0x30ffffff));
         g.drawRoundedRectangle(modeStrip, 4.5f, 0.8f);
 
-        static constexpr const char* kRv6ModeShort[5] = { "ROOM", "HALL", "PLATE", "SPRING", "SHIMMER" };
+        static constexpr const char* kRv6ModeShort[5] = { "SALA", "SAL\xC3\x83O", "PLACA", "MOLA", "SHIMMER" };
         g.setFont(juce::Font(juce::FontOptions(9.4f).withStyle("Bold")));
         const float cellW = modeStrip.getWidth() / 5.0f;
         for (int m = 0; m < 5; ++m)
         {
             g.setColour(rvInk.withAlpha(0.78f));
-            g.drawFittedText(kRv6ModeShort[m],
+            g.drawFittedText(juce::String::fromUTF8(kRv6ModeShort[m]),
                              juce::roundToInt(modeStrip.getX() + static_cast<float>(m) * cellW + 1.0f),
                              juce::roundToInt(modeStrip.getY() + 4.0f),
                              juce::roundToInt(cellW - 2.0f),
@@ -900,7 +900,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         g.fillRect(96.0f, 211.0f + yOff, 46.0f, 6.5f);
         g.fillRect(298.0f, 211.0f + yOff, 46.0f, 6.5f);
         g.setFont(juce::Font(juce::FontOptions(12.0f).withStyle("Bold")));
-        g.drawFittedText("MODE SELECTOR", 142, 206 + static_cast<int>(yOff), 156, 16, juce::Justification::centred, 1, 0.90f);
+        g.drawFittedText("SELETOR DE MODO", 142, 206 + static_cast<int>(yOff), 156, 16, juce::Justification::centred, 1, 0.5f);
 
         g.setFont(juce::Font(juce::FontOptions(13.0f).withStyle("Bold")));
         g.drawText("S", 166, 235 + static_cast<int>(yOff), 30, 16, juce::Justification::centredRight, false);
@@ -918,13 +918,13 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         // Upper matte black panel (crisp white ink): dual concentric labels, MODE I II III, SPEED <-
         g.setColour(theme.silkscreen);
         g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
-        g.drawFittedText("LEVEL", 78,  75 + static_cast<int>(yOff), 44, 13, juce::Justification::centredRight, 1, 0.88f);
+        g.drawFittedText("VOLUME", 78,  75 + static_cast<int>(yOff), 44, 13, juce::Justification::centredRight, 1, 0.5f);
         drawConcentricKnobLegendIcon(g, 132.0f, 81.5f + yOff, theme.silkscreen);
         g.drawFittedText("DRIVE", 142, 75 + static_cast<int>(yOff), 46, 13, juce::Justification::centredLeft, 1, 0.88f);
 
-        g.drawFittedText("FAST",  254, 75 + static_cast<int>(yOff), 44, 13, juce::Justification::centredRight, 1, 0.88f);
+        g.drawFittedText(juce::String::fromUTF8("RÁPIDO"),  254, 75 + static_cast<int>(yOff), 44, 13, juce::Justification::centredRight, 1, 0.5f);
         drawConcentricKnobLegendIcon(g, 308.0f, 81.5f + yOff, theme.silkscreen);
-        g.drawFittedText("SLOW",  318, 75 + static_cast<int>(yOff), 46, 13, juce::Justification::centredLeft, 1, 0.88f);
+        g.drawFittedText("LENTO",  318, 75 + static_cast<int>(yOff), 46, 13, juce::Justification::centredLeft, 1, 0.5f);
 
         // Min/max reference dots below each outer concentric ring
         for (float kx : { 132.0f, 308.0f })
@@ -940,7 +940,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
 
         // Lower-left MODE switch + Roman numerals I II III
         g.setFont(juce::Font(juce::FontOptions(10.8f).withStyle("Bold")));
-        g.drawText("MODE", 96, 205 + static_cast<int>(yOff), 72, 14, juce::Justification::centred, false);
+        g.drawFittedText("MODO", 96, 205 + static_cast<int>(yOff), 72, 14, juce::Justification::centred, 1, 0.5f);
         g.setFont(juce::Font(juce::FontOptions("Times New Roman", 12.5f, juce::Font::bold)));
         g.drawText("I",   105, 244 + static_cast<int>(yOff), 18, 13, juce::Justification::centred, false);
         g.drawText("II",  123, 244 + static_cast<int>(yOff), 18, 13, juce::Justification::centred, false);
@@ -948,20 +948,20 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
 
         // Lower-right SPEED <- jack indicator below interactive Speed button
         g.setFont(juce::Font(juce::FontOptions(12.8f).withStyle("Bold")));
-        g.drawFittedText("SPEED", 258, 252 + static_cast<int>(yOff), 64, 15, juce::Justification::centredRight, 1, 0.90f);
+        g.drawFittedText("VELOCIDADE", 258, 252 + static_cast<int>(yOff), 64, 15, juce::Justification::centredRight, 1, 0.5f);
         drawRoundedLeftArrow(g, 326.0f, 346.0f, 259.5f + yOff);
 
         // Champagne central strip (high-contrast dark black ink): dual stereo I/O + staggered Rotary Ensemble RT-2
         const juce::Colour stripInk(0xff232528);
         drawStereoDualIoSilkscreen(g, stripInk, juce::Colour(0xffd8ceb8), yOff);
 
-        drawBossGeometricText(g, "Rotary",   76.0f,  362.0f + yOff, 21.0f, 4.0f, stripInk);
-        drawBossGeometricText(g, "Ensemble", 132.0f, 384.0f + yOff, 21.0f, 4.0f, stripInk, juce::Justification::centredLeft, 232.0f);
+        drawBossGeometricText(g, "Caixa",   76.0f,  362.0f + yOff, 21.0f, 4.0f, stripInk);
+        drawBossGeometricText(g, "Rotativa", 132.0f, 384.0f + yOff, 21.0f, 4.0f, stripInk, juce::Justification::centredLeft, 232.0f);
         drawBossGeometricText(g, "RT-2",     74.0f,  408.0f + yOff, 17.5f, 3.1f, stripInk, juce::Justification::centredRight, 290.0f);
 
         g.setColour(stripInk);
         g.setFont(juce::Font(juce::FontOptions(10.2f).withStyle("Bold")));
-        g.drawFittedText("SLOW/FAST: HOLD", 76, 413 + static_cast<int>(yOff), 144, 15, juce::Justification::centredLeft, 1, 0.90f);
+        g.drawFittedText(juce::String::fromUTF8("LENTO/RÁPIDO: SEGURE"), 76, 413 + static_cast<int>(yOff), 144, 15, juce::Justification::centredLeft, 1, 0.5f);
     }
     else if (theme.type == PedalVisualType::MO2)
     {
@@ -973,14 +973,14 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         // Redraw crisp CHECK label on top of metal faceplate
         g.setColour(theme.silkscreen);
         g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 11.5f, juce::Font::bold)));
-        g.drawText("CHECK", 180, 61 + static_cast<int>(yOff), 80, 13, juce::Justification::centred, false);
+        g.drawFittedText("INDICADOR", 180, 61 + static_cast<int>(yOff), 80, 13, juce::Justification::centred, 1, 0.5f);
 
         // Knob labels above the 4 edge-to-edge 68x68 champagne-cap knobs (centers 110, 183, 256, 329)
         g.setFont(juce::Font(juce::FontOptions(12.0f).withStyle("Bold")));
-        g.drawFittedText("BALANCE", 74,  120 + static_cast<int>(yOff), 72, 15, juce::Justification::centred, 1, 0.88f);
-        g.drawFittedText("TONE",    147, 120 + static_cast<int>(yOff), 72, 15, juce::Justification::centred, 1, 0.90f);
-        g.drawFittedText("DETUNE",  220, 120 + static_cast<int>(yOff), 72, 15, juce::Justification::centred, 1, 0.88f);
-        g.drawFittedText("MODE",    293, 102 + static_cast<int>(yOff), 72, 15, juce::Justification::centred, 1, 0.90f);
+        g.drawFittedText(juce::String::fromUTF8("EQUILÍBRIO"), 74,  120 + static_cast<int>(yOff), 72, 15, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("TOM",    147, 120 + static_cast<int>(yOff), 72, 15, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("DESAFINAR",  220, 120 + static_cast<int>(yOff), 72, 15, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("MODO",    293, 102 + static_cast<int>(yOff), 72, 15, juce::Justification::centred, 1, 0.5f);
 
         g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
         g.drawText("1", 300, 128 + static_cast<int>(yOff), 16, 13, juce::Justification::centred, false);
@@ -1000,7 +1000,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         }
         g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
         g.drawText("DIR", 72,  217 + static_cast<int>(yOff), 34, 15, juce::Justification::centred, false);
-        g.drawText("EFX", 116, 217 + static_cast<int>(yOff), 34, 15, juce::Justification::centred, false);
+        g.drawFittedText("EFEITO", 116, 217 + static_cast<int>(yOff), 34, 15, juce::Justification::centred, 1, 0.5f);
 
         // Bright sky-steel blue central strip: OUTPUT [B] / OUTPUT [A] (MONO) / INPUT
         const juce::Colour badgeText(0xff6fb2d8);
@@ -1008,15 +1008,15 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         g.setFont(juce::Font(juce::FontOptions(14.5f).withStyle("Bold")));
 
         drawRoundedLeftArrow(g, 62.0f, 78.0f, 325.5f + yOff);
-        g.drawFittedText("OUTPUT", 81, 317 + static_cast<int>(yOff), 61, 17, juce::Justification::centredLeft, 1, 0.90f);
+        g.drawFittedText(juce::String::fromUTF8("SAÍDA"), 81, 317 + static_cast<int>(yOff), 61, 17, juce::Justification::centredLeft, 1, 0.5f);
         drawIoBadgeBox(g, { 144.0f, 317.0f + yOff, 19.0f, 17.0f }, "B", theme.silkscreen, badgeText);
 
         g.setColour(theme.silkscreen);
-        g.drawFittedText("INPUT", 278, 317 + static_cast<int>(yOff), 62, 17, juce::Justification::centredRight, 1, 0.90f);
+        g.drawFittedText("ENTRADA", 278, 317 + static_cast<int>(yOff), 62, 17, juce::Justification::centredRight, 1, 0.5f);
         drawRoundedLeftArrow(g, 346.0f, 364.0f, 325.5f + yOff);
 
         drawRoundedLeftArrow(g, 62.0f, 78.0f, 348.5f + yOff);
-        g.drawFittedText("OUTPUT", 81, 340 + static_cast<int>(yOff), 61, 17, juce::Justification::centredLeft, 1, 0.90f);
+        g.drawFittedText(juce::String::fromUTF8("SAÍDA"), 81, 340 + static_cast<int>(yOff), 61, 17, juce::Justification::centredLeft, 1, 0.5f);
         drawIoBadgeBox(g, { 144.0f, 340.0f + yOff, 19.0f, 17.0f }, "A", theme.silkscreen, badgeText);
         g.setColour(theme.silkscreen);
         g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
@@ -1024,7 +1024,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
 
         // Bolder staggered Multi Overtone MO-2 logo
         drawBossGeometricText(g, "Multi",    76.0f,  358.0f + yOff, 22.0f, 4.1f, theme.silkscreen);
-        drawBossGeometricText(g, "Overtone", 118.0f, 380.0f + yOff, 22.0f, 4.1f, theme.silkscreen, juce::Justification::centredLeft, 246.0f);
+        drawBossGeometricText(g, juce::String::fromUTF8("Harmônicos"), 118.0f, 380.0f + yOff, 22.0f, 4.1f, theme.silkscreen, juce::Justification::centredLeft, 246.0f);
         drawBossGeometricText(g, "MO-2",     74.0f,  404.0f + yOff, 18.0f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
     }
     else if (theme.type == PedalVisualType::AC2)
@@ -1038,14 +1038,14 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         const juce::Colour acInk = theme.silkscreen;
         g.setColour(acPlateInk);
         g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 11.0f, juce::Font::bold)));
-        g.drawText("CHECK", 180, 60 + static_cast<int>(yOff), 80, 12, juce::Justification::centred, false);
+        g.drawFittedText("INDICADOR", 180, 60 + static_cast<int>(yOff), 80, 12, juce::Justification::centred, 1, 0.5f);
 
         // 4 inline knob headers above LEVEL / BODY / TOP / MODE (symmetric centers: 112, 184, 256, 328)
         g.setFont(juce::Font(juce::FontOptions(11.8f).withStyle("Bold")));
-        g.drawFittedText("LEVEL", 79,  117 + static_cast<int>(yOff), 66, 15, juce::Justification::centred, 1, 0.90f);
-        g.drawFittedText("BODY",  151, 117 + static_cast<int>(yOff), 66, 15, juce::Justification::centred, 1, 0.90f);
-        g.drawFittedText("TOP",   223, 117 + static_cast<int>(yOff), 66, 15, juce::Justification::centred, 1, 0.90f);
-        g.drawFittedText("MODE",  295, 102 + static_cast<int>(yOff), 66, 15, juce::Justification::centred, 1, 0.90f);
+        g.drawFittedText("VOLUME", 79,  117 + static_cast<int>(yOff), 66, 15, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("CORPO",  151, 117 + static_cast<int>(yOff), 66, 15, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("BRILHO",   223, 117 + static_cast<int>(yOff), 66, 15, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("MODO",  295, 102 + static_cast<int>(yOff), 66, 15, juce::Justification::centred, 1, 0.5f);
 
         // 4 MODE radial tick labels around MODE rotary switch (STANDARD, JUMBO, ENHANCE, PIEZO)
         {
@@ -1061,9 +1061,9 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
                            mx + rOut * std::sin(rad), my - rOut * std::cos(rad), 1.8f);
             }
             g.setFont(juce::Font(juce::FontOptions(7.6f).withStyle("Bold")));
-            g.drawText("STANDARD", 277, 218 + static_cast<int>(yOff), 48, 11, juce::Justification::centredLeft, false);
+            g.drawFittedText(juce::String::fromUTF8("PADRÃO"), 277, 218 + static_cast<int>(yOff), 48, 11, juce::Justification::centredLeft, 1, 0.5f);
             g.drawText("JUMBO",    277, 130 + static_cast<int>(yOff), 42, 11, juce::Justification::centredLeft, false);
-            g.drawText("ENHANCE",  325, 130 + static_cast<int>(yOff), 46, 11, juce::Justification::centredRight, false);
+            g.drawFittedText("REALCE",  325, 130 + static_cast<int>(yOff), 46, 11, juce::Justification::centredRight, 1, 0.5f);
             g.drawText("PIEZO",    329, 218 + static_cast<int>(yOff), 42, 11, juce::Justification::centredRight, false);
         }
 
@@ -1083,16 +1083,16 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         g.setColour(acInk);
         g.setFont(juce::Font(juce::FontOptions(13.0f).withStyle("Bold")));
         drawRoundedLeftArrow(g, 62.0f, 78.0f, 325.0f + yOff);
-        g.drawFittedText("E.G. OUT", 82, 317 + static_cast<int>(yOff), 82, 16, juce::Justification::centredLeft, 1, 0.88f);
+        g.drawFittedText(juce::String::fromUTF8("SAÍDA GUITARRA"), 82, 317 + static_cast<int>(yOff), 82, 16, juce::Justification::centredLeft, 1, 0.5f);
 
         drawRoundedLeftArrow(g, 62.0f, 78.0f, 348.5f + yOff);
-        g.drawFittedText("OUTPUT", 82, 340 + static_cast<int>(yOff), 82, 16, juce::Justification::centredLeft, 1, 0.88f);
+        g.drawFittedText(juce::String::fromUTF8("SAÍDA"), 82, 340 + static_cast<int>(yOff), 82, 16, juce::Justification::centredLeft, 1, 0.5f);
 
-        g.drawFittedText("INPUT", 282, 326 + static_cast<int>(yOff), 60, 16, juce::Justification::centredRight, 1, 0.90f);
+        g.drawFittedText("ENTRADA", 282, 326 + static_cast<int>(yOff), 60, 16, juce::Justification::centredRight, 1, 0.5f);
         drawRoundedLeftArrow(g, 348.0f, 364.0f, 334.0f + yOff);
 
-        drawBossGeometricText(g, "Acoustic",  76.0f,  356.0f + yOff, 22.0f, 4.0f, acInk);
-        drawBossGeometricText(g, "Simulator", 110.0f, 379.0f + yOff, 22.0f, 4.0f, acInk, juce::Justification::centredLeft, 254.0f);
+        drawBossGeometricText(g, "Simulador",  76.0f,  356.0f + yOff, 22.0f, 4.0f, acInk, juce::Justification::centredLeft, 288.0f);
+        drawBossGeometricText(g, juce::String::fromUTF8("de Violão"), 110.0f, 379.0f + yOff, 22.0f, 4.0f, acInk, juce::Justification::centredLeft, 254.0f);
         drawBossGeometricText(g, "AC-2",      74.0f,  403.0f + yOff, 18.0f, 3.2f, acInk, juce::Justification::centredRight, 290.0f);
     }
     else if (theme.type == PedalVisualType::BC1X)
@@ -1105,13 +1105,13 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         const juce::Colour plateInk(0xff101418);
         g.setColour(plateInk);
         g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
-        g.drawText("CHECK", 180, 63 + static_cast<int>(yOff), 80, 12, juce::Justification::centred, false);
+        g.drawFittedText("INDICADOR", 180, 63 + static_cast<int>(yOff), 80, 12, juce::Justification::centred, 1, 0.5f);
 
         g.setFont(juce::Font(juce::FontOptions(10.2f).withStyle("Bold")));
-        g.drawFittedText("LEVEL",     70,  102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.85f);
-        g.drawFittedText("RELEASE",   147, 102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.85f);
-        g.drawFittedText("RATIO",     224, 102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.85f);
-        g.drawFittedText("THRESHOLD", 299, 102 + static_cast<int>(yOff), 74, 14, juce::Justification::centred, 1, 0.82f);
+        g.drawFittedText("VOLUME",     70,  102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("SOLTURA",   147, 102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("TAXA",     224, 102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("LIMIAR", 299, 102 + static_cast<int>(yOff), 74, 14, juce::Justification::centred, 1, 0.5f);
 
         for (float kx : { 104.5f, 181.5f, 258.5f, 335.5f })
         {
@@ -1139,17 +1139,17 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         g.drawText("-6",    254, 209 + static_cast<int>(yOff), 24, 11, juce::Justification::centred, false);
         g.drawText("-1 dB", 286, 209 + static_cast<int>(yOff), 38, 11, juce::Justification::centred, false);
         g.setFont(juce::Font(juce::FontOptions(9.2f).withStyle("Bold")));
-        g.drawText("GAIN REDUCTION", 112, 248 + static_cast<int>(yOff), 216, 13, juce::Justification::centred, false);
+        g.drawFittedText(juce::String::fromUTF8("REDUÇÃO DE GANHO"), 112, 248 + static_cast<int>(yOff), 216, 13, juce::Justification::centred, 1, 0.5f);
 
         // Lower emerald body silkscreen (no Waza badge, no pill in step)
         g.setColour(theme.silkscreen);
         g.setFont(juce::Font(juce::FontOptions(12.0f).withStyle("Bold")));
         drawRoundedLeftArrow(g, 66.0f, 83.0f, 333.0f + yOff);
-        g.drawText("OUTPUT", 87, 326 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, false);
-        g.drawText("INPUT", 296, 326 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, false);
+        g.drawFittedText(juce::String::fromUTF8("SAÍDA"), 87, 326 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, 1, 0.5f);
+        g.drawFittedText("ENTRADA", 296, 326 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, 1, 0.5f);
         drawRoundedLeftArrow(g, 354.0f, 371.0f, 333.0f + yOff);
 
-        drawBossGeometricText(g, "Bass Comp", 74.0f, 353.0f + yOff, 30.0f, 4.6f, theme.silkscreen, juce::Justification::centred, 292.0f);
+        drawBossGeometricText(g, "Comp. de Baixo", 74.0f, 353.0f + yOff, 30.0f, 4.6f, theme.silkscreen, juce::Justification::centred, 292.0f);
         drawBossGeometricText(g, "BC-1X",     74.0f, 397.0f + yOff, 19.5f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
     }
     else if (theme.type == PedalVisualType::NS1X)
@@ -1162,13 +1162,13 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         const juce::Colour plateInk(0xff101418);
         g.setColour(plateInk);
         g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
-        g.drawText("CHECK", 180, 63 + static_cast<int>(yOff), 80, 12, juce::Justification::centred, false);
+        g.drawFittedText("INDICADOR", 180, 63 + static_cast<int>(yOff), 80, 12, juce::Justification::centred, 1, 0.5f);
 
         // 4 knobs: DAMP, THRESHOLD, DECAY, MODE (MODE label below 4th knob)
         g.setFont(juce::Font(juce::FontOptions(10.2f).withStyle("Bold")));
-        g.drawFittedText("DAMP",      70,  102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.85f);
-        g.drawFittedText("THRESHOLD", 143, 102 + static_cast<int>(yOff), 78, 14, juce::Justification::centred, 1, 0.80f);
-        g.drawFittedText("DECAY",     234, 102 + static_cast<int>(yOff), 50, 14, juce::Justification::centred, 1, 0.85f);
+        g.drawFittedText("AMORTECER",      70,  102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("LIMIAR", 143, 102 + static_cast<int>(yOff), 78, 14, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("DECAIMENTO",     234, 102 + static_cast<int>(yOff), 50, 14, juce::Justification::centred, 1, 0.5f);
 
         for (float kx : { 104.5f, 181.5f, 258.5f })
         {
@@ -1187,8 +1187,8 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
             const float my = 154.0f + yOff;
             g.setFont(juce::Font(juce::FontOptions(7.6f).withStyle("Bold")));
             g.drawText("GATE",      300, 86 + static_cast<int>(yOff), 64, 10, juce::Justification::centred, false);
-            g.drawFittedText("REDUCTION", 268, 102 + static_cast<int>(yOff), 56, 10, juce::Justification::centredLeft, 1, 0.72f);
-            g.drawText("MUTE",      344, 102 + static_cast<int>(yOff), 30, 10, juce::Justification::centredRight, false);
+            g.drawFittedText(juce::String::fromUTF8("REDUÇÃO"), 268, 102 + static_cast<int>(yOff), 56, 10, juce::Justification::centredLeft, 1, 0.5f);
+            g.drawFittedText("MUDO",      344, 102 + static_cast<int>(yOff), 30, 10, juce::Justification::centredRight, 1, 0.5f);
 
             // Thin stair-step pointer lines to 3 positions
             g.drawLine(mx, 97.0f + yOff, mx, my - 35.0f, 1.0f);
@@ -1196,7 +1196,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
             g.drawLine(362.0f, 113.0f + yOff, mx + 25.0f, my - 24.0f, 1.0f);
 
             g.setFont(juce::Font(juce::FontOptions(10.2f).withStyle("Bold")));
-            g.drawFittedText("MODE", 297, 198 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.85f);
+            g.drawFittedText("MODO", 297, 198 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.5f);
         }
 
         // REDUCTION 11-LED bar centered under first 3 knobs
@@ -1208,23 +1208,23 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
 
         g.setColour(plateInk);
         g.setFont(juce::Font(juce::FontOptions(9.5f).withStyle("Bold")));
-        g.drawText("REDUCTION", 80, 247 + static_cast<int>(yOff), 196, 12, juce::Justification::centred, false);
+        g.drawFittedText(juce::String::fromUTF8("REDUÇÃO"), 80, 247 + static_cast<int>(yOff), 196, 12, juce::Justification::centred, 1, 0.5f);
 
         // Dual side jacks: left <- SEND (top) & <- OUTPUT (bottom); right RETURN <- (top) & INPUT <- (bottom)
         g.setColour(theme.silkscreen);
         g.setFont(juce::Font(juce::FontOptions(11.5f).withStyle("Bold")));
         drawRoundedLeftArrow(g, 66.0f, 83.0f, 323.0f + yOff);
-        g.drawText("SEND", 87, 316 + static_cast<int>(yOff), 58, 14, juce::Justification::centredLeft, false);
+        g.drawFittedText("ENVIO", 87, 316 + static_cast<int>(yOff), 58, 14, juce::Justification::centredLeft, 1, 0.5f);
         drawRoundedLeftArrow(g, 66.0f, 83.0f, 344.0f + yOff);
-        g.drawText("OUTPUT", 87, 337 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, false);
+        g.drawFittedText(juce::String::fromUTF8("SAÍDA"), 87, 337 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, 1, 0.5f);
 
-        g.drawText("RETURN", 290, 316 + static_cast<int>(yOff), 58, 14, juce::Justification::centredRight, false);
+        g.drawFittedText("RETORNO", 290, 316 + static_cast<int>(yOff), 58, 14, juce::Justification::centredRight, 1, 0.5f);
         drawRoundedLeftArrow(g, 354.0f, 371.0f, 323.0f + yOff);
-        g.drawText("INPUT", 296, 337 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, false);
+        g.drawFittedText("ENTRADA", 296, 337 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, 1, 0.5f);
         drawRoundedLeftArrow(g, 354.0f, 371.0f, 344.0f + yOff);
 
-        drawBossGeometricText(g, "Noise",      76.0f,  354.0f + yOff, 22.0f, 3.8f, theme.silkscreen);
-        drawBossGeometricText(g, "Suppressor", 104.0f, 378.0f + yOff, 22.0f, 3.8f, theme.silkscreen, juce::Justification::centredLeft, 260.0f);
+        drawBossGeometricText(g, "Supressor",      76.0f,  354.0f + yOff, 22.0f, 3.8f, theme.silkscreen, juce::Justification::centredLeft, 288.0f);
+        drawBossGeometricText(g, juce::String::fromUTF8("de Ruído"), 104.0f, 378.0f + yOff, 22.0f, 3.8f, theme.silkscreen, juce::Justification::centredLeft, 260.0f);
         drawBossGeometricText(g, "NS-1X",      74.0f,  403.0f + yOff, 18.0f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
     }
     else if (theme.type == PedalVisualType::BB1X)
@@ -1240,15 +1240,15 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         const juce::Colour plateInk(0xff101318);
         g.setColour(plateInk);
         g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
-        g.drawText("CHECK", 180, 63 + static_cast<int>(yOff), 80, 12, juce::Justification::centred, false);
+        g.drawFittedText("INDICADOR", 180, 63 + static_cast<int>(yOff), 80, 12, juce::Justification::centred, 1, 0.5f);
 
         // 1st knob concentric LEVEL/BLEND, followed by LOW, HIGH, DRIVE
         g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
-        g.drawFittedText("LEVEL", 64,  102 + static_cast<int>(yOff), 36, 14, juce::Justification::centredRight, 1, 0.85f);
+        g.drawFittedText("VOLUME", 64,  102 + static_cast<int>(yOff), 36, 14, juce::Justification::centredRight, 1, 0.5f);
         drawConcentricKnobLegendIcon(g, 104.5f, 109.0f + yOff, plateInk);
-        g.drawFittedText("BLEND", 111, 102 + static_cast<int>(yOff), 38, 14, juce::Justification::centredLeft, 1, 0.85f);
-        g.drawFittedText("LOW",   147, 102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.88f);
-        g.drawFittedText("HIGH",  224, 102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.88f);
+        g.drawFittedText("MISTURA", 111, 102 + static_cast<int>(yOff), 38, 14, juce::Justification::centredLeft, 1, 0.5f);
+        g.drawFittedText("GRAVES",   147, 102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("AGUDOS",  224, 102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.5f);
         g.drawFittedText("DRIVE", 301, 102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.88f);
 
         for (float kx : { 104.5f, 181.5f, 258.5f, 335.5f })
@@ -1266,14 +1266,14 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         g.setColour(theme.silkscreen);
         g.setFont(juce::Font(juce::FontOptions(12.0f).withStyle("Bold")));
         drawRoundedLeftArrow(g, 66.0f, 83.0f, 325.0f + yOff);
-        g.drawFittedText("LINE OUT", 87, 317 + static_cast<int>(yOff), 74, 15, juce::Justification::centredLeft, 1, 0.88f);
+        g.drawFittedText(juce::String::fromUTF8("SAÍDA DE LINHA"), 87, 317 + static_cast<int>(yOff), 74, 15, juce::Justification::centredLeft, 1, 0.5f);
         drawRoundedLeftArrow(g, 66.0f, 83.0f, 346.0f + yOff);
-        g.drawFittedText("OUTPUT", 87, 338 + static_cast<int>(yOff), 64, 15, juce::Justification::centredLeft, 1, 0.88f);
+        g.drawFittedText(juce::String::fromUTF8("SAÍDA"), 87, 338 + static_cast<int>(yOff), 64, 15, juce::Justification::centredLeft, 1, 0.5f);
 
-        g.drawText("INPUT", 296, 326 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, false);
+        g.drawFittedText("ENTRADA", 296, 326 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, 1, 0.5f);
         drawRoundedLeftArrow(g, 354.0f, 371.0f, 333.0f + yOff);
 
-        drawBossGeometricText(g, "Bass Driver", 74.0f, 355.0f + yOff, 29.0f, 4.4f, theme.silkscreen, juce::Justification::centred, 292.0f);
+        drawBossGeometricText(g, "Drive de Baixo", 74.0f, 355.0f + yOff, 29.0f, 4.4f, theme.silkscreen, juce::Justification::centred, 292.0f);
         drawBossGeometricText(g, "BB-1X",       74.0f, 398.0f + yOff, 19.5f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
     }
     else if (theme.type == PedalVisualType::OC2)
@@ -1281,12 +1281,12 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         // OC-2 Octave: classic metallic brown chassis with 3 knobs (OCT 2, OCT 1, DIRECT LEVEL)
         g.setColour(theme.silkscreen);
         g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
-        g.drawText("CHECK", 180, 64 + static_cast<int>(yOff), 80, 12, juce::Justification::centred, false);
+        g.drawFittedText("INDICADOR", 180, 64 + static_cast<int>(yOff), 80, 12, juce::Justification::centred, 1, 0.5f);
 
         g.setFont(juce::Font(juce::FontOptions(11.0f).withStyle("Bold")));
-        g.drawFittedText("OCT 2",  72,  68 + static_cast<int>(yOff), 96, 14, juce::Justification::centred, 1, 0.90f);
-        g.drawFittedText("OCT 1",  272, 68 + static_cast<int>(yOff), 96, 14, juce::Justification::centred, 1, 0.90f);
-        g.drawFittedText("DIRECT LEVEL", 160, 144 + static_cast<int>(yOff), 120, 14, juce::Justification::centred, 1, 0.85f);
+        g.drawFittedText("OITAVA 2",  72,  68 + static_cast<int>(yOff), 96, 14, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("OITAVA 1",  272, 68 + static_cast<int>(yOff), 96, 14, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText(juce::String::fromUTF8("NÍVEL DIRETO"), 160, 144 + static_cast<int>(yOff), 120, 14, juce::Justification::centred, 1, 0.5f);
 
         drawThreeReferenceDots(g, { 120.0f, 142.0f + yOff }, 48.0f, theme.silkscreen);
         drawThreeReferenceDots(g, { 320.0f, 142.0f + yOff }, 48.0f, theme.silkscreen);
@@ -1294,11 +1294,11 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
 
         g.setFont(juce::Font(juce::FontOptions(12.0f).withStyle("Bold")));
         drawRoundedLeftArrow(g, 66.0f, 83.0f, 333.0f + yOff);
-        g.drawText("OUTPUT", 87, 326 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, false);
-        g.drawText("INPUT", 296, 326 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, false);
+        g.drawFittedText(juce::String::fromUTF8("SAÍDA"), 87, 326 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, 1, 0.5f);
+        g.drawFittedText("ENTRADA", 296, 326 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, 1, 0.5f);
         drawRoundedLeftArrow(g, 354.0f, 371.0f, 333.0f + yOff);
 
-        drawBossGeometricText(g, "Octave", 74.0f, 349.0f + yOff, 37.0f, 5.2f, theme.silkscreen, juce::Justification::centred, 292.0f);
+        drawBossGeometricText(g, "Oitavador", 74.0f, 349.0f + yOff, 37.0f, 5.2f, theme.silkscreen, juce::Justification::centred, 292.0f);
         drawBossGeometricText(g, "OC-2",   74.0f, 397.0f + yOff, 20.0f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
     }
     else if (theme.type == PedalVisualType::GEB7)
@@ -1310,7 +1310,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
 
         g.setColour(juce::Colour(0xfff0f4fa));
         g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 8.6f, juce::Font::bold)));
-        g.drawText("CHECK", 300, 61 + static_cast<int>(yOff), 60, 11, juce::Justification::centred, false);
+        g.drawFittedText("INDICADOR", 300, 61 + static_cast<int>(yOff), 60, 11, juce::Justification::centred, 1, 0.5f);
         g.drawText("+15", 68, 108 + static_cast<int>(yOff), 22, 11, juce::Justification::centredRight, false);
         g.drawText("0",   68, 188 + static_cast<int>(yOff), 22, 11, juce::Justification::centredRight, false);
         g.drawText("-15", 68, 268 + static_cast<int>(yOff), 22, 11, juce::Justification::centredRight, false);
@@ -1318,18 +1318,18 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         g.setColour(theme.silkscreen);
         g.setFont(juce::Font(juce::FontOptions(12.0f).withStyle("Bold")));
         drawRoundedLeftArrow(g, 66.0f, 83.0f, 333.0f + yOff);
-        g.drawText("OUTPUT", 87, 326 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, false);
-        g.drawText("INPUT", 296, 326 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, false);
+        g.drawFittedText(juce::String::fromUTF8("SAÍDA"), 87, 326 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, 1, 0.5f);
+        g.drawFittedText("ENTRADA", 296, 326 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, 1, 0.5f);
         drawRoundedLeftArrow(g, 354.0f, 371.0f, 333.0f + yOff);
 
-        drawBossGeometricText(g, "Bass",      76.0f,  349.0f + yOff, 22.0f, 3.8f, theme.silkscreen);
+        drawBossGeometricText(g, "Baixo",      76.0f,  349.0f + yOff, 22.0f, 3.8f, theme.silkscreen, juce::Justification::centredLeft, 80.0f);
         g.setColour(theme.silkscreen.withAlpha(0.82f));
         for (int lineIdx = 0; lineIdx < 4; ++lineIdx)
         {
             const float ly = 352.0f + yOff + static_cast<float>(lineIdx) * 4.8f;
             g.fillRect(160.0f, ly, 202.0f, 1.8f);
         }
-        drawBossGeometricText(g, "Equalizer", 104.0f, 374.0f + yOff, 24.0f, 3.8f, theme.silkscreen, juce::Justification::centredLeft, 260.0f);
+        drawBossGeometricText(g, "Equalizador", 104.0f, 374.0f + yOff, 24.0f, 3.8f, theme.silkscreen, juce::Justification::centredLeft, 260.0f);
         drawBossGeometricText(g, "GEB-7",     74.0f,  402.0f + yOff, 18.5f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
     }
     else if (theme.type == PedalVisualType::GE7)
@@ -1341,7 +1341,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
 
         g.setColour(juce::Colour(0xfff0f4fa));
         g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 8.6f, juce::Font::bold)));
-        g.drawText("CHECK", 300, 61 + static_cast<int>(yOff), 60, 11, juce::Justification::centred, false);
+        g.drawFittedText("INDICADOR", 300, 61 + static_cast<int>(yOff), 60, 11, juce::Justification::centred, 1, 0.5f);
         g.drawText("+15", 68, 108 + static_cast<int>(yOff), 22, 11, juce::Justification::centredRight, false);
         g.drawText("0",   68, 188 + static_cast<int>(yOff), 22, 11, juce::Justification::centredRight, false);
         g.drawText("-15", 68, 268 + static_cast<int>(yOff), 22, 11, juce::Justification::centredRight, false);
@@ -1349,11 +1349,11 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         g.setColour(theme.silkscreen);
         g.setFont(juce::Font(juce::FontOptions(12.0f).withStyle("Bold")));
         drawRoundedLeftArrow(g, 66.0f, 83.0f, 333.0f + yOff);
-        g.drawText("OUTPUT", 87, 326 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, false);
-        g.drawText("INPUT", 296, 326 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, false);
+        g.drawFittedText(juce::String::fromUTF8("SAÍDA"), 87, 326 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, 1, 0.5f);
+        g.drawFittedText("ENTRADA", 296, 326 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, 1, 0.5f);
         drawRoundedLeftArrow(g, 354.0f, 371.0f, 333.0f + yOff);
 
-        drawBossGeometricText(g, "Equalizer", 74.0f, 351.0f + yOff, 33.0f, 4.8f, theme.silkscreen, juce::Justification::centred, 292.0f);
+        drawBossGeometricText(g, "Equalizador", 74.0f, 351.0f + yOff, 33.0f, 4.8f, theme.silkscreen, juce::Justification::centred, 292.0f);
         drawBossGeometricText(g, "GE-7",      74.0f, 397.0f + yOff, 19.5f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
     }
     else if (theme.type == PedalVisualType::CEB3)
@@ -1361,13 +1361,13 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         // CEB-3 Bass Chorus: slate-blue chassis with 4 silver-cap knobs (E.LEVEL, LOW FILTER, RATE, DEPTH)
         g.setColour(theme.silkscreen);
         g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
-        g.drawText("CHECK", 180, 63 + static_cast<int>(yOff), 80, 12, juce::Justification::centred, false);
+        g.drawFittedText("INDICADOR", 180, 63 + static_cast<int>(yOff), 80, 12, juce::Justification::centred, 1, 0.5f);
 
         g.setFont(juce::Font(juce::FontOptions(9.8f).withStyle("Bold")));
-        g.drawFittedText("E.LEVEL",    70,  112 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.85f);
-        g.drawFittedText("LOW FILTER", 145, 112 + static_cast<int>(yOff), 74, 14, juce::Justification::centred, 1, 0.80f);
-        g.drawFittedText("RATE",       224, 112 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.88f);
-        g.drawFittedText("DEPTH",      301, 112 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.88f);
+        g.drawFittedText("MISTURA",    70,  112 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("FILTRO GRAVE", 145, 112 + static_cast<int>(yOff), 74, 14, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("VELOCIDADE",       224, 112 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("PROFUNDIDADE",      301, 112 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.5f);
 
         for (float kx : { 104.5f, 181.5f, 258.5f, 335.5f })
         {
@@ -1380,27 +1380,27 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
             }
         }
         g.setFont(juce::Font(juce::FontOptions(7.6f).withStyle("Bold")));
-        g.drawText("CUT",  144, 212 + static_cast<int>(yOff), 32, 10, juce::Justification::centredLeft, false);
-        g.drawText("FLAT", 188, 212 + static_cast<int>(yOff), 34, 10, juce::Justification::centredRight, false);
+        g.drawFittedText("CORTE",  144, 212 + static_cast<int>(yOff), 32, 10, juce::Justification::centredLeft, 1, 0.5f);
+        g.drawFittedText("PLANO", 188, 212 + static_cast<int>(yOff), 34, 10, juce::Justification::centredRight, 1, 0.5f);
 
         const juce::Colour badgeText(0xff4a6982);
         g.setFont(juce::Font(juce::FontOptions(12.0f).withStyle("Bold")));
         drawRoundedLeftArrow(g, 62.0f, 78.0f, 325.5f + yOff);
-        g.drawFittedText("OUTPUT", 81, 317 + static_cast<int>(yOff), 58, 17, juce::Justification::centredLeft, 1, 0.90f);
+        g.drawFittedText(juce::String::fromUTF8("SAÍDA"), 81, 317 + static_cast<int>(yOff), 58, 17, juce::Justification::centredLeft, 1, 0.5f);
         drawIoBadgeBox(g, { 140.0f, 317.0f + yOff, 18.0f, 17.0f }, "B", theme.silkscreen, badgeText);
 
         g.setColour(theme.silkscreen);
-        g.drawFittedText("INPUT", 278, 325 + static_cast<int>(yOff), 62, 17, juce::Justification::centredRight, 1, 0.90f);
+        g.drawFittedText("ENTRADA", 278, 325 + static_cast<int>(yOff), 62, 17, juce::Justification::centredRight, 1, 0.5f);
         drawRoundedLeftArrow(g, 346.0f, 364.0f, 333.5f + yOff);
 
         drawRoundedLeftArrow(g, 62.0f, 78.0f, 348.5f + yOff);
-        g.drawFittedText("OUTPUT", 81, 340 + static_cast<int>(yOff), 58, 17, juce::Justification::centredLeft, 1, 0.90f);
+        g.drawFittedText(juce::String::fromUTF8("SAÍDA"), 81, 340 + static_cast<int>(yOff), 58, 17, juce::Justification::centredLeft, 1, 0.5f);
         drawIoBadgeBox(g, { 140.0f, 340.0f + yOff, 18.0f, 17.0f }, "A", theme.silkscreen, badgeText);
         g.setColour(theme.silkscreen);
         g.setFont(juce::Font(juce::FontOptions(9.5f).withStyle("Bold")));
         g.drawText("(MONO)", 161, 343 + static_cast<int>(yOff), 56, 13, juce::Justification::centredLeft, false);
 
-        drawBossGeometricText(g, "Bass",   76.0f,  354.0f + yOff, 22.0f, 3.8f, theme.silkscreen);
+        drawBossGeometricText(g, "Baixo",   76.0f,  354.0f + yOff, 22.0f, 3.8f, theme.silkscreen, juce::Justification::centredLeft, 80.0f);
         g.setColour(theme.silkscreen.withAlpha(0.82f));
         for (int lineIdx = 0; lineIdx < 4; ++lineIdx)
         {
@@ -1420,7 +1420,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         const juce::Colour irInk(0xfff4f7fb);
         g.setColour(irInk);
         g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 11.0f, juce::Font::bold)));
-        g.drawText("CHECK", 180, 60 + static_cast<int>(yOff), 80, 12, juce::Justification::centred, false);
+        g.drawFittedText("INDICADOR", 180, 60 + static_cast<int>(yOff), 80, 12, juce::Justification::centred, 1, 0.5f);
 
         // Top concentric bracket line (inner knobs: AMBIENCE, LEVEL, GAIN; centers 107.5, 177.5, 247.5)
         const float topLineY = 98.0f + yOff;
@@ -1431,9 +1431,9 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
 
         g.setColour(irInk);
         g.setFont(juce::Font(juce::FontOptions(9.0f).withStyle("Bold")));
-        g.drawFittedText("AMBIENCE", 76,  106 + static_cast<int>(yOff), 64, 12, juce::Justification::centred, 1, 0.85f);
-        g.drawFittedText("LEVEL",    146, 106 + static_cast<int>(yOff), 64, 12, juce::Justification::centred, 1, 0.88f);
-        g.drawFittedText("GAIN",     216, 106 + static_cast<int>(yOff), 64, 12, juce::Justification::centred, 1, 0.88f);
+        g.drawFittedText(juce::String::fromUTF8("AMBIÊNCIA"), 76,  106 + static_cast<int>(yOff), 64, 12, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("VOLUME",    146, 106 + static_cast<int>(yOff), 64, 12, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("GANHO",     216, 106 + static_cast<int>(yOff), 64, 12, juce::Justification::centred, 1, 0.5f);
 
         // Reference dots under the 3 concentric knobs (center dot + min/max)
         for (float kx : { 107.5f, 177.5f, 247.5f })
@@ -1453,9 +1453,9 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         // Bottom concentric bracket line (outer knobs: BASS, MIDDLE, TREBLE)
         g.setColour(irInk);
         g.setFont(juce::Font(juce::FontOptions(9.0f).withStyle("Bold")));
-        g.drawFittedText("BASS",   76,  204 + static_cast<int>(yOff), 64, 12, juce::Justification::centred, 1, 0.88f);
-        g.drawFittedText("MIDDLE", 146, 204 + static_cast<int>(yOff), 64, 12, juce::Justification::centred, 1, 0.88f);
-        g.drawFittedText("TREBLE", 216, 204 + static_cast<int>(yOff), 64, 12, juce::Justification::centred, 1, 0.88f);
+        g.drawFittedText("GRAVES",   76,  204 + static_cast<int>(yOff), 64, 12, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText(juce::String::fromUTF8("MÉDIOS"), 146, 204 + static_cast<int>(yOff), 64, 12, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("AGUDOS", 216, 204 + static_cast<int>(yOff), 64, 12, juce::Justification::centred, 1, 0.5f);
 
         const float botLineY = 224.0f + yOff;
         g.setColour(irInk.withAlpha(0.75f));
@@ -1514,7 +1514,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
             g.drawFittedText("TWN",     347, 209 + static_cast<int>(yOff), 28, 10, juce::Justification::centredLeft, 1, 0.90f);
             drawStepLine(347.5f, 208.0f + yOff, 347.5f, 184.0f + yOff, 1);
 
-            g.drawFittedText("CLEAN",   348, 224 + static_cast<int>(yOff), 30, 10, juce::Justification::centredLeft, 1, 0.88f);
+            g.drawFittedText("LIMPO",   348, 224 + static_cast<int>(yOff), 30, 10, juce::Justification::centredLeft, 1, 0.5f);
             drawStepLine(368.0f, 222.0f + yOff, 368.0f, 178.0f + yOff, 0);
         }
 
@@ -1522,8 +1522,8 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         g.setColour(irInk);
         g.setFont(juce::Font(juce::FontOptions(9.5f).withStyle("Bold")));
         drawRoundedLeftArrow(g, 68.0f, 82.0f, 270.0f + yOff);
-        g.drawText("SEND", 85, 263 + static_cast<int>(yOff), 44, 13, juce::Justification::centredLeft, false);
-        g.drawText("RETURN", 308, 263 + static_cast<int>(yOff), 48, 13, juce::Justification::centredRight, false);
+        g.drawFittedText("ENVIO", 85, 263 + static_cast<int>(yOff), 44, 13, juce::Justification::centredLeft, 1, 0.5f);
+        g.drawFittedText("RETORNO", 308, 263 + static_cast<int>(yOff), 48, 13, juce::Justification::centredRight, 1, 0.5f);
         drawRoundedLeftArrow(g, 359.0f, 373.0f, 270.0f + yOff);
 
         // Step / body jacks: <- OUTPUT [A] (MONO), <- OUTPUT [B] (left); INPUT <-, CH SEL <- (right)
@@ -1531,7 +1531,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         g.setColour(theme.silkscreen);
         g.setFont(juce::Font(juce::FontOptions(12.0f).withStyle("Bold")));
         drawRoundedLeftArrow(g, 62.0f, 78.0f, 321.0f + yOff);
-        g.drawFittedText("OUTPUT", 81, 312 + static_cast<int>(yOff), 58, 17, juce::Justification::centredLeft, 1, 0.90f);
+        g.drawFittedText(juce::String::fromUTF8("SAÍDA"), 81, 312 + static_cast<int>(yOff), 58, 17, juce::Justification::centredLeft, 1, 0.5f);
         drawIoBadgeBox(g, { 141.0f, 312.0f + yOff, 18.0f, 17.0f }, "A", theme.silkscreen, badgeText);
         g.setColour(theme.silkscreen);
         g.setFont(juce::Font(juce::FontOptions(8.6f).withStyle("Bold")));
@@ -1539,21 +1539,21 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
 
         g.setFont(juce::Font(juce::FontOptions(12.0f).withStyle("Bold")));
         drawRoundedLeftArrow(g, 62.0f, 78.0f, 348.5f + yOff);
-        g.drawFittedText("OUTPUT", 81, 340 + static_cast<int>(yOff), 58, 17, juce::Justification::centredLeft, 1, 0.90f);
+        g.drawFittedText(juce::String::fromUTF8("SAÍDA"), 81, 340 + static_cast<int>(yOff), 58, 17, juce::Justification::centredLeft, 1, 0.5f);
         drawIoBadgeBox(g, { 141.0f, 340.0f + yOff, 18.0f, 17.0f }, "B", theme.silkscreen, badgeText);
 
         g.setColour(theme.silkscreen);
-        g.drawFittedText("INPUT",  276, 313 + static_cast<int>(yOff), 64, 17, juce::Justification::centredRight, 1, 0.90f);
+        g.drawFittedText("ENTRADA",  276, 313 + static_cast<int>(yOff), 64, 17, juce::Justification::centredRight, 1, 0.5f);
         drawRoundedLeftArrow(g, 346.0f, 364.0f, 321.5f + yOff);
-        g.drawFittedText("CH SEL", 276, 340 + static_cast<int>(yOff), 64, 17, juce::Justification::centredRight, 1, 0.90f);
+        g.drawFittedText("CANAL", 276, 340 + static_cast<int>(yOff), 64, 17, juce::Justification::centredRight, 1, 0.5f);
         drawRoundedLeftArrow(g, 346.0f, 364.0f, 348.5f + yOff);
 
-        drawBossGeometricText(g, "Amp & Cabinet", 74.0f, 360.0f + yOff, 26.0f, 4.0f, theme.silkscreen, juce::Justification::centred, 292.0f);
+        drawBossGeometricText(g, "Amp e Caixa", 74.0f, 360.0f + yOff, 26.0f, 4.0f, theme.silkscreen, juce::Justification::centred, 292.0f);
 
         g.setColour(theme.silkscreen.withAlpha(0.92f));
         g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 9.2f, juce::Font::bold)));
-        g.drawText("CH SEL: PRESS", 76, 391 + static_cast<int>(yOff), 98, 11, juce::Justification::centredLeft, false);
-        g.drawText("BYPASS: HOLD",  76, 403 + static_cast<int>(yOff), 98, 11, juce::Justification::centredLeft, false);
+        g.drawFittedText("CANAL: APERTE", 76, 391 + static_cast<int>(yOff), 98, 11, juce::Justification::centredLeft, 1, 0.5f);
+        g.drawFittedText("DESLIGAR: SEGURE",  76, 403 + static_cast<int>(yOff), 98, 11, juce::Justification::centredLeft, 1, 0.5f);
 
         drawBossGeometricText(g, "IR-2", 74.0f, 396.0f + yOff, 19.5f, 3.3f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
     }
@@ -1562,15 +1562,15 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         // BOSS OD-1 OverDrive: classic yellow chassis, 2 knobs (LEVEL, OVER DRIVE), black ink
         g.setColour(theme.silkscreen);
         g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 13.0f, juce::Font::bold)));
-        g.drawText("LEVEL",      84,  224 + static_cast<int>(yOff), 94, 16, juce::Justification::centred, false);
-        g.drawText("OVER DRIVE", 254, 224 + static_cast<int>(yOff), 110, 16, juce::Justification::centred, false);
+        g.drawFittedText("VOLUME",      84,  224 + static_cast<int>(yOff), 94, 16, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("OVERDRIVE", 254, 224 + static_cast<int>(yOff), 110, 16, juce::Justification::centred, 1, 0.5f);
         drawThreeReferenceDots(g, { 131.0f, 166.0f + yOff }, 52.0f, theme.silkscreen);
         drawThreeReferenceDots(g, { 309.0f, 166.0f + yOff }, 52.0f, theme.silkscreen);
 
         g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 13.0f, juce::Font::bold)));
         drawRoundedLeftArrow(g, 66.0f, 83.0f, 333.0f + yOff);
-        g.drawText("OUTPUT", 87,  326 + static_cast<int>(yOff), 64, 15, juce::Justification::centredLeft, false);
-        g.drawText("INPUT",  292, 326 + static_cast<int>(yOff), 56, 15, juce::Justification::centredRight, false);
+        g.drawFittedText(juce::String::fromUTF8("SAÍDA"), 87,  326 + static_cast<int>(yOff), 64, 15, juce::Justification::centredLeft, 1, 0.5f);
+        g.drawFittedText("ENTRADA",  292, 326 + static_cast<int>(yOff), 56, 15, juce::Justification::centredRight, 1, 0.5f);
         drawRoundedLeftArrow(g, 354.0f, 371.0f, 333.0f + yOff);
 
         drawBossGeometricText(g, "OverDrive", 74.0f, 351.0f + yOff, 33.0f, 4.8f, theme.silkscreen, juce::Justification::centred, 292.0f);
@@ -1588,11 +1588,11 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         }
 
         g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 13.0f, juce::Font::bold)));
-        g.drawText("LEVEL", 84,  206 + static_cast<int>(yOff), 94, 16, juce::Justification::centred, false);
+        g.drawFittedText("VOLUME", 84,  206 + static_cast<int>(yOff), 94, 16, juce::Justification::centred, 1, 0.5f);
         g.drawText("DRIVE", 262, 206 + static_cast<int>(yOff), 94, 16, juce::Justification::centred, false);
         drawThreeReferenceDots(g, { 131.0f, 149.0f + yOff }, 52.0f, theme.silkscreen);
         drawThreeReferenceDots(g, { 309.0f, 149.0f + yOff }, 52.0f, theme.silkscreen);
-        g.drawText("TONE",  185, 162 + static_cast<int>(yOff), 70, 16, juce::Justification::centred, false);
+        g.drawFittedText("TOM",  185, 162 + static_cast<int>(yOff), 70, 16, juce::Justification::centred, 1, 0.5f);
         for (float angle : { -2.35619f, 2.35619f })
         {
             const float px = 220.0f + 40.0f * std::sin(angle);
@@ -1602,8 +1602,8 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
 
         g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 13.0f, juce::Font::bold)));
         drawRoundedLeftArrow(g, 66.0f, 83.0f, 333.0f + yOff);
-        g.drawText("OUTPUT", 87,  326 + static_cast<int>(yOff), 64, 15, juce::Justification::centredLeft, false);
-        g.drawText("INPUT",  292, 326 + static_cast<int>(yOff), 56, 15, juce::Justification::centredRight, false);
+        g.drawFittedText(juce::String::fromUTF8("SAÍDA"), 87,  326 + static_cast<int>(yOff), 64, 15, juce::Justification::centredLeft, 1, 0.5f);
+        g.drawFittedText("ENTRADA",  292, 326 + static_cast<int>(yOff), 56, 15, juce::Justification::centredRight, 1, 0.5f);
         drawRoundedLeftArrow(g, 354.0f, 371.0f, 333.0f + yOff);
 
         drawBossGeometricText(g, "SUPER",      78.0f,  345.0f + yOff, 22.0f, 3.6f, theme.silkscreen, juce::Justification::centredLeft, 180.0f);
@@ -1622,23 +1622,23 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
 
         g.setColour(theme.silkscreen);
         g.setFont(juce::Font(juce::FontOptions(9.0f).withStyle("Bold")));
-        g.drawText("GAIN",   58,  156 + static_cast<int>(yOff), 58, 12, juce::Justification::centred, false);
-        g.drawText("LEVEL",  120, 156 + static_cast<int>(yOff), 58, 12, juce::Justification::centred, false);
-        g.drawText("BASS",   191, 156 + static_cast<int>(yOff), 58, 12, juce::Justification::centred, false);
-        g.drawText("MIDDLE", 262, 156 + static_cast<int>(yOff), 58, 12, juce::Justification::centred, false);
-        g.drawText("TREBLE", 324, 156 + static_cast<int>(yOff), 58, 12, juce::Justification::centred, false);
+        g.drawFittedText("GANHO",   58,  156 + static_cast<int>(yOff), 58, 12, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("VOLUME",  120, 156 + static_cast<int>(yOff), 58, 12, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("GRAVES",   191, 156 + static_cast<int>(yOff), 58, 12, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText(juce::String::fromUTF8("MÉDIOS"), 262, 156 + static_cast<int>(yOff), 58, 12, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("AGUDOS", 324, 156 + static_cast<int>(yOff), 58, 12, juce::Justification::centred, 1, 0.5f);
 
         g.setFont(juce::Font(juce::FontOptions(8.2f).withStyle("Bold")));
-        g.drawText("AMBIENCE", 76,  228 + static_cast<int>(yOff), 64, 11, juce::Justification::centred, false);
-        g.drawText("IR MIX",   300, 228 + static_cast<int>(yOff), 64, 11, juce::Justification::centred, false);
+        g.drawFittedText(juce::String::fromUTF8("AMBIÊNCIA"), 76,  228 + static_cast<int>(yOff), 64, 11, juce::Justification::centred, 1, 0.5f);
+        g.drawText("MISTURA IR",   300, 228 + static_cast<int>(yOff), 64, 11, juce::Justification::centred, false);
 
         g.setFont(juce::Font(juce::FontOptions(11.0f).withStyle("Bold")));
         drawRoundedLeftArrow(g, 66.0f, 83.0f, 333.0f + yOff);
-        g.drawText("OUTPUT", 87,  326 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, false);
-        g.drawText("INPUT",  296, 326 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, false);
+        g.drawFittedText(juce::String::fromUTF8("SAÍDA"), 87,  326 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, 1, 0.5f);
+        g.drawFittedText("ENTRADA",  296, 326 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, 1, 0.5f);
         drawRoundedLeftArrow(g, 354.0f, 371.0f, 333.0f + yOff);
 
-        drawBossGeometricText(g, "Amp & IR Cab", 78.0f,  358.0f + yOff, 19.0f, 3.8f, theme.silkscreen, juce::Justification::centred, 284.0f);
+        drawBossGeometricText(g, "Amp e IR de Caixa", 78.0f,  358.0f + yOff, 19.0f, 3.8f, theme.silkscreen, juce::Justification::centred, 284.0f);
         drawBossGeometricText(g, "IR-200",       200.0f, 392.0f + yOff, 16.0f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 158.0f);
     }
 
@@ -1680,21 +1680,21 @@ static juce::Image renderIR200ChassisImage()
     // 5. Upper-right MEMORY (ENTER: PUSH) encoder label (centered at x=336 aligned with MENU/EXIT)
     g.setColour(ink);
     g.setFont(juce::Font(juce::FontOptions(9.6f).withStyle("Bold")));
-    g.drawText("MEMORY",        292, 83 + static_cast<int>(yOff), 88, 12, juce::Justification::centred, false);
+    g.drawFittedText(juce::String::fromUTF8("MEMÓRIA"),        292, 83 + static_cast<int>(yOff), 88, 12, juce::Justification::centred, 1, 0.5f);
     g.setFont(juce::Font(juce::FontOptions(7.2f).withStyle("Bold")));
-    g.drawText("(ENTER: PUSH)", 292, 95 + static_cast<int>(yOff), 88, 9, juce::Justification::centred, false);
+    g.drawFittedText("(ENTRAR: APERTE)", 292, 95 + static_cast<int>(yOff), 88, 9, juce::Justification::centred, 1, 0.5f);
 
     // 6. Second Row: AMP, CABINET, AMBIENCE knobs (aligned vertically with GAIN, LEVEL, BASS at centers 64, 142, 220)
     g.setColour(ink);
     g.setFont(juce::Font(juce::FontOptions(9.6f).withStyle("Bold")));
     g.drawText("AMP",      30,  180 + static_cast<int>(yOff), 68, 12, juce::Justification::centred, false);
-    g.drawText("CABINET",  108, 180 + static_cast<int>(yOff), 68, 12, juce::Justification::centred, false);
-    g.drawText("AMBIENCE", 186, 180 + static_cast<int>(yOff), 68, 12, juce::Justification::centred, false);
+    g.drawFittedText("CAIXA",  108, 180 + static_cast<int>(yOff), 68, 12, juce::Justification::centred, 1, 0.5f);
+    g.drawFittedText(juce::String::fromUTF8("AMBIÊNCIA"), 186, 180 + static_cast<int>(yOff), 68, 12, juce::Justification::centred, 1, 0.5f);
 
     // MENU & EXIT hardware tactile buttons + WRITE bracket
     g.setFont(juce::Font(juce::FontOptions(8.4f).withStyle("Bold")));
     g.drawText("MENU", 282, 182 + static_cast<int>(yOff), 48, 10, juce::Justification::centred, false);
-    g.drawText("EXIT", 342, 182 + static_cast<int>(yOff), 48, 10, juce::Justification::centred, false);
+    g.drawFittedText("SAIR", 342, 182 + static_cast<int>(yOff), 48, 10, juce::Justification::centred, 1, 0.5f);
     for (float bx : { 292.0f, 352.0f })
     {
         const juce::Rectangle<float> btnRect(bx, 195.0f + yOff, 28.0f, 13.0f);
@@ -1710,17 +1710,17 @@ static juce::Image renderIR200ChassisImage()
     g.fillRect(354.0f, 217.0f + yOff, 12.0f, 1.0f);
     g.setColour(ink);
     g.setFont(juce::Font(juce::FontOptions(7.2f).withStyle("Bold")));
-    g.drawText("WRITE",       304, 213 + static_cast<int>(yOff), 64, 9, juce::Justification::centred, false);
-    g.drawText("(LOCK: HOLD)",304, 223 + static_cast<int>(yOff), 64, 9, juce::Justification::centred, false);
+    g.drawFittedText("GRAVAR",       304, 213 + static_cast<int>(yOff), 64, 9, juce::Justification::centred, 1, 0.5f);
+    g.drawFittedText("(TRAVAR: SEGURE)",304, 223 + static_cast<int>(yOff), 64, 9, juce::Justification::centred, 1, 0.5f);
 
     // 7. Third Row: 5 knobs (GAIN, LEVEL, BASS, MIDDLE, TREBLE) with crisp white labels ABOVE each knob
     g.setFont(juce::Font(juce::FontOptions(9.6f).withStyle("Bold")));
-    constexpr std::array<const char*, 5> kRowLabels {{ "GAIN", "LEVEL", "BASS", "MIDDLE", "TREBLE" }};
+    constexpr std::array<const char*, 5> kRowLabels {{ "GANHO", "VOLUME", "GRAVES", "M\xC3\x89" "DIOS", "AGUDOS" }};
     constexpr std::array<float, 5> kRowCenters {{ 64.0f, 142.0f, 220.0f, 298.0f, 376.0f }};
     for (std::size_t k = 0; k < 5; ++k)
     {
         const float cx = kRowCenters[k];
-        g.drawText(kRowLabels[k], static_cast<int>(cx - 32.0f), 271 + static_cast<int>(yOff), 64, 12,
+        g.drawText(juce::String::fromUTF8(kRowLabels[k]), static_cast<int>(cx - 32.0f), 271 + static_cast<int>(yOff), 64, 12,
                    juce::Justification::centred, false);
     }
 
@@ -1820,8 +1820,8 @@ static juce::Image renderIR200ChassisImage()
         // (b) Crisp two-line AMP & / IR CABINET descriptor + bold Handel Gothic IR-200
         g.setColour(ink.withAlpha(0.92f));
         g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 9.2f, juce::Font::bold)));
-        g.drawText("AMP &",      168, static_cast<int>(stripTop + 15.0f), 74, 12, juce::Justification::centredRight, false);
-        g.drawText("IR CABINET", 168, static_cast<int>(stripTop + 28.0f), 74, 12, juce::Justification::centredRight, false);
+        g.drawFittedText("AMP E",      168, static_cast<int>(stripTop + 15.0f), 74, 12, juce::Justification::centredRight, 1, 0.5f);
+        g.drawFittedText("IR DA CAIXA", 168, static_cast<int>(stripTop + 28.0f), 74, 12, juce::Justification::centredRight, 1, 0.5f);
 
         drawBossGeometricText(g, "IR-200", 252.0f, stripTop + 16.0f, 25.0f, 4.4f, ink, juce::Justification::centredLeft, 156.0f);
     }
@@ -1858,7 +1858,7 @@ static juce::Image renderIR200ChassisImage()
         g.fillRect(252.0f, 594.0f + yOff, 74.0f, 1.2f);
         g.setColour(ink);
         g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 9.0f, juce::Font::bold)));
-        g.drawText("BYPASS", 188, 588 + static_cast<int>(yOff), 64, 12, juce::Justification::centred, false);
+        g.drawFittedText("DESVIO", 188, 588 + static_cast<int>(yOff), 64, 12, juce::Justification::centred, 1, 0.5f);
     }
 
     return img;
@@ -1897,8 +1897,8 @@ static juce::Image renderNamPedalChassisImage()
     // Row 1 labels: INPUT (center 131) & OUTPUT (center 309)
     g.setColour(ink);
     g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
-    g.drawText("INPUT",  92,  224 + static_cast<int>(yOff), 78, 13, juce::Justification::centred, false);
-    g.drawText("OUTPUT", 270, 224 + static_cast<int>(yOff), 78, 13, juce::Justification::centred, false);
+    g.drawFittedText("ENTRADA",  92,  224 + static_cast<int>(yOff), 78, 13, juce::Justification::centred, 1, 0.5f);
+    g.drawFittedText(juce::String::fromUTF8("SAÍDA"), 270, 224 + static_cast<int>(yOff), 78, 13, juce::Justification::centred, 1, 0.5f);
     for (float kx : { 131.0f, 309.0f })
     {
         const float ky = 278.0f + yOff;
@@ -1914,9 +1914,9 @@ static juce::Image renderNamPedalChassisImage()
     // Row 3 labels: BASS (center 113), MIDDLE (center 220), TREBLE (center 327)
     g.setColour(ink);
     g.setFont(juce::Font(juce::FontOptions(9.8f).withStyle("Bold")));
-    g.drawText("BASS",   80,  358 + static_cast<int>(yOff), 66, 12, juce::Justification::centred, false);
-    g.drawText("MIDDLE", 187, 358 + static_cast<int>(yOff), 66, 12, juce::Justification::centred, false);
-    g.drawText("TREBLE", 294, 358 + static_cast<int>(yOff), 66, 12, juce::Justification::centred, false);
+    g.drawFittedText("GRAVES",   80,  358 + static_cast<int>(yOff), 66, 12, juce::Justification::centred, 1, 0.5f);
+    g.drawFittedText(juce::String::fromUTF8("MÉDIOS"), 187, 358 + static_cast<int>(yOff), 66, 12, juce::Justification::centred, 1, 0.5f);
+    g.drawFittedText("AGUDOS", 294, 358 + static_cast<int>(yOff), 66, 12, juce::Justification::centred, 1, 0.5f);
     for (float kx : { 113.0f, 220.0f, 327.0f })
     {
         const float ky = 407.0f + yOff;
@@ -1985,7 +1985,7 @@ static juce::Image renderNamPedalChassisImage()
 
     g.setColour(ink.withAlpha(0.65f));
     g.setFont(juce::Font(juce::FontOptions(8.4f).withStyle("Bold")));
-    g.drawText("BYPASS", 180, 616 + static_cast<int>(yOff), 80, 12, juce::Justification::centred, false);
+    g.drawFittedText("DESVIO", 180, 616 + static_cast<int>(yOff), 80, 12, juce::Justification::centred, 1, 0.5f);
 
     return img;
 }
@@ -2046,11 +2046,11 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
       audioProcessor(p),
       geb7SliderBank(p.getAPVTS(),
                      { "geb7_b50", "geb7_b120", "geb7_b400", "geb7_b500", "geb7_b800", "geb7_b4500", "geb7_b10000", "geb7_level" },
-                     { "50", "120", "400", "500", "800", "4.5k", "10k", "Level" },
+                     { "50", "120", "400", "500", "800", "4.5k", "10k", "Volume" },
                      true),
       ge7SliderBank(p.getAPVTS(),
                     { "ge7_b100", "ge7_b200", "ge7_b400", "ge7_b800", "ge7_b1600", "ge7_b3200", "ge7_b6400", "ge7_level" },
-                    { "100", "200", "400", "800", "1.6k", "3.2k", "6.4k", "Level" },
+                    { "100", "200", "400", "800", "1.6k", "3.2k", "6.4k", "Volume" },
                     false),
       soloHeaderBar(p.getAPVTS()),
       quickEditor(p.getAPVTS()),
@@ -2981,6 +2981,12 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     px1Display.onTogglePosition = togglePx1PrePost;
     addAndMakeVisible(px1Display);
 
+    // Same screen, shown inside the quick editor under the board.
+    px1QuickDisplay.onSelectModel    = px1Display.onSelectModel;
+    px1QuickDisplay.onApplySwapSlot  = px1Display.onApplySwapSlot;
+    px1QuickDisplay.onTogglePosition = togglePx1PrePost;
+    addChildComponent(px1QuickDisplay);
+
     configureKnob(px1P1Slider, 0.55);
     configureKnob(px1P2Slider, 0.45);
     configureKnob(px1P3Slider, 0.50);
@@ -3230,8 +3236,8 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         addAndMakeVisible(*ks);
     }
     ns1xKeyButton.setClickingTogglesState(true);
-    ns1xKeyButton.setButtonText("CONTROLE: ENTRADA");
-    ns1xKeyButton.onStateChange = [this] { ns1xKeyButton.setButtonText(ns1xKeyButton.getToggleState() ? "CONTROLE: 4CM" : "CONTROLE: ENTRADA"); };
+    ns1xKeyButton.setButtonText("CTRL: ENT.");
+    ns1xKeyButton.onStateChange = [this] { ns1xKeyButton.setButtonText(ns1xKeyButton.getToggleState() ? "CTRL: 4CM" : "CTRL: ENT."); };
     styleUtilityButton(ns1xKeyButton, juce::Colour(0xff22262e), juce::Colour(0xffe8ecf2));
     addAndMakeVisible(ns1xKeyButton);
     ns1xFootswitchButton.setShowWazaBadge(false);
@@ -5096,6 +5102,9 @@ void BossBD2AudioProcessorEditor::updatePedalLayoutAndVisibility()
         quickEditor.setVisible(quickEditorOpen && chainView && !ampViewOpen && !libraryOpen && !pedalSelectorOpen);
         if (quickEditor.isVisible())
             quickEditor.toFront(false);
+        px1QuickDisplay.setVisible(quickEditor.isVisible() && quickEditor.getPedal() == BossBD2Sim::PedalID::PX1);
+        if (px1QuickDisplay.isVisible())
+            px1QuickDisplay.toFront(false);
     }
     libraryToggleBtn.setVisible(true);
     presetPrevBtn.setVisible(true);
@@ -6027,8 +6036,8 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
         lastIr200AmbType  = ir200Amb;
         lastIr200CabA     = ir200CabA;
         lastIr200CabB     = ir200CabB;
-        static constexpr std::array<const char*, 3> kAmbShort {{ "ROOM", "STUDIO", "HALL" }};
-        ir200AmbButton.setButtonText(kAmbShort[static_cast<std::size_t>(ir200Amb)]);
+        static constexpr std::array<const char*, 3> kAmbShort {{ "SALA", "EST\xC3\x9A" "DIO", "SAL\xC3\x83O" }};
+        ir200AmbButton.setButtonText(juce::String::fromUTF8(kAmbShort[static_cast<std::size_t>(ir200Amb)]));
         repaint();
     }
 
@@ -6184,6 +6193,20 @@ void BossBD2AudioProcessorEditor::timerCallback()
                          static_cast<float>(px1P3Slider.getValue()),
                          std::max(0, lastPx1Position),
                          lastPx1Bypassed);
+    if (px1QuickDisplay.isVisible())
+        px1QuickDisplay.syncState(std::max(0, lastPx1Model),
+                                  static_cast<float>(px1P1Slider.getValue()),
+                                  static_cast<float>(px1P2Slider.getValue()),
+                                  static_cast<float>(px1P3Slider.getValue()),
+                                  std::max(0, lastPx1Position),
+                                  lastPx1Bypassed);
+
+    // Keep the enlarged display in the quick editor live (it is painted by this editor).
+    if (const auto area = getQuickDisplayArea(); !area.isEmpty() && quickEditor.getPedal() != BossBD2Sim::PedalID::PX1)
+    {
+        const float k = std::max(0.5f, static_cast<float>(getWidth()) / 980.0f);
+        repaint(area.transformedBy(juce::AffineTransform::scale(k)).getSmallestIntegerContainer().expanded(1));
+    }
 
     const float grDb       = audioProcessor.getCp1xGainReductionDb();
     const int tuNote       = audioProcessor.getTu3wNoteIndex();
@@ -6822,7 +6845,7 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
     const bool isChain    = (lastRoutingMode == static_cast<int>(PR::AllChain));
     constexpr float kTopH           = 76.0f;
     constexpr float kPedalTopOffset = 66.0f;
-    const float pedScale            = isChain ? boardPedalScale() : 0.74f;
+    float pedScale                  = isChain ? boardPedalScale() : 0.74f; // changed only to paint the quick editor display
     const float singleX             = (static_cast<float>(kLogicalW) - 440.0f * pedScale) * 0.5f;
     const float singleOriginY       = 198.0f + (498.0f - 678.0f * pedScale) * 0.5f - kPedalTopOffset * pedScale;
 
@@ -6893,11 +6916,11 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
         // Subtle IN -> Slot 1 and Slot 8 -> OUT markers + optional FX Loop indicators
         g.setColour(juce::Colour(0xff465266));
         g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 8.5f, juce::Font::bold)));
-        g.drawText("IN",  18, static_cast<int>(r0JackY - 7.0f), 26, 14, juce::Justification::centredRight, false);
+        g.drawText("ENTRA",  4, static_cast<int>(r0JackY - 7.0f), 40, 14, juce::Justification::centredRight, false);
         drawSignalLink(48.0f, slotPedalOrigin(0).x + 12.0f * pedScale, r0JackY);
 
         drawSignalLink(slotPedalOrigin(7).x + 428.0f * pedScale, 932.0f, r1JackY);
-        g.drawText("OUT", 936, static_cast<int>(r1JackY - 7.0f), 30, 14, juce::Justification::centredLeft, false);
+        g.drawText("SAI", 936, static_cast<int>(r1JackY - 7.0f), 30, 14, juce::Justification::centredLeft, false);
 
         if (lastFxLoopMode == 1)
         {
@@ -6907,14 +6930,14 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
             g.setColour(juce::Colour(0xffffb347));
             g.drawRoundedRectangle(sendPill, 4.0f, 1.0f);
             g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 8.0f, juce::Font::bold)));
-            g.drawText("SEND", sendPill.toNearestInt(), juce::Justification::centred, false);
+            g.drawText("ENVIO", sendPill.toNearestInt(), juce::Justification::centred, false);
 
             const juce::Rectangle<float> retPill(12.0f, r1JackY - 8.0f, 56.0f, 16.0f);
             g.setColour(juce::Colour(0xff291c0c));
             g.fillRoundedRectangle(retPill, 4.0f);
             g.setColour(juce::Colour(0xffffb347));
             g.drawRoundedRectangle(retPill, 4.0f, 1.0f);
-            g.drawText("RETURN", retPill.toNearestInt(), juce::Justification::centred, false);
+            g.drawText("RETORNO", retPill.toNearestInt(), juce::Justification::centred, false);
         }
     }
 
@@ -7449,7 +7472,7 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                 static constexpr std::array<const char*, 11> kIr200Short {{
                     "CLEAN NAT", "JC-120", "TWIN REV", "VOX AC-30", "BASSMAN", "X-HI GAIN", "MARSH 1959", "UBERSCHALL", "NAT BASS", "X-DRV BASS", "AMPEG SVT"
                 }};
-                static constexpr std::array<const char*, 3> kAmbShort {{ "ROOM", "STUDIO", "HALL" }};
+                static constexpr std::array<const char*, 3> kAmbShort {{ "SALA", "EST\xC3\x9A" "DIO", "SAL\xC3\x83O" }};
                 const auto cabAName = BossBD2Sim::DSP::BossIR200::getIrPresetCabName(lastIr200CabA);
                 const auto micAName = BossBD2Sim::DSP::BossIR200::getIrPresetMicName(lastIr200CabA);
                 const auto cabBName = BossBD2Sim::DSP::BossIR200::getIrPresetCabName(lastIr200CabB);
@@ -7533,7 +7556,7 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                     const int mixPct = juce::roundToInt(ir200IrMixSlider.getValue() * 100.0);
                     g.setColour(juce::Colour(0xff9ce2ff));
                     g.setFont(juce::Font(juce::FontOptions(std::max(7.5f, 10.5f * s)).withStyle("Bold")));
-                    g.drawText("DUAL IR CABINET",
+                    g.drawText("IR DUPLO DE CAIXA",
                                lcd.withTrimmedBottom(lcd.getHeight() * 0.66f).reduced(7.0f * s, 2.0f * s).toNearestInt(),
                                juce::Justification::centredLeft, false);
                     g.setColour(juce::Colours::white);
@@ -7541,7 +7564,7 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                     g.drawText("A: " + cabAName + " (" + micAName + ")",
                                lcd.withTrimmedTop(24.0f * s).withTrimmedBottom(22.0f * s).reduced(7.0f * s, 1.0f * s).toNearestInt(),
                                juce::Justification::centredLeft, false);
-                    g.drawText("B: " + cabBName + "   MIX: " + juce::String(mixPct) + "%",
+                    g.drawText("B: " + cabBName + "   MISTURA: " + juce::String(mixPct) + "%",
                                lcd.withTrimmedTop(50.0f * s).reduced(7.0f * s, 2.0f * s).toNearestInt(),
                                juce::Justification::centredLeft, false);
                 }
@@ -7551,12 +7574,12 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                     const int ambPct = juce::roundToInt(ir200AmbienceSlider.getValue() * 100.0);
                     g.setColour(juce::Colour(0xff9ce2ff));
                     g.setFont(juce::Font(juce::FontOptions(std::max(7.5f, 10.5f * s)).withStyle("Bold")));
-                    g.drawText("AMBIENCE",
+                    g.drawText(juce::String::fromUTF8("AMBIÊNCIA"),
                                lcd.withTrimmedBottom(lcd.getHeight() * 0.66f).reduced(7.0f * s, 2.0f * s).toNearestInt(),
                                juce::Justification::centredLeft, false);
                     g.setColour(juce::Colours::white);
                     g.setFont(juce::Font(juce::FontOptions(std::max(8.0f, 12.0f * s)).withStyle("Bold")));
-                    g.drawText("TIPO: " + juce::String(kAmbShort[static_cast<std::size_t>(lastIr200AmbType)]),
+                    g.drawText("TIPO: " + juce::String::fromUTF8(kAmbShort[static_cast<std::size_t>(lastIr200AmbType)]),
                                lcd.withTrimmedTop(24.0f * s).withTrimmedBottom(22.0f * s).reduced(7.0f * s, 1.0f * s).toNearestInt(),
                                juce::Justification::centredLeft, false);
                     g.drawText("VOLUME: " + juce::String(ambPct) + "%",
@@ -7586,7 +7609,7 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
 
                     g.setColour(juce::Colours::white);
                     g.setFont(juce::Font(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), std::max(7.0f, 9.2f * s), juce::Font::bold)));
-                    g.drawText("MISTURA IR:" + juce::String(mixPct) + "%",
+                    g.drawText("MIST:" + juce::String(mixPct) + "%",
                                juce::Rectangle<float>(memBox.getRight() + 8.0f * s, lcd.getY() + 5.0f * s,
                                                       lcd.getWidth() - 82.0f * s, 12.0f * s).toNearestInt(),
                                juce::Justification::centredRight, false);
@@ -7621,7 +7644,7 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                         g.drawFittedText("+A:" + cabAName + "\n  " + micAName,
                                          botRow.withTrimmedLeft(60.0f * s).withTrimmedRight(44.0f * s).toNearestInt(),
                                          juce::Justification::centredLeft, 2, 0.72f);
-                        g.drawFittedText(juce::String(kAmbShort[static_cast<std::size_t>(lastIr200AmbType)])
+                        g.drawFittedText(juce::String::fromUTF8(kAmbShort[static_cast<std::size_t>(lastIr200AmbType)])
                                              + "\n" + juce::String(ambPct),
                                          botRow.withTrimmedLeft(botRow.getWidth() - 42.0f * s).toNearestInt(),
                                          juce::Justification::centred, 2, 0.75f);
@@ -7651,7 +7674,7 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                 // Top OLED status bar: NEURAL AMP + IN/OUT live meters
                 g.setColour(juce::Colour(0xff22d3ee));
                 g.setFont(juce::Font(juce::FontOptions(std::max(6.5f, 8.4f * s)).withStyle("Bold")));
-                g.drawText("NEURAL AMP",
+                g.drawText("AMP NEURAL",
                            oled.withTrimmedBottom(oled.getHeight() * 0.72f).reduced(8.0f * s, 2.0f * s).toNearestInt(),
                            juce::Justification::centredLeft, false);
 
@@ -7795,6 +7818,23 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
             drawReadoutPill(g, static_cast<float>(kLogicalW) * 0.5f, 697.0f, soloReadout, soloBorder);
         }
     }
+    // Quick editor display: the same live drawing as the pedal's own screen, enlarged into the
+    // window the editor leaves open. (The PX-1 uses its own display component instead.)
+    if (const auto area = getQuickDisplayArea(); !area.isEmpty() && quickEditor.getPedal() != PID::PX1)
+    {
+        const auto src    = quickEditor.getDisplaySource();
+        const float scale = std::min(area.getWidth() / src.getWidth(), area.getHeight() / src.getHeight());
+        juce::Graphics::ScopedSaveState ss(g);
+        g.reduceClipRegion(area.toNearestInt());
+        g.setColour(juce::Colour(0xff0b0e13));
+        g.fillRect(area);
+        const float savedScale = pedScale;
+        pedScale = scale;
+        drawPedalById(quickEditor.getPedal(),
+                      area.getCentreX() - src.getCentreX() * scale,
+                      area.getCentreY() - src.getCentreY() * scale);
+        pedScale = savedScale;
+    }
     }
 
     // 4. Logic Pro-inspired Unified Top Control Bar (76 px: Row 1 = 38 px Primary Bar, Row 2 = 38 px LCD & I/O)
@@ -7851,7 +7891,7 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
 
             g.setColour(juce::Colour(0xff7f8a9c));
             g.setFont(juce::Font(juce::FontOptions(8.0f).withStyle("Bold")));
-            g.drawText(label, 346, juce::roundToInt(y), 26, 11, juce::Justification::centredLeft, false);
+            g.drawFittedText(juce::String::fromUTF8(label), 346, juce::roundToInt(y), 26, 11, juce::Justification::centredLeft, 1, 0.7f);
 
             const float barX = 372.0f;
             const float barW = 172.0f;
@@ -7879,8 +7919,8 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
             g.setFont(juce::Font(juce::FontOptions(8.6f).withStyle("Bold")));
             g.drawText(dbStr, 548, juce::roundToInt(y), 48, 11, juce::Justification::centredRight, false);
         };
-        drawHeaderMeter("IN",  45.0f, footerInLevel);
-        drawHeaderMeter("OUT", 58.0f, footerOutLevel);
+        drawHeaderMeter("ENT",  45.0f, footerInLevel);
+        drawHeaderMeter("SA\xC3\x8D", 58.0f, footerOutLevel);
 
         // Row 2 Right: Compact OUT Gain Pill (x = 610..722)
         const juce::Rectangle<float> outPill(610.0f, 44.0f, 112.0f, 26.0f);
@@ -7890,7 +7930,7 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
         g.drawRoundedRectangle(outPill, 6.0f, 1.0f);
 
         const juce::String ogSign = (lastOutputGainDb > 0.05f) ? "+" : "";
-        const juce::String ogStr  = "OUT " + ogSign + juce::String(lastOutputGainDb, 1) + " dB";
+        const juce::String ogStr  = juce::String::fromUTF8("SAÍDA ") + ogSign + juce::String(lastOutputGainDb, 1) + " dB";
         g.setColour(juce::Colour(0xffe6ecf5));
         g.setFont(juce::Font(juce::FontOptions(10.0f).withStyle("Bold")));
         g.drawText(ogStr, 642, 44, 76, 26, juce::Justification::centredLeft, false);
@@ -7903,7 +7943,7 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
         g.drawRoundedRectangle(trimPill, 6.0f, 1.0f);
 
         const juce::String sign    = (lastTrimDb > 0.05f) ? "+" : "";
-        const juce::String trimStr = "IN " + sign + juce::String(lastTrimDb, 1) + " dB";
+        const juce::String trimStr = "ENTRADA " + sign + juce::String(lastTrimDb, 1) + " dB";
         g.setColour(juce::Colour(0xffcfd8e6));
         g.setFont(juce::Font(juce::FontOptions(9.8f).withStyle("Bold")));
         g.drawText(trimStr, 762, 44, 84, 26, juce::Justification::centred, false);
@@ -7928,6 +7968,14 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                    juce::Rectangle<int>(static_cast<int>(activeBadge.getX()) + 21, 44, 60, 26),
                    juce::Justification::centredLeft, false);
     }
+
+}
+
+juce::Rectangle<float> BossBD2AudioProcessorEditor::getQuickDisplayArea() const
+{
+    if (!quickEditorOpen || !quickEditor.isVisible() || !quickEditor.hasDisplay())
+        return {};
+    return (quickEditor.getDisplayArea() + quickEditor.getPosition()).toFloat();
 }
 
 void BossBD2AudioProcessorEditor::paintOverChildren(juce::Graphics& g)
@@ -8214,6 +8262,8 @@ void BossBD2AudioProcessorEditor::resized()
 
     ampCabPanel.setBounds(0, 76, kLogicalW, kLogicalH - 76);
     quickEditor.setBounds(16, 564, kLogicalW - 32, 148);
+    if (const auto area = getQuickDisplayArea(); !area.isEmpty())
+        px1QuickDisplay.setBounds(area.toNearestInt());
 
     // Modular 2x4 overlay slot cards, hover bars, and Library drawer
     for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)

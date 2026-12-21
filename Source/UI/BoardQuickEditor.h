@@ -2,6 +2,7 @@
 
 #include "../DSP/PedalID.h"
 #include "PtBR.h"
+#include "PX1Components.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -59,6 +60,26 @@ public:
 
     [[nodiscard]] BossBD2Sim::PedalID getPedal() const noexcept { return pedal; }
 
+    // Pedals with a screen show it in the editor too. The region is in the pedal artwork's
+    // own 440 x 764 coordinates; the board editor paints the live display into
+    // getDisplayArea(), which this component leaves unpainted.
+    static juce::Rectangle<float> displayRegionFor(BossBD2Sim::PedalID id) noexcept
+    {
+        using P = BossBD2Sim::PedalID;
+        switch (id)
+        {
+            case P::TU3W:  return { 50.0f, 80.0f, 340.0f, 222.0f };
+            case P::PX1:   return { 82.0f, 378.0f, 276.0f, 94.0f };
+            case P::IR200: return { 28.0f, 106.0f, 384.0f, 106.0f };
+            case P::NAM:   return { 60.0f, 107.0f, 320.0f, 88.0f };
+            default:       return {};
+        }
+    }
+
+    [[nodiscard]] bool hasDisplay() const noexcept { return !displayArea.isEmpty(); }
+    [[nodiscard]] juce::Rectangle<int> getDisplayArea() const noexcept { return displayArea; }
+    [[nodiscard]] juce::Rectangle<float> getDisplaySource() const noexcept { return displayRegionFor(pedal); }
+
     void showPedal(BossBD2Sim::PedalID id)
     {
         if (id == pedal && !knobs.empty())
@@ -108,6 +129,7 @@ public:
         }
 
         refreshPower();
+        refreshPx1Labels();
         resized();
         repaint();
     }
@@ -126,6 +148,16 @@ public:
         const auto b      = getLocalBounds().toFloat();
         const auto accent = meta != nullptr ? juce::Colour(meta->accentArgb) : juce::Colour(0xff5b9aff);
 
+        if (hasDisplay())
+        {
+            // Frame around the live display, then keep its inside free for the board to paint.
+            g.excludeClipRegion(displayArea);
+            g.setColour(juce::Colour(0xff0b0e13));
+            g.fillRoundedRectangle(displayArea.toFloat().expanded(4.0f), 8.0f);
+            g.setColour(accent.withAlpha(0.45f));
+            g.drawRoundedRectangle(displayArea.toFloat().expanded(4.0f), 8.0f, 1.0f);
+        }
+
         g.setColour(juce::Colour(0xaa000000));
         g.fillRoundedRectangle(b.translated(0.0f, 3.0f), 12.0f);
         g.setColour(juce::Colour(0xff181c24));
@@ -141,12 +173,20 @@ public:
         g.drawText(juce::String::fromUTF8(BossBD2Sim::categoryDisplayName(meta->category)), 18, 12, 190, 14, juce::Justification::centredLeft, false);
 
         g.setColour(juce::Colours::white);
-        g.setFont(juce::Font(juce::FontOptions(24.0f).withStyle("Bold")));
-        g.drawText(meta->shortName, 18, 28, 190, 28, juce::Justification::centredLeft, false);
+        if (hasDisplay())
+        {
+            g.setFont(juce::Font(juce::FontOptions(15.0f).withStyle("Bold")));
+            g.drawText(meta->shortName, displayArea.getRight() - 120, 8, 120, 18, juce::Justification::centredRight, false);
+        }
+        else
+        {
+            g.setFont(juce::Font(juce::FontOptions(24.0f).withStyle("Bold")));
+            g.drawText(meta->shortName, 18, 28, 190, 28, juce::Justification::centredLeft, false);
 
-        g.setColour(juce::Colour(0xffaab5c4));
-        g.setFont(juce::Font(juce::FontOptions(11.5f)));
-        g.drawFittedText(juce::String::fromUTF8(meta->subtitle), 18, 58, 190, 30, juce::Justification::topLeft, 2, 0.85f);
+            g.setColour(juce::Colour(0xffaab5c4));
+            g.setFont(juce::Font(juce::FontOptions(11.5f)));
+            g.drawFittedText(juce::String::fromUTF8(meta->subtitle), 18, 58, 190, 30, juce::Justification::topLeft, 2, 0.85f);
+        }
 
         // Knob captions and values
         for (const auto& k : knobs)
@@ -154,7 +194,8 @@ public:
             const auto r = k->slider.getBounds();
             g.setColour(juce::Colour(0xffc9d2de));
             g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
-            g.drawFittedText(k->label, r.getX() - 14, r.getBottom() + 2, r.getWidth() + 28, 14, juce::Justification::centred, 1, 0.75f);
+            const int lw = std::min(r.getWidth() + 28, knobCellW - 4);
+            g.drawFittedText(k->label, r.getCentreX() - lw / 2, r.getBottom() + 2, lw, 14, juce::Justification::centred, 1, 0.6f);
             g.setColour(juce::Colours::white);
             g.setFont(juce::Font(juce::FontOptions(13.0f).withStyle("Bold")));
             g.drawText(formatValue(*k), r.getX() - 14, r.getBottom() + 16, r.getWidth() + 28, 16, juce::Justification::centred, false);
@@ -184,17 +225,33 @@ public:
 
         closeBtn.setBounds(w - 40, 10, 28, 24);
         soloBtn.setBounds(w - 150, h - 36, 138, 26);
-        powerBtn.setBounds(18, h - 38, 124, 28);
+
+        displayArea = {};
+        int knobAreaX = 220;
+        const auto src = displayRegionFor(pedal);
+        if (!src.isEmpty())
+        {
+            // Display on the left, as tall as the panel allows; power moves to the right column.
+            const int dispH = h - 40;
+            const int dispW = std::min(300, juce::roundToInt(src.getWidth() / src.getHeight() * static_cast<float>(dispH)));
+            displayArea = { 18, 30, dispW, dispH };
+            powerBtn.setBounds(w - 150, h - 68, 138, 26);
+            knobAreaX = displayArea.getRight() + 16;
+        }
+        else
+        {
+            powerBtn.setBounds(18, h - 38, 124, 28);
+        }
 
         const int choiceColW = choices.empty() ? 0 : 150;
-        const int knobAreaX  = 220;
         const int knobAreaR  = w - 160 - choiceColW;
         const int n          = static_cast<int>(knobs.size());
         if (n > 0)
         {
             const int areaW = knobAreaR - knobAreaX;
             const int cellW = std::min(100, areaW / n);
-            const int dia   = juce::jlimit(40, 64, cellW - 26);
+            const int dia   = juce::jlimit(30, 64, cellW - (cellW < 80 ? 14 : 26));
+            knobCellW       = cellW;
             int x           = knobAreaX + (areaW - cellW * n) / 2;
             for (auto& k : knobs)
             {
@@ -368,6 +425,31 @@ private:
             refreshPower();
             repaint();
         }
+        refreshPx1Labels();
+    }
+
+    // The PX-1's three knobs change meaning with the selected effect.
+    void refreshPx1Labels()
+    {
+        if (pedal != BossBD2Sim::PedalID::PX1 || knobs.size() < 3)
+            return;
+        const auto* p = apvts.getRawParameterValue("px1_model");
+        const int model = p != nullptr ? juce::jlimit(0, 8, juce::roundToInt(p->load(std::memory_order_relaxed))) : 0;
+        const auto& info = kPX1ModelCatalog[static_cast<std::size_t>(model)];
+        const char* names[3] = { info.p1Name, info.p2Name, info.p3Name };
+        bool changed = false;
+        for (std::size_t i = 0; i < 3; ++i)
+        {
+            const auto label = juce::String::fromUTF8(names[i]).isEmpty() ? juce::String("-") : juce::String::fromUTF8(names[i]);
+            if (knobs[i]->label != label)
+            {
+                knobs[i]->label = label;
+                changed = true;
+            }
+            knobs[i]->slider.setEnabled(i < 2 || info.numDials >= 3);
+        }
+        if (changed)
+            repaint();
     }
 
     void clearControls()
@@ -390,6 +472,8 @@ private:
     std::vector<std::unique_ptr<KnobControl>> knobs;
     std::vector<std::unique_ptr<ChoiceControl>> choices;
     juce::TextButton closeBtn, soloBtn, powerBtn;
+    juce::Rectangle<int> displayArea;
+    int knobCellW = 100;
     bool lastOn = false;
 };
 

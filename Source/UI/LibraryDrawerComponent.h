@@ -184,31 +184,27 @@ private:
             g.fillRoundedRectangle(r.getX() + 2.0f, r.getY() + 4.0f, 4.0f, r.getHeight() - 8.0f, 2.0f);
 
             int textX = 14;
-            if (getImg)
+            const auto thumbBox = juce::Rectangle<float>(12.0f, 5.0f, kThumbW, r.getHeight() - 8.0f);
+            if (const auto& thumb = getThumbnail(g, thumbBox); thumb.isValid())
             {
-                const auto& thumb = getImg(meta.id);
-                if (thumb.isValid())
-                {
-                    const int cropY = juce::roundToInt(static_cast<float>(thumb.getHeight()) * 0.03f);
-                    const int cropH = juce::roundToInt(static_cast<float>(thumb.getHeight()) * 0.57f);
-                    const auto topFace = thumb.getClippedImage({ 0, cropY, thumb.getWidth(), cropH });
-                    g.setColour(juce::Colours::white);
-                    g.drawImage(topFace, juce::Rectangle<float>(9.0f, 5.0f, 34.0f, 40.0f),
-                                juce::RectanglePlacement::centred | juce::RectanglePlacement::onlyReduceInSize);
-                    textX = 48;
-                }
+                // Whole pedal, pre-shrunk in steps so it stays sharp instead of jagged.
+                g.setColour(juce::Colours::white);
+                g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
+                g.drawImage(thumb, thumbBox, juce::RectanglePlacement::centred);
+                textX = juce::roundToInt(thumbBox.getRight()) + 10;
             }
 
             // Short name
             g.setColour(juce::Colour(0xfff0f4fa));
             g.setFont(juce::Font(juce::FontOptions(12.5f).withStyle("Bold")));
+            g.setFont(juce::Font(juce::FontOptions(14.0f).withStyle("Bold")));
             g.drawText(meta.shortName,
-                       juce::Rectangle<int>(textX, 6, 118, 18),
+                       juce::Rectangle<int>(textX, 10, 118, 18),
                        juce::Justification::centredLeft, false);
 
             // Status pill ("IN SLOT #" or "ADD")
             const bool isMounted = (mountedSlot >= 0);
-            const auto pillRect  = juce::Rectangle<float>(r.getRight() - 68.0f, r.getY() + 6.0f, 60.0f, 16.0f);
+            const auto pillRect  = juce::Rectangle<float>(r.getRight() - 68.0f, r.getY() + 11.0f, 60.0f, 16.0f);
             g.setColour(isMounted ? juce::Colour(0xff19422b) : juce::Colour(0xff2a313c));
             g.fillRoundedRectangle(pillRect, 4.0f);
             g.setColour(isMounted ? juce::Colour(0xff369a60) : juce::Colour(0xff444e5e));
@@ -222,11 +218,41 @@ private:
 
             // Subtitle description
             g.setColour(juce::Colour(0xff9aa4b4));
-            g.setFont(juce::Font(juce::FontOptions(10.0f)));
+            g.setFont(juce::Font(juce::FontOptions(11.0f)));
             g.drawFittedText(juce::String::fromUTF8(meta.subtitle),
-                             juce::Rectangle<int>(textX, 27, getWidth() - textX - 8, 16),
-                             juce::Justification::centredLeft, 1, 0.75f);
+                             juce::Rectangle<int>(textX, 32, getWidth() - textX - 10, 32),
+                             juce::Justification::topLeft, 2, 0.85f);
         }
+
+        static constexpr float kThumbW = 50.0f;
+
+        // Pedal picture sized for the current screen scale, built once by halving the big
+        // artwork step by step (one big downscale aliases badly).
+        const juce::Image& getThumbnail(juce::Graphics& g, juce::Rectangle<float> box)
+        {
+            if (!getImg)
+                return thumbCache;
+            const float pxScale = std::max(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+            const int targetH   = juce::roundToInt(box.getHeight() * pxScale);
+            if (thumbCache.isValid() && thumbCache.getHeight() == targetH)
+                return thumbCache;
+
+            const auto& full = getImg(meta.id);
+            if (!full.isValid())
+                return thumbCache;
+
+            // The artwork has empty margins above and below the pedal body.
+            const int top    = juce::roundToInt(static_cast<float>(full.getHeight()) * (60.0f / 764.0f));
+            const int bottom = juce::roundToInt(static_cast<float>(full.getHeight()) * (748.0f / 764.0f));
+            auto img = full.getClippedImage({ 0, top, full.getWidth(), bottom - top }).createCopy();
+            const int targetW = juce::roundToInt(static_cast<float>(img.getWidth()) * static_cast<float>(targetH) / static_cast<float>(img.getHeight()));
+            while (img.getHeight() > targetH * 2)
+                img = img.rescaled(std::max(1, img.getWidth() / 2), std::max(1, img.getHeight() / 2), juce::Graphics::highResamplingQuality);
+            thumbCache = img.rescaled(std::max(1, targetW), std::max(1, targetH), juce::Graphics::highResamplingQuality);
+            return thumbCache;
+        }
+
+        juce::Image thumbCache;
 
         const BossBD2Sim::PedalMetadata& meta;
         std::function<void(BossBD2Sim::PedalID)> onClicked;
@@ -325,8 +351,8 @@ private:
                         y += 22;
                         headerAdded = true;
                     }
-                    card->setBounds(10, y, width - 20, 50);
-                    y += 56;
+                    card->setBounds(10, y, width - 20, 88);
+                    y += 94;
                 }
             }
             y += 6;

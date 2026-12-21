@@ -95,7 +95,7 @@ public:
 
     void setPedalInfo(const juce::String& modelCode, const juce::String& pedalSubtitle)
     {
-        const auto plainSub = lcdText(pedalSubtitle);
+        const auto plainSub = pedalSubtitle; // the LCD font now draws accents
         if (pedalModel != modelCode || pedalSub != plainSub)
         {
             pedalModel = modelCode;
@@ -443,7 +443,7 @@ private:
     juce::Rectangle<int> inMeterRect, outMeterRect, meterStripBounds;
 
     juce::String pedalModel { "TU-3W" };
-    juce::String pedalSub   { "Afinador cromatico" };
+    juce::String pedalSub   { juce::String::fromUTF8 ("TU-3W Afinador cromático") };
     juce::String presetText { "1: INIT (CLEAN BOARD)" };
 
     float inMeterNorm    = 0.0f;

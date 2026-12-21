@@ -253,6 +253,7 @@ private:
     // Board view: docked editor for the clicked pedal (see openQuickEditor()).
     BossBD2Sim::UI::BoardQuickEditor quickEditor;
     bool quickEditorOpen = false;
+    [[nodiscard]] juce::Rectangle<float> getQuickDisplayArea() const;
     void openQuickEditor(BossBD2Sim::PedalID id);
     void closeQuickEditor();
     [[nodiscard]] float boardPedalScale() const noexcept { return quickEditorOpen ? 0.335f : 0.43f; }
@@ -370,6 +371,7 @@ private:
     // PX-1 Plugout FX Pedal controls (Top bar PRE/POST + Central 4-screen OLED + 3 Blue Push-Encoders)
     juce::TextButton px1PositionBtn { "PX-1: DEPOIS" };
     BossBD2Sim::UI::PX1DisplayComponent px1Display;
+    BossBD2Sim::UI::PX1DisplayComponent px1QuickDisplay;
     BossBD2Sim::UI::PX1EncoderSlider px1P1Slider;
     BossBD2Sim::UI::PX1EncoderSlider px1P2Slider;
     BossBD2Sim::UI::PX1EncoderSlider px1P3Slider;
