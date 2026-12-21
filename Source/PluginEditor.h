@@ -702,6 +702,7 @@ private:
     juce::Image sd1ChassisCache;
     juce::Image sd1wChassisCache;
     juce::Image ir200ChassisCache;
+    juce::Image caseFoamTile; // pedalboard case foam texture, built on first paint
     juce::Image namChassisCache;
 
     int lastRoutingMode      = -1;

@@ -6917,65 +6917,141 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
         g.drawRoundedRectangle(soloStageRect, 8.0f, 1.0f);
 
     }
+    std::function<void()> drawBoardCables; // painted after the pedals so plugs sit over their edges
     if (isChain && !ampViewOpen)
     {
         const float r0JackY = slotPedalOrigin(0).y + 348.0f * pedScale;
         const float r1JackY = slotPedalOrigin(4).y + 348.0f * pedScale;
+        const float k       = std::max(0.85f, pedScale / 0.43f); // cable and plug size follow the pedal size, readable when small
 
-        auto drawSignalLink = [&](float x1, float x2, float y)
+        // Pedalboard case (after the BOSS BCB cases): grey moulded frame with a handle,
+        // black foam bed, jack plates on the side rails. Kept dark so the pedals stay in front.
+        const float caseBottom = quickEditorOpen ? 475.0f : 714.0f;
+        const juce::Rectangle<float> caseOuter(8.0f, 79.0f, 964.0f, caseBottom - 79.0f);
+        const auto foam = caseOuter.reduced(11.0f, 0.0f).withTrimmedTop(6.0f).withTrimmedBottom(7.0f);
         {
-            g.setColour(juce::Colour(0xff2a313d));
-            g.drawLine(x1, y, x2, y, 2.0f);
-            // Tiny clean directional chevron midpoint
-            const float mx = (x1 + x2) * 0.5f;
-            juce::Path chev;
-            chev.startNewSubPath(mx - 3.0f, y - 3.5f);
-            chev.lineTo(mx + 2.5f, y);
-            chev.lineTo(mx - 3.0f, y + 3.5f);
-            g.setColour(juce::Colour(0xff465266));
-            g.strokePath(chev, juce::PathStrokeType(1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            juce::ColourGradient frameGrad(juce::Colour(0xff4a4d52), 0.0f, caseOuter.getY(),
+                                           juce::Colour(0xff34363a), 0.0f, caseOuter.getBottom(), false);
+            g.setGradientFill(frameGrad);
+            g.fillRoundedRectangle(caseOuter, 12.0f);
+            g.setColour(juce::Colour(0x30ffffff));
+            g.drawRoundedRectangle(caseOuter.reduced(0.5f), 12.0f, 1.0f);
+
+            if (caseFoamTile.isNull())
+            {
+                // Fine speckled foam, the same every run.
+                caseFoamTile = juce::Image(juce::Image::RGB, 128, 128, false);
+                juce::Random rng(0x5eed);
+                juce::Image::BitmapData px(caseFoamTile, juce::Image::BitmapData::writeOnly);
+                for (int y = 0; y < 128; ++y)
+                    for (int x = 0; x < 128; ++x)
+                    {
+                        const int v = 25 + rng.nextInt(9) + (rng.nextInt(14) == 0 ? 10 : 0);
+                        px.setPixelColour(x, y, juce::Colour::fromRGB(static_cast<juce::uint8>(v), static_cast<juce::uint8>(v), static_cast<juce::uint8>(v + 2)));
+                    }
+            }
+            g.setTiledImageFill(caseFoamTile, 0, 0, 1.0f);
+            g.fillRoundedRectangle(foam, 6.0f);
+            // Inner lip shadow where the foam meets the frame
+            g.setColour(juce::Colour(0x90000000));
+            g.drawRoundedRectangle(foam.expanded(0.5f), 6.0f, 2.0f);
+
+            // Handle grip moulded into the top rail.
+            const juce::Rectangle<float> grip(430.0f, caseOuter.getY() + 1.5f, 120.0f, 3.5f);
+            g.setColour(juce::Colour(0xff1d1e21));
+            g.fillRoundedRectangle(grip, 1.75f);
+            g.setColour(juce::Colour(0x28ffffff));
+            g.drawLine(grip.getX() + 2.0f, grip.getBottom() + 0.8f, grip.getRight() - 2.0f, grip.getBottom() + 0.8f, 0.8f);
+        }
+
+        // Jack plate on a side rail: ENTRADA/RETORNO on the left, ENVIO/SAÍDA on the right.
+        auto drawJackPlate = [&g](float cx, float cy, const char* label, bool lit) -> juce::Point<float>
+        {
+            const juce::Rectangle<float> plate(cx - 19.0f, cy - 17.0f, 38.0f, 34.0f);
+            g.setColour(juce::Colour(0xff161719));
+            g.fillRoundedRectangle(plate, 4.0f);
+            g.setColour(juce::Colour(0xff2c2e32));
+            g.drawRoundedRectangle(plate, 4.0f, 1.0f);
+            g.setColour(juce::Colour(0xff55585e));
+            for (auto sp : { plate.getTopLeft() + juce::Point<float>(4.0f, 4.0f), plate.getBottomRight() - juce::Point<float>(4.0f, 4.0f) })
+                g.fillEllipse(sp.x - 1.3f, sp.y - 1.3f, 2.6f, 2.6f);
+            const juce::Point<float> jack(cx, cy + 4.0f);
+            g.setColour(juce::Colour(0xffa9adb4));
+            g.fillEllipse(jack.x - 6.0f, jack.y - 6.0f, 12.0f, 12.0f);
+            g.setColour(juce::Colour(0xff050505));
+            g.fillEllipse(jack.x - 3.4f, jack.y - 3.4f, 6.8f, 6.8f);
+            g.setColour(lit ? juce::Colour(0xffffb347) : juce::Colour(0xff9aa0a8));
+            g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 7.0f, juce::Font::bold)));
+            g.drawFittedText(juce::String::fromUTF8(label), juce::Rectangle<float>(plate.getX(), plate.getY() + 2.0f, plate.getWidth(), 9.0f).toNearestInt(),
+                             juce::Justification::centred, 1, 0.7f);
+            return jack;
         };
 
-        // Clean horizontal flow connectors between adjacent cards (Row 0 & Row 1)
-        for (int s = 0; s < 3; ++s)
+        // Patch cable with right-angle pancake plugs: plug A points right into a jack at
+        // a (leftward pedal or plate), plug B points left into the jack at b. The cable droops.
+        auto drawPlug = [&g, k](juce::Point<float> jack, bool bodyToRight) -> juce::Point<float>
         {
-            const float x1 = slotPedalOrigin(s).x + 428.0f * pedScale;
-            const float x2 = slotPedalOrigin(s + 1).x + 12.0f * pedScale;
-            drawSignalLink(x1, x2, r0JackY);
-        }
-        for (int s = 4; s < 7; ++s)
+            const float len = 11.0f * k, h = 9.0f * k;
+            const float x0  = bodyToRight ? jack.x - 1.0f : jack.x + 1.0f - len;
+            const juce::Rectangle<float> body(x0, jack.y - h * 0.5f, len, h);
+            g.setColour(juce::Colour(0x70000000));
+            g.fillRoundedRectangle(body.translated(0.0f, 1.5f * k), 3.0f * k);
+            juce::ColourGradient metal(juce::Colour(0xffe4e7eb), 0.0f, body.getY(),
+                                       juce::Colour(0xff80858d), 0.0f, body.getBottom(), false);
+            metal.addColour(0.45, juce::Colour(0xffbfc4ca));
+            g.setGradientFill(metal);
+            g.fillRoundedRectangle(body, 3.0f * k);
+            g.setColour(juce::Colour(0xff5c6067));
+            g.drawRoundedRectangle(body, 3.0f * k, 0.7f);
+            g.setColour(juce::Colour(0xff6d7279));
+            g.fillEllipse(body.getCentreX() - 1.4f * k, body.getCentreY() - 1.4f * k, 2.8f * k, 2.8f * k);
+            // Black strain relief where the cable leaves the plug
+            const float sx = bodyToRight ? body.getRight() : body.getX() - 3.5f * k;
+            g.setColour(juce::Colour(0xff141518));
+            g.fillRoundedRectangle(sx, jack.y - 2.6f * k, 3.5f * k, 5.2f * k, 1.2f * k);
+            return { bodyToRight ? sx + 3.5f * k : sx, jack.y };
+        };
+
+        auto drawCable = [&g, k, drawPlug](juce::Point<float> a, juce::Point<float> b, bool lit)
         {
-            const float x1 = slotPedalOrigin(s).x + 428.0f * pedScale;
-            const float x2 = slotPedalOrigin(s + 1).x + 12.0f * pedScale;
-            drawSignalLink(x1, x2, r1JackY);
-        }
+            const auto pa = drawPlug(a, true);
+            const auto pb = drawPlug(b, false);
+            const float dist = std::abs(pb.x - pa.x);
+            const float sag  = 7.0f * k + dist * 0.2f;
+            juce::Path cable;
+            cable.startNewSubPath(pa);
+            cable.cubicTo(pa.x + dist * 0.3f, pa.y + sag, pb.x - dist * 0.3f, pb.y + sag, pb.x, pb.y);
+            g.setColour(juce::Colour(0x80000000));
+            g.strokePath(cable, juce::PathStrokeType(3.6f * k), juce::AffineTransform::translation(0.0f, 2.0f * k));
+            g.setColour(juce::Colour(0xff0e0f11));
+            g.strokePath(cable, juce::PathStrokeType(3.2f * k, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.setColour(lit ? juce::Colour(0x60ffb347) : juce::Colour(0x40ffffff));
+            g.strokePath(cable, juce::PathStrokeType(0.8f * k), juce::AffineTransform::translation(0.0f, -0.9f * k));
+        };
 
-        // Subtle IN -> Slot 1 and Slot 8 -> OUT markers + optional FX Loop indicators
-        g.setColour(juce::Colour(0xff465266));
-        g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 8.5f, juce::Font::bold)));
-        g.drawText("ENTRA",  4, static_cast<int>(r0JackY - 7.0f), 40, 14, juce::Justification::centredRight, false);
-        drawSignalLink(48.0f, slotPedalOrigin(0).x + 12.0f * pedScale, r0JackY);
-
-        drawSignalLink(slotPedalOrigin(7).x + 428.0f * pedScale, 932.0f, r1JackY);
-        g.drawText("SAI", 936, static_cast<int>(r1JackY - 7.0f), 30, 14, juce::Justification::centredLeft, false);
-
-        if (lastFxLoopMode == 1)
+        drawBoardCables = [=, &g]() mutable
         {
-            const juce::Rectangle<float> sendPill(912.0f, r0JackY - 8.0f, 56.0f, 16.0f);
-            g.setColour(juce::Colour(0xff291c0c));
-            g.fillRoundedRectangle(sendPill, 4.0f);
-            g.setColour(juce::Colour(0xffffb347));
-            g.drawRoundedRectangle(sendPill, 4.0f, 1.0f);
-            g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 8.0f, juce::Font::bold)));
-            g.drawText("ENVIO", sendPill.toNearestInt(), juce::Justification::centred, false);
+            auto outJack = [&](int s) { return juce::Point<float>(slotPedalOrigin(s).x + 428.0f * pedScale, s < 4 ? r0JackY : r1JackY); };
+            auto inJack  = [&](int s) { return juce::Point<float>(slotPedalOrigin(s).x + 12.0f * pedScale,  s < 4 ? r0JackY : r1JackY); };
 
-            const juce::Rectangle<float> retPill(12.0f, r1JackY - 8.0f, 56.0f, 16.0f);
-            g.setColour(juce::Colour(0xff291c0c));
-            g.fillRoundedRectangle(retPill, 4.0f);
-            g.setColour(juce::Colour(0xffffb347));
-            g.drawRoundedRectangle(retPill, 4.0f, 1.0f);
-            g.drawText("RETORNO", retPill.toNearestInt(), juce::Justification::centred, false);
-        }
+            const bool loop = (lastFxLoopMode == 1);
+            const auto entrada = drawJackPlate(29.0f, r0JackY - 4.0f, "ENTRADA", false);
+            const auto retorno = drawJackPlate(29.0f, r1JackY - 4.0f, "RETORNO", loop);
+            const auto envio   = drawJackPlate(951.0f, r0JackY - 4.0f, "ENVIO", loop);
+            const auto saida   = drawJackPlate(951.0f, r1JackY - 4.0f, "SA\xc3\x8d" "DA", false);
+
+            drawCable(entrada, inJack(0), false);
+            for (int s = 0; s < 3; ++s)
+                drawCable(outJack(s), inJack(s + 1), false);
+            for (int s = 4; s < 7; ++s)
+                drawCable(outJack(s), inJack(s + 1), false);
+            drawCable(outJack(7), saida, false);
+            if (loop)
+            {
+                drawCable(outJack(3), envio, true);
+                drawCable(retorno, inJack(4), true);
+            }
+        };
     }
 
     // 3. Draw active pedal(s)
@@ -7855,6 +7931,9 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
             drawReadoutPill(g, static_cast<float>(kLogicalW) * 0.5f, 697.0f, soloReadout, soloBorder);
         }
     }
+    if (drawBoardCables)
+        drawBoardCables();
+
     // Quick editor display: the same live drawing as the pedal's own screen, enlarged into the
     // window the editor leaves open. (The PX-1 uses its own display component instead.)
     if (const auto area = getQuickDisplayArea(); !area.isEmpty() && quickEditor.getPedal() != PID::PX1)
