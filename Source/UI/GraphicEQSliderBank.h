@@ -36,6 +36,7 @@ public:
             s.setLookAndFeel(&laf);
             s.setMouseCursor(juce::MouseCursor::UpDownResizeCursor);
             s.getProperties().set("isLevelFader", i == kNumFaders - 1);
+            s.onValueChange = [this] { repaint(); };
             addAndMakeVisible(s);
 
             attachments[i] = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
@@ -49,100 +50,115 @@ public:
             s.setLookAndFeel(nullptr);
     }
 
+    // Column geometry: 7 band faders, a gap, then the level fader on its own.
+    // A narrow gutter on the left holds the dB scale.
+    [[nodiscard]] float unitW() const noexcept { return static_cast<float>(getWidth()) / 9.2f; }
+    [[nodiscard]] float gutterW() const noexcept { return unitW() * 0.7f; }
+    [[nodiscard]] float colCentre(int i) const noexcept
+    {
+        const float u = unitW();
+        return i < kNumFaders - 1 ? gutterW() + (static_cast<float>(i) + 0.5f) * u : static_cast<float>(getWidth()) - 0.5f * u;
+    }
+    [[nodiscard]] float headerHeight() const noexcept { return std::max(10.0f, static_cast<float>(getHeight()) * 0.15f); }
+
     void paint(juce::Graphics& g) override
     {
-        const auto b          = getLocalBounds().toFloat();
-        const float colW      = b.getWidth() / static_cast<float>(kNumFaders);
-        const float headerH   = b.getHeight() * 0.17f;
-        const float trackTop  = headerH + 6.0f;
-        const float trackBot  = b.getHeight() - 8.0f;
-        const float trackMid  = 0.5f * (trackTop + trackBot);
+        const float u         = unitW();
+        const float headerH   = headerHeight();
+        const float trackTop  = headerH + 8.0f;
+        const float trackBot  = static_cast<float>(getHeight()) - 8.0f;
         const float trackSpan = std::max(8.0f, trackBot - trackTop);
+        const float trackMid  = trackTop + trackSpan * 0.5f;
 
-        // Optional subtle red filter curves in background (GEB-7)
-        if (bassFilterCurves)
-        {
-            g.setColour(juce::Colour(0x55d83b2d));
-            for (int i = 0; i < 7; ++i)
-            {
-                const float cx = (static_cast<float>(i) + 0.5f) * colW;
-                juce::Path curve;
-                curve.startNewSubPath(cx - colW * 0.45f, trackMid);
-                curve.quadraticTo(cx, trackMid - trackSpan * 0.24f, cx + colW * 0.45f, trackMid);
-                g.strokePath(curve, juce::PathStrokeType(1.0f));
-            }
-        }
-
-        // Horizontal white scale tick marks between each EQ track (+15, +10, +5, 0, -5, -10, -15)
+        // Scale ticks between the bands (+15 .. -15, 5 dB steps); 0 dB brighter.
         for (int step = 0; step <= 6; ++step)
         {
-            const float frac = static_cast<float>(step) / 6.0f;
-            const float ty   = trackTop + frac * trackSpan;
+            const float ty   = trackTop + trackSpan * static_cast<float>(step) / 6.0f;
             const bool major = (step == 0 || step == 3 || step == 6);
-            g.setColour(major ? juce::Colour(0xccffffff) : juce::Colour(0x66ffffff));
-            const float halfTick = major ? colW * 0.22f : colW * 0.14f;
-
+            g.setColour(major ? juce::Colour(0x99ffffff) : juce::Colour(0x40ffffff));
+            const float half = (major ? 0.16f : 0.09f) * u;
             for (int gap = 1; gap <= 6; ++gap)
             {
-                const float gx = static_cast<float>(gap) * colW;
-                g.drawLine(gx - halfTick, ty, gx + halfTick, ty, major ? 1.0f : 0.75f);
-            }
-            // Center 0 dB hairline behind all 8 tracks
-            if (step == 3)
-            {
-                g.setColour(juce::Colour(0x55ffffff));
-                for (int i = 0; i < kNumFaders; ++i)
-                {
-                    const float cx = (static_cast<float>(i) + 0.5f) * colW;
-                    g.drawLine(cx - colW * 0.34f, ty, cx + colW * 0.34f, ty, 0.9f);
-                }
+                const float gx = gutterW() + static_cast<float>(gap) * u;
+                g.drawLine(gx - half, ty, gx + half, ty, major ? 1.0f : 0.7f);
             }
         }
 
-        // Vertical white divider line between 7th EQ band and Level
-        const float divX = 7.0f * colW;
-        g.setColour(juce::Colour(0xddffffff));
-        g.drawLine(divX, headerH * 0.55f, divX, trackBot + 2.0f, 1.15f);
+        // dB scale in the gutter, level with the fader travel
+        {
+            const float inset = std::min(6.0f, (trackBot - trackTop + 16.0f) * 0.05f);
+            const float t0 = headerHeight() + 2.0f + inset, t1 = static_cast<float>(getHeight()) - inset;
+            g.setColour(juce::Colour(0xccffffff));
+            g.setFont(juce::Font(juce::FontOptions(juce::jlimit(1.2f, 12.0f, u * 0.26f)).withStyle("Bold")));
+            const char* marks[3] = { "+15", "0", "-15" };
+            for (int m = 0; m < 3; ++m)
+            {
+                const float ty = t0 + (t1 - t0) * static_cast<float>(m) * 0.5f;
+                g.drawFittedText(marks[m], juce::Rectangle<float>(0.0f, ty - u * 0.2f, gutterW(), u * 0.4f).toNearestInt(),
+                                 juce::Justification::centredRight, 1, 0.6f);
+            }
+        }
 
-        // Top frequency / Level labels with white angled pointer lines to each track
-        const float fontSize = std::max(6.8f, colW * 0.25f);
-        g.setFont(juce::Font(juce::FontOptions(fontSize).withStyle("Bold")));
+        // The EQ curve through the band faders, faint, so the shape reads at a glance.
+        {
+            juce::Path curve;
+            for (int i = 0; i < kNumFaders - 1; ++i)
+            {
+                const float v  = static_cast<float>(sliders[static_cast<std::size_t>(i)].getValue());
+                const float py = trackBot - v * trackSpan;
+                const float px = colCentre(i);
+                if (i == 0)
+                    curve.startNewSubPath(px, py);
+                else
+                {
+                    const float prevX = colCentre(i - 1);
+                    const float prevY = trackBot - static_cast<float>(sliders[static_cast<std::size_t>(i - 1)].getValue()) * trackSpan;
+                    curve.cubicTo(prevX + u * 0.5f, prevY, px - u * 0.5f, py, px, py);
+                }
+            }
+            g.setColour(accent.withAlpha(0.35f));
+            g.strokePath(curve, juce::PathStrokeType(std::max(1.0f, u * 0.035f), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+
+        // Divider before the level fader
+        const float divX = gutterW() + 7.3f * u;
+        g.setColour(juce::Colour(0x80ffffff));
+        g.drawLine(divX, trackTop - 2.0f, divX, trackBot + 2.0f, 1.0f);
+
+        // Frequency labels in one clean row
+        const float fontSize = juce::jlimit(1.5f, 15.0f, u * 0.34f);
+        const juce::Font font(juce::FontOptions(fontSize).withStyle("Bold"));
+        g.setFont(font);
         for (int i = 0; i < kNumFaders; ++i)
         {
             const bool isLvl = (i == kNumFaders - 1);
-            const float cx   = (static_cast<float>(i) + 0.5f) * colW;
-            const float lblY = (i % 2 == 0 || isLvl) ? 0.0f : headerH * 0.28f;
-            const float lblH = headerH * 0.48f;
-            const float shiftX = (i < 7) ? -colW * 0.08f : 0.0f;
-
-            g.setColour(juce::Colour(0xfff0f3f7));
-            g.drawFittedText(faderLabels[static_cast<std::size_t>(i)],
-                             juce::roundToInt(cx - colW * 0.52f + shiftX),
-                             juce::roundToInt(lblY),
-                             juce::roundToInt(colW * 1.04f),
-                             juce::roundToInt(std::max(9.0f, lblH)),
-                             juce::Justification::centred, 1, 0.72f);
-
-            // Angled white pointer line from label bottom to track top
-            g.setColour(juce::Colour(0xbbffffff));
-            const float lineStartY = lblY + std::max(8.5f, lblH * 0.85f);
-            g.drawLine(cx + shiftX, lineStartY, cx, trackTop - 2.0f, 0.85f);
+            juce::String text = juce::String::fromUTF8(faderLabels[static_cast<std::size_t>(i)]);
+            if (isLvl && juce::GlyphArrangement::getStringWidth(font, text) > u * 1.1f)
+                text = "VOL";
+            else if (isLvl)
+                text = text.toUpperCase();
+            const float cx = colCentre(i);
+            g.setColour(isLvl ? juce::Colour(0xffffe08a) : juce::Colour(0xfff0f3f7));
+            g.drawFittedText(text, juce::Rectangle<float>(cx - u * 0.6f, 0.0f, u * 1.2f, headerH).toNearestInt(),
+                             juce::Justification::centredBottom, 1, 0.8f);
         }
+        juce::ignoreUnused(trackMid);
     }
 
     void resized() override
     {
-        const float colW    = static_cast<float>(getWidth()) / static_cast<float>(kNumFaders);
-        const float headerH = static_cast<float>(getHeight()) * 0.17f;
-        const int topY      = juce::roundToInt(headerH);
-        const int h         = std::max(20, getHeight() - topY - 2);
+        const float u   = unitW();
+        const int topY  = juce::roundToInt(headerHeight() + 2.0f);
+        const int h     = std::max(20, getHeight() - topY);
         for (int i = 0; i < kNumFaders; ++i)
         {
-            const int x = juce::roundToInt(static_cast<float>(i) * colW);
-            const int w = std::max(8, juce::roundToInt(colW));
-            sliders[static_cast<std::size_t>(i)].setBounds(x, topY, w, h);
+            const int w = std::max(8, juce::roundToInt(u));
+            sliders[static_cast<std::size_t>(i)].setBounds(juce::roundToInt(colCentre(i) - u * 0.5f), topY, w, h);
         }
     }
+
+    // Colour of the EQ curve (the pedal's accent).
+    void setAccent(juce::Colour c) { accent = c; repaint(); }
 
     [[nodiscard]] juce::String getActiveReadout() const
     {
@@ -169,12 +185,13 @@ private:
                               float sliderPos,
                               float /*minSliderPos*/, float /*maxSliderPos*/,
                               juce::Slider::SliderStyle /*style*/,
-                              juce::Slider& /*slider*/) override
+                              juce::Slider& slider) override
         {
             const float cx    = static_cast<float>(x) + static_cast<float>(width) * 0.5f;
-            const float top   = static_cast<float>(y) + 6.0f;
-            const float bot   = static_cast<float>(y + height) - 6.0f;
-            const float slotW = std::max(2.6f, static_cast<float>(width) * 0.13f);
+            const float inset = std::min(6.0f, static_cast<float>(height) * 0.05f);
+            const float top   = static_cast<float>(y) + inset;
+            const float bot   = static_cast<float>(y + height) - inset;
+            const float slotW = std::max(1.0f, static_cast<float>(width) * 0.1f);
 
             // Recessed dark fader track
             const juce::Rectangle<float> track(cx - slotW * 0.5f, top, slotW, std::max(4.0f, bot - top));
@@ -184,8 +201,14 @@ private:
             g.drawRoundedRectangle(track, 1.5f, 0.6f);
 
             // BOSS off-white/cream vertical pill fader cap with soft 3D relief
-            const float capW = std::max(9.0f, static_cast<float>(width) * 0.46f);
-            const float capH = std::max(12.0f, static_cast<float>(height) * 0.16f);
+            // Lit part of the track: from 0 dB for the bands, from the bottom for the level.
+            const bool isLevel = static_cast<bool>(slider.getProperties()["isLevelFader"]);
+            const float fromY  = isLevel ? bot : 0.5f * (top + bot);
+            g.setColour(juce::Colour(isLevel ? 0xb0ffd060 : 0xa0ff6a3a));
+            g.fillRoundedRectangle(cx - slotW * 0.35f, std::min(fromY, sliderPos), slotW * 0.7f, std::abs(sliderPos - fromY), 1.0f);
+
+            const float capW = std::max(3.0f, static_cast<float>(width) * 0.56f);
+            const float capH = std::max(4.0f, static_cast<float>(height) * 0.1f);
             const float cornerR = capW * 0.44f;
             const juce::Rectangle<float> cap(cx - capW * 0.5f, sliderPos - capH * 0.5f, capW, capH);
 
@@ -215,6 +238,7 @@ private:
 
     std::array<const char*, kNumFaders> faderLabels;
     bool bassFilterCurves = false;
+    juce::Colour accent { 0xffff7a45 };
     FaderLookAndFeel laf;
     std::array<juce::Slider, kNumFaders> sliders;
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>, kNumFaders> attachments;

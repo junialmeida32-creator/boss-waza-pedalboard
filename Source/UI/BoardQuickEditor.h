@@ -84,7 +84,31 @@ public:
     // Pedals with a screen use a taller panel so the display can be shown big.
     [[nodiscard]] bool wantsTallLayout() const noexcept { return pedalHasDisplay(pedal); }
     [[nodiscard]] juce::Rectangle<int> getDisplayArea() const noexcept { return displayArea; }
-    [[nodiscard]] juce::Rectangle<float> getDisplaySource() const noexcept { return displayRegionFor(pedal); }
+    [[nodiscard]] juce::Rectangle<float> getDisplaySource() const noexcept { return regionForCurrent(); }
+
+    // Every other pedal shows its own control panel, enlarged: the board paints that part of
+    // the pedal (artwork and its real knobs, switches, faders, LEDs) into getDisplayArea(), and
+    // this editor turns clicks and drags there into changes on the pedal's own controls.
+    struct PanelTarget
+    {
+        juce::Component* comp = nullptr;   // a slider, button or combo box on the board pedal
+        juce::Rectangle<float> art;        // where it sits, in the pedal artwork's coordinates
+    };
+    void setPanel(juce::Rectangle<float> artRegion, std::vector<PanelTarget> targets)
+    {
+        if (pedalHasDisplay(pedal))
+            return;
+        if (artRegion == panelRegion && targets.size() == panelTargets.size())
+        {
+            panelTargets = std::move(targets);
+            return;
+        }
+        panelRegion  = artRegion;
+        panelTargets = std::move(targets);
+        resized();
+        repaint();
+    }
+    [[nodiscard]] bool isPanelMode() const noexcept { return !pedalHasDisplay(pedal) && !panelRegion.isEmpty(); }
 
     void showPedal(BossBD2Sim::PedalID id)
     {
@@ -93,6 +117,9 @@ public:
 
         clearControls();
         pedal = id;
+        panelRegion = {};
+        panelTargets.clear();
+        dragTarget = nullptr;
         meta  = BossBD2Sim::getPedalMetadata(id);
 
         for (const auto& spec : getSpecs(id))
@@ -195,9 +222,14 @@ public:
             g.drawFittedText(juce::String::fromUTF8(meta->subtitle), 18, 58, 190, 30, juce::Justification::topLeft, 2, 0.85f);
         }
 
+        if (isPanelMode())
+            paintPanelValues(g);
+
         // Knob captions and values
         for (const auto& k : knobs)
         {
+            if (isPanelMode())
+                break;
             const auto r = k->slider.getBounds();
             g.setColour(juce::Colour(0xffc9d2de));
             g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
@@ -228,7 +260,7 @@ public:
     void resized() override
     {
         displayArea = {};
-        layoutTall(displayRegionFor(pedal));
+        layoutTall(regionForCurrent());
     }
 
     // The IR-200 EQ page's graph, in the pedal artwork's coordinates (matches the board drawing).
@@ -237,7 +269,7 @@ public:
     // Maps a rectangle in pedal artwork coordinates to where the board paints it in the display.
     [[nodiscard]] juce::Rectangle<float> artToDisplay(juce::Rectangle<float> r) const noexcept
     {
-        const auto src = displayRegionFor(pedal);
+        const auto src = regionForCurrent();
         const auto da  = displayArea.toFloat();
         if (src.isEmpty() || da.isEmpty())
             return {};
@@ -248,6 +280,19 @@ public:
 
     void mouseMove(const juce::MouseEvent& e) override
     {
+        if (isPanelMode())
+        {
+            auto* t = panelTargetAt(e.getPosition().toFloat());
+            setMouseCursor(t == nullptr ? juce::MouseCursor::NormalCursor
+                           : dynamic_cast<juce::Slider*>(t) != nullptr ? juce::MouseCursor::UpDownResizeCursor
+                                                                       : juce::MouseCursor::PointingHandCursor);
+            if (t != hoverTarget)
+            {
+                hoverTarget = t;
+                repaint();
+            }
+            return;
+        }
         setMouseCursor(eqBandAt(e.getPosition().toFloat()) >= 0 ? juce::MouseCursor::UpDownResizeCursor
                                                                  : (pedal == BossBD2Sim::PedalID::IR200 && displayArea.contains(e.getPosition())
                                                                         ? juce::MouseCursor::PointingHandCursor
@@ -256,6 +301,13 @@ public:
 
     void mouseDown(const juce::MouseEvent& e) override
     {
+        if (isPanelMode())
+        {
+            dragTarget = panelTargetAt(e.getPosition().toFloat());
+            if (auto* sl = dynamic_cast<juce::Slider*>(dragTarget))
+                dragStartValue = sl->getValue();
+            return;
+        }
         if (pedal != BossBD2Sim::PedalID::IR200 || !displayArea.contains(e.getPosition()))
             return;
 
@@ -279,6 +331,21 @@ public:
 
     void mouseDrag(const juce::MouseEvent& e) override
     {
+        if (isPanelMode())
+        {
+            if (auto* sl = dynamic_cast<juce::Slider*>(dragTarget))
+            {
+                // Faders follow the mouse over their own length; knobs take 180 px for the full turn.
+                const bool linear = sl->getSliderStyle() == juce::Slider::LinearVertical;
+                const float span  = linear ? std::max(30.0f, panelRectFor(dragTarget).getHeight() * 0.8f) : 180.0f;
+                const double sens = e.mods.isShiftDown() ? 0.25 : 1.0;
+                const double range = sl->getMaximum() - sl->getMinimum();
+                const double delta = -static_cast<double>(e.getDistanceFromDragStartY()) / span * range * sens;
+                sl->setValue(juce::jlimit(sl->getMinimum(), sl->getMaximum(), dragStartValue + delta));
+                repaint();
+            }
+            return;
+        }
         if (eqDragBand < 0)
             return;
         if (auto* k = eqKnob(eqDragBand))
@@ -292,8 +359,21 @@ public:
         }
     }
 
-    void mouseUp(const juce::MouseEvent&) override
+    void mouseUp(const juce::MouseEvent& e) override
     {
+        if (isPanelMode())
+        {
+            if (dragTarget != nullptr && !e.mouseWasDraggedSinceMouseDown() && e.getNumberOfClicks() < 2)
+            {
+                if (auto* b = dynamic_cast<juce::Button*>(dragTarget))
+                    b->triggerClick();
+                else if (auto* cb = dynamic_cast<juce::ComboBox*>(dragTarget))
+                    cb->showPopup();
+            }
+            dragTarget = nullptr;
+            repaint();
+            return;
+        }
         if (eqDragBand >= 0)
             if (auto* k = eqKnob(eqDragBand))
                 k->param->endChangeGesture();
@@ -302,6 +382,14 @@ public:
 
     void mouseDoubleClick(const juce::MouseEvent& e) override
     {
+        if (isPanelMode())
+        {
+            // Double click puts a knob or fader back to its default, as on the board.
+            if (auto* sl = dynamic_cast<juce::Slider*>(panelTargetAt(e.getPosition().toFloat())))
+                if (sl->isDoubleClickReturnEnabled())
+                    sl->setValue(sl->getDoubleClickReturnValue());
+            return;
+        }
         // Double click on a band puts it back flat, like the knobs.
         const int band = eqBandAt(e.getPosition().toFloat());
         if (auto* k = band >= 0 ? eqKnob(band) : nullptr)
@@ -312,6 +400,72 @@ public:
     std::function<int()> getDisplayPage;
 
 private:
+    [[nodiscard]] juce::Rectangle<float> regionForCurrent() const noexcept
+    {
+        const auto d = displayRegionFor(pedal);
+        return d.isEmpty() ? panelRegion : d;
+    }
+
+    [[nodiscard]] juce::Rectangle<float> panelRectFor(const juce::Component* c) const
+    {
+        for (const auto& t : panelTargets)
+            if (t.comp == c)
+                return artToDisplay(t.art);
+        return {};
+    }
+
+    // Topmost target under the point (small controls win over big ones they sit on).
+    [[nodiscard]] juce::Component* panelTargetAt(juce::Point<float> pt) const
+    {
+        juce::Component* best = nullptr;
+        float bestArea = 1.0e9f;
+        for (const auto& t : panelTargets)
+        {
+            const auto r = artToDisplay(t.art).expanded(3.0f);
+            if (r.contains(pt) && r.getWidth() * r.getHeight() < bestArea)
+            {
+                best = t.comp;
+                bestArea = r.getWidth() * r.getHeight();
+            }
+        }
+        return best;
+    }
+
+    // Name and value of every control, listed beside the panel so values stay readable.
+    void paintPanelValues(juce::Graphics& g) const
+    {
+        const int x0   = displayArea.getRight() + 24;
+        const int colX = getWidth() - 166;
+        const int w    = std::min(280, colX - 16 - x0);
+        if (w < 60 || knobs.empty())
+            return;
+        const int n     = static_cast<int>(knobs.size());
+        const int lineH = juce::jlimit(18, 30, (getHeight() - 44) / std::max(1, n));
+        int y = 34 + std::max(0, (getHeight() - 44 - lineH * n) / 2);
+        for (const auto& k : knobs)
+        {
+            const bool active = hoverTarget != nullptr && k->slider.isEnabled() && isTargetFor(k->slider);
+            g.setColour(active ? juce::Colour(0x22ffffff) : juce::Colours::transparentBlack);
+            g.fillRoundedRectangle(static_cast<float>(x0 - 6), static_cast<float>(y), static_cast<float>(w + 12), static_cast<float>(lineH - 2), 4.0f);
+            g.setColour(juce::Colour(0xff9aa6b8));
+            g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
+            g.drawFittedText(k->label, x0, y, w / 2 + 10, lineH - 2, juce::Justification::centredLeft, 1, 0.7f);
+            g.setColour(juce::Colours::white);
+            g.setFont(juce::Font(juce::FontOptions(std::min(15.0f, static_cast<float>(lineH) * 0.62f)).withStyle("Bold")));
+            g.drawFittedText(formatValue(*k), x0 + w / 2, y, w / 2, lineH - 2, juce::Justification::centredRight, 1, 0.7f);
+            y += lineH;
+        }
+    }
+
+    // Whether the hovered panel control drives this knob's parameter (same value range and value).
+    [[nodiscard]] bool isTargetFor(const juce::Slider& ks) const
+    {
+        if (auto* sl = dynamic_cast<const juce::Slider*>(hoverTarget))
+            return std::abs(sl->getValue() - ks.getValue()) < 1.0e-6
+                && std::abs(sl->getMaximum() - ks.getMaximum()) < 1.0e-6;
+        return false;
+    }
+
     // 0 = bass, 1 = middle, 2 = treble under the point, or -1 when it is not on the EQ graph.
     int eqBandAt(juce::Point<float> pt) const
     {
@@ -328,7 +482,6 @@ private:
     // middle, selectors and on/off/solo in the right column.
     void layoutTall(juce::Rectangle<float> src)
     {
-        const int w = getWidth();
         const int h = getHeight();
         if (src.isEmpty())
         {
@@ -337,11 +490,12 @@ private:
         }
         const float aspect = src.getWidth() / src.getHeight();
         const int btnRowH  = displayBtns.empty() ? 0 : 36;
+        const int maxW     = isPanelMode() ? 500 : 400;
         int dispH = h - 46 - btnRowH;
         int dispW = juce::roundToInt(aspect * static_cast<float>(dispH));
-        if (dispW > 400)
+        if (dispW > maxW)
         {
-            dispW = 400;
+            dispW = maxW;
             dispH = juce::roundToInt(static_cast<float>(dispW) / aspect);
         }
         const int top = 32 + ((h - 46 - btnRowH) - dispH) / 2;
@@ -363,7 +517,48 @@ private:
             }
         }
 
+        if (isPanelMode())
+        {
+            // The pedal's own controls are in the panel; the right column keeps the selectors,
+            // on/off and solo, and the values are listed between the two.
+            for (auto& k : knobs)
+                k->slider.setVisible(false);
+            layoutRightColumn();
+            return;
+        }
+        for (auto& k : knobs)
+            k->slider.setVisible(true);
         layoutControls(displayArea.getRight() + 26);
+    }
+
+    // Right column: selectors on top, on/off and solo at the bottom.
+    void layoutRightColumn()
+    {
+        const int w = getWidth();
+        const int h = getHeight();
+        const int colX = w - 166;
+        closeBtn.setBounds(w - 40, 10, 28, 24);
+        // Three or more selectors: the two buttons share the bottom row so nothing overlaps.
+        const bool manyChoices = choices.size() >= 3;
+        if (manyChoices)
+        {
+            powerBtn.setBounds(colX, h - 38, 75, 28);
+            soloBtn.setBounds(colX + 79, h - 38, 75, 28);
+            soloBtn.setButtonText("SOZINHO");
+        }
+        else
+        {
+            powerBtn.setBounds(colX, h - 72, 154, 28);
+            soloBtn.setBounds(colX, h - 38, 154, 28);
+            soloBtn.setButtonText("ABRIR SOZINHO");
+        }
+        int cy = 48;
+        const int step = manyChoices ? juce::jmin(46, (h - 46 - 48) / static_cast<int>(choices.size())) : 46;
+        for (auto& c : choices)
+        {
+            c->box.setBounds(colX, cy, 154, 26);
+            cy += step;
+        }
     }
 
     // Knob grid from areaX to the right column; selectors, on/off and solo in the right column.
@@ -372,15 +567,7 @@ private:
         const int w = getWidth();
         const int h = getHeight();
         const int colX = w - 166;
-        closeBtn.setBounds(w - 40, 10, 28, 24);
-        powerBtn.setBounds(colX, h - 72, 154, 28);
-        soloBtn.setBounds(colX, h - 38, 154, 28);
-        int cy = 48;
-        for (auto& c : choices)
-        {
-            c->box.setBounds(colX, cy, 154, 26);
-            cy += 46;
-        }
+        layoutRightColumn();
 
         // Knob grid between the display and the right column
         const int n = static_cast<int>(knobs.size());
@@ -563,6 +750,12 @@ private:
             return {};
         const auto range = k.param->getNormalisableRange();
         const float v    = static_cast<float>(k.slider.getValue());
+        // Graphic EQ faders: +/-15 dB around the centre, like the pedal's scale.
+        if (k.param->getParameterID().startsWith("ge7_") || k.param->getParameterID().startsWith("geb7_"))
+        {
+            const float db = (v - 0.5f) * 30.0f;
+            return (db > 0.05f ? "+" : "") + juce::String(db, 1) + " dB";
+        }
         // 0..1 knobs read like the pedal's own 0..10 scale; others use the parameter's text (dB, Hz).
         if (juce::approximatelyEqual (range.start, 0.0f) && juce::approximatelyEqual (range.end, 1.0f))
             return juce::String(v * 10.0f, 1);
@@ -667,6 +860,11 @@ private:
     juce::Rectangle<int> displayArea;
     int knobCellW = 100;
     int eqDragBand = -1;
+    juce::Rectangle<float> panelRegion;
+    std::vector<PanelTarget> panelTargets;
+    juce::Component* dragTarget  = nullptr;
+    juce::Component* hoverTarget = nullptr;
+    double dragStartValue = 0.0;
     double eqDragStartValue = 0.0;
     bool lastOn = false;
 };

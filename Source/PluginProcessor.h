@@ -77,6 +77,11 @@ public:
     void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     using AudioProcessor::processBlock;
 
+    // Input mute (the ENTRADA jack on the case). The standalone app starts muted so a laptop's
+    // own mic and speakers can't feed back; inside a DAW it starts open.
+    void setInputMuted(bool shouldMute) noexcept { inputMuted.store(shouldMute, std::memory_order_relaxed); }
+    [[nodiscard]] bool isInputMuted() const noexcept { return inputMuted.load(std::memory_order_relaxed); }
+
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override;
 
@@ -442,4 +447,6 @@ private:
     void handleAsyncUpdate() override;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(BossBD2SimAudioProcessor)
+
+    std::atomic<bool> inputMuted { false };
 };

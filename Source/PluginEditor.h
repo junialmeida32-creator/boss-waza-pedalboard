@@ -254,12 +254,15 @@ private:
     BossBD2Sim::UI::BoardQuickEditor quickEditor;
     bool quickEditorOpen = false;
     [[nodiscard]] juce::Rectangle<float> getQuickDisplayArea() const;
+    void refreshQuickPanel();                          // controls of the pedal in the quick editor
+    std::vector<juce::Component*> quickPanelPaintComps; // board components painted enlarged there
     void openQuickEditor(BossBD2Sim::PedalID id);
     void closeQuickEditor();
     // One board size while the editor is open, whatever pedal it shows, so the board never
     // jumps when switching pedals, opening the library or replacing a pedal.
     [[nodiscard]] float boardPedalScale() const noexcept { return quickEditorOpen ? 0.25f : 0.38f; }
-    int quickEditorSlot = -1; // board slot of the pedal in the editor; follows a replacement
+    int quickEditorSlot = -1;
+    juce::Time lastJackToggleTime; // board slot of the pedal in the editor; follows a replacement
 
     // Top header - Row 2 (40 px): Presets v2 + Quick AMP/CAB/FX LOOP pills + Trim
     juce::TextButton presetPrevBtn     { "<" };

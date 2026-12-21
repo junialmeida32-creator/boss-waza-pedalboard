@@ -9,6 +9,7 @@ BossBD2SimAudioProcessor::BossBD2SimAudioProcessor()
       apvts(*this, nullptr, "PARAMETERS", createParameterLayout()),
       presetManager(apvts)
 {
+    inputMuted.store(wrapperType == wrapperType_Standalone); // no feedback on first launch
     gainParam             = apvts.getRawParameterValue("gain");
     toneParam             = apvts.getRawParameterValue("tone");
     levelParam            = apvts.getRawParameterValue("level");
@@ -525,6 +526,9 @@ void BossBD2SimAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 {
     juce::ignoreUnused(midiMessages);
     juce::ScopedNoDenormals noDenormals;
+
+    if (isInputMuted())
+        buffer.clear(); // input silenced at the ENTRADA jack; effects tails still ring out
 
     // Hosts may deliver blocks larger than the size announced in prepareToPlay() (FL Studio, offline
     // renders, some standalone drivers). Every DSP stage sizes its scratch buffers from that announced

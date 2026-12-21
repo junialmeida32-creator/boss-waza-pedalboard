@@ -1312,9 +1312,6 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         g.setColour(juce::Colour(0xfff0f4fa));
         g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 8.6f, juce::Font::bold)));
         g.drawFittedText("INDICADOR", 300, 61 + static_cast<int>(yOff), 60, 11, juce::Justification::centred, 1, 0.5f);
-        g.drawText("+15", 68, 108 + static_cast<int>(yOff), 22, 11, juce::Justification::centredRight, false);
-        g.drawText("0",   68, 188 + static_cast<int>(yOff), 22, 11, juce::Justification::centredRight, false);
-        g.drawText("-15", 68, 268 + static_cast<int>(yOff), 22, 11, juce::Justification::centredRight, false);
 
         g.setColour(theme.silkscreen);
         g.setFont(juce::Font(juce::FontOptions(12.0f).withStyle("Bold")));
@@ -1343,9 +1340,6 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         g.setColour(juce::Colour(0xfff0f4fa));
         g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 8.6f, juce::Font::bold)));
         g.drawFittedText("INDICADOR", 300, 61 + static_cast<int>(yOff), 60, 11, juce::Justification::centred, 1, 0.5f);
-        g.drawText("+15", 68, 108 + static_cast<int>(yOff), 22, 11, juce::Justification::centredRight, false);
-        g.drawText("0",   68, 188 + static_cast<int>(yOff), 22, 11, juce::Justification::centredRight, false);
-        g.drawText("-15", 68, 268 + static_cast<int>(yOff), 22, 11, juce::Justification::centredRight, false);
 
         g.setColour(theme.silkscreen);
         g.setFont(juce::Font(juce::FontOptions(12.0f).withStyle("Bold")));
@@ -2194,12 +2188,9 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     muteLoopbackBtn.setClickingTogglesState(false);
     muteLoopbackBtn.onClick = [this]
     {
-        if (BossBD2Sim::StandaloneMuteBridge::isAvailable())
-        {
-            const bool currentlyMuted = BossBD2Sim::StandaloneMuteBridge::getMuted();
-            BossBD2Sim::StandaloneMuteBridge::setMuted(!currentlyMuted);
-            updateMuteLoopbackButton(true);
-        }
+        // The input mute lives in the processor now (the ENTRADA jack on the case toggles it).
+        audioProcessor.setInputMuted(!audioProcessor.isInputMuted());
+        repaint();
     };
 
     addAndMakeVisible(routeChainBtn);
@@ -3625,6 +3616,15 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     }
     setSize(targetW, targetH);
 
+    // The standalone wrapper mutes the input and shows an English banner about feedback. The
+    // processor already starts muted in the standalone app (see the ENTRADA jack), so open the
+    // wrapper's own mute and let the jack on the case show and toggle the state instead.
+    if (BossBD2Sim::StandaloneMuteBridge::isAvailable() && BossBD2Sim::StandaloneMuteBridge::getMuted())
+    {
+        audioProcessor.setInputMuted(true);
+        juce::MessageManager::callAsync([] { if (BossBD2Sim::StandaloneMuteBridge::isAvailable()) BossBD2Sim::StandaloneMuteBridge::setMuted(false); });
+    }
+
     // Ensure Standalone top-level window opens large and centered even if an older smaller size was cached
     if (BossBD2Sim::StandaloneMuteBridge::isAvailable())
     {
@@ -4262,6 +4262,27 @@ void BossBD2AudioProcessorEditor::parentHierarchyChanged()
 
 void BossBD2AudioProcessorEditor::mouseUp(const juce::MouseEvent& e)
 {
+    // The ENTRADA jack on the case switches the input on and off.
+    const bool plainTarget = e.originalComponent == this
+        || (dynamic_cast<juce::Slider*>(e.originalComponent) == nullptr && dynamic_cast<juce::Button*>(e.originalComponent) == nullptr
+            && dynamic_cast<juce::ComboBox*>(e.originalComponent) == nullptr && e.originalComponent != &quickEditor
+            && !quickEditor.isParentOf(e.originalComponent) && e.originalComponent != &libraryDrawer && !libraryDrawer.isParentOf(e.originalComponent));
+    if (plainTarget && !e.mouseWasDraggedSinceMouseDown()
+        && lastRoutingMode == static_cast<int>(BossBD2Sim::PedalRoute::AllChain) && !ampViewOpen && !pedalSelectorOpen && !libraryOpen)
+    {
+        const float uiScale = std::max(0.5f, static_cast<float>(getWidth()) / 980.0f);
+        const auto pt = e.getEventRelativeTo(this).position / uiScale;
+        const float jy = static_cast<float>(getModularSlotRect(0).getY()) + 282.0f * boardPedalScale();
+        // The editor also listens to its own mouse events, so the same click can arrive twice.
+        if (juce::Rectangle<float>(20.0f, jy - 40.0f, 62.0f, 68.0f).contains(pt) && e.eventTime != lastJackToggleTime)
+        {
+            lastJackToggleTime = e.eventTime;
+            audioProcessor.setInputMuted(!audioProcessor.isInputMuted());
+            repaint();
+            return;
+        }
+    }
+
     if (pendingDragSlot >= 0 && e.originalComponent == this && !e.mouseWasDraggedSinceMouseDown())
     {
         // Click on a pedal's body: open (or close) its editor under the board.
@@ -5132,7 +5153,10 @@ void BossBD2AudioProcessorEditor::updatePedalLayoutAndVisibility()
                     ? pm.getCurrentSlots()[static_cast<std::size_t>(quickEditorSlot)]
                     : BossBD2Sim::PedalID::Empty;
                 if (replacement != BossBD2Sim::PedalID::Empty)
+                {
                     quickEditor.showPedal(replacement);
+                    refreshQuickPanel();
+                }
                 else
                     quickEditorOpen = false;
             }
@@ -7186,13 +7210,34 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
             auto outJack = [&](int s) { return juce::Point<float>(slotPedalOrigin(s).x + 428.0f * pedScale, s < 4 ? r0JackY : r1JackY); };
             auto inJack  = [&](int s) { return juce::Point<float>(slotPedalOrigin(s).x + 12.0f * pedScale,  s < 4 ? r0JackY : r1JackY); };
 
-            const bool loop = (lastFxLoopMode == 1);
-            const auto entrada = drawJackPlate(true,  r0JackY - 6.0f, "ENTRADA", false);
+            const bool loop    = (lastFxLoopMode == 1);
+            const bool inMuted = audioProcessor.isInputMuted();
+            const auto entrada = drawJackPlate(true,  r0JackY - 6.0f, inMuted ? "ENTRADA: MUDA" : "ENTRADA", inMuted);
             const auto retorno = drawJackPlate(true,  r1JackY - 6.0f, "RETORNO", loop);
             const auto envio   = drawJackPlate(false, r0JackY - 6.0f, "ENVIO", loop);
             const auto saida   = drawJackPlate(false, r1JackY - 6.0f, "SA\xc3\x8d" "DA", false);
 
-            drawCable(entrada, true, inJack(0), false, false);
+            // Input muted: the plug lies unplugged beside the socket, LED red, and a hint on the rail.
+            {
+                const juce::Point<float> led(entrada.x + 15.0f, entrada.y - 14.0f);
+                const auto ledCol = inMuted ? juce::Colour(0xffff3b30) : juce::Colour(0xff33ff77);
+                juce::ColourGradient glow(ledCol.withAlpha(0.6f), led.x, led.y, ledCol.withAlpha(0.0f), led.x + 7.0f, led.y, true);
+                g.setGradientFill(glow);
+                g.fillEllipse(led.x - 7.0f, led.y - 7.0f, 14.0f, 14.0f);
+                g.setColour(ledCol);
+                g.fillEllipse(led.x - 2.4f, led.y - 2.4f, 4.8f, 4.8f);
+            }
+            if (inMuted)
+            {
+                drawCable(entrada + juce::Point<float>(18.0f, 24.0f), true, inJack(0), false, false);
+                g.setColour(juce::Colour(0xffffb347));
+                g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 9.5f, juce::Font::bold)));
+                g.drawText(juce::String::fromUTF8("ENTRADA MUDA · clique no jack para ligar"),
+                           juce::Rectangle<float>(caseOuter.getX() + 34.0f, caseOuter.getY() + 4.0f, 300.0f, 14.0f).toNearestInt(),
+                           juce::Justification::centredLeft, false);
+            }
+            else
+                drawCable(entrada, true, inJack(0), false, false);
             for (int s = 0; s < 3; ++s)
                 drawCable(outJack(s), false, inJack(s + 1), false, false);
             for (int s = 4; s < 7; ++s)
@@ -8105,6 +8150,29 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                       area.getCentreY() - src.getCentreY() * scale);
         pedScale = savedScale;
 
+        // The pedal's own knobs, switches and faders, painted enlarged over its artwork.
+        if (quickEditor.isPanelMode() && !quickPanelPaintComps.empty())
+        {
+            const int slot = audioProcessor.getPresetManager().findPedalSlot(quickEditor.getPedal());
+            if (slot >= 0)
+            {
+                const float bs   = boardPedalScale();
+                const auto  rect = getModularSlotRect(slot);
+                const juce::Point<float> o(static_cast<float>(rect.getCentreX()) - 220.0f * bs,
+                                           static_cast<float>(rect.getY()) - 66.0f * bs);
+                const juce::Point<float> dispOrigin(area.getCentreX() - src.getCentreX() * scale,
+                                                    area.getCentreY() - src.getCentreY() * scale);
+                for (auto* c : quickPanelPaintComps)
+                {
+                    juce::Graphics::ScopedSaveState cs(g);
+                    g.addTransform(juce::AffineTransform::translation(static_cast<float>(c->getX()) - o.x, static_cast<float>(c->getY()) - o.y)
+                                       .scaled(scale / bs)
+                                       .translated(dispOrigin));
+                    c->paintEntireComponent(g, true);
+                }
+            }
+        }
+
         // IR-200 EQ page: the curve can be dragged in the editor, so mark the three bands.
         if (quickEditor.getPedal() == PID::IR200 && ir200LcdPage == 1)
         {
@@ -8275,6 +8343,73 @@ juce::Rectangle<float> BossBD2AudioProcessorEditor::getQuickDisplayArea() const
     if (!quickEditorOpen || !quickEditor.isVisible() || !quickEditor.hasDisplay())
         return {};
     return (quickEditor.getDisplayArea() + quickEditor.getPosition()).toFloat();
+}
+
+void BossBD2AudioProcessorEditor::refreshQuickPanel()
+{
+    quickPanelPaintComps.clear();
+    const auto id = quickEditor.getPedal();
+    if (!quickEditorOpen || id == BossBD2Sim::PedalID::Empty || BossBD2Sim::UI::BoardQuickEditor::pedalHasDisplay(id))
+        return;
+    const int slot = audioProcessor.getPresetManager().findPedalSlot(id);
+    if (slot < 0)
+        return;
+
+    // The pedal's own controls on the board, in its artwork's coordinates.
+    const float s    = boardPedalScale();
+    const auto  rect = getModularSlotRect(slot);
+    const juce::Point<float> origin(static_cast<float>(rect.getCentreX()) - 220.0f * s,
+                                    static_cast<float>(rect.getY()) - 66.0f * s);
+    const auto pedalArea = rect.expanded(2);
+    auto toArt = [&](juce::Rectangle<int> b)
+    {
+        return juce::Rectangle<float>((static_cast<float>(b.getX()) - origin.x) / s, (static_cast<float>(b.getY()) - origin.y) / s,
+                                      static_cast<float>(b.getWidth()) / s, static_cast<float>(b.getHeight()) / s);
+    };
+
+    std::vector<BossBD2Sim::UI::BoardQuickEditor::PanelTarget> targets;
+    juce::Rectangle<float> region;
+    auto addTarget = [&](juce::Component* c, juce::Rectangle<int> boardBounds)
+    {
+        const auto art = toArt(boardBounds);
+        targets.push_back({ c, art });
+        region = region.isEmpty() ? art : region.getUnion(art);
+    };
+    for (auto* c : getChildren())
+    {
+        if (!c->isVisible() || !pedalArea.contains(c->getBounds()) || c == &quickEditor || c == &px1QuickDisplay
+            || dynamic_cast<BossBD2Sim::UI::FootswitchButton*>(c) != nullptr)
+            continue;
+        // Buttons down by the jacks and the footswitch (IR-2 output select, NS-1X loop) stay on the board only.
+        if (toArt(c->getBounds()).getY() > 360.0f)
+            continue;
+        if (auto* bank = dynamic_cast<BossBD2Sim::UI::GraphicEQSliderBank*>(c))
+        {
+            quickPanelPaintComps.push_back(c);
+            for (auto* child : bank->getChildren())
+                addTarget(child, child->getBounds() + c->getPosition());
+            region = region.getUnion(toArt(c->getBounds()));
+        }
+        else if (dynamic_cast<juce::Slider*>(c) != nullptr || dynamic_cast<juce::Button*>(c) != nullptr
+                 || dynamic_cast<juce::ComboBox*>(c) != nullptr)
+        {
+            quickPanelPaintComps.push_back(c);
+            addTarget(c, c->getBounds());
+        }
+    }
+    if (region.isEmpty())
+    {
+        quickEditor.setPanel({}, {});
+        return;
+    }
+    // Room for the printed labels above/below the controls and meters such as the CP-1X LEDs.
+    const bool hasBank = std::any_of(quickPanelPaintComps.begin(), quickPanelPaintComps.end(),
+                                     [](auto* c) { return dynamic_cast<BossBD2Sim::UI::GraphicEQSliderBank*>(c) != nullptr; });
+    const float mx = hasBank ? 8.0f : 22.0f;
+    region = juce::Rectangle<float>::leftTopRightBottom(region.getX() - mx, region.getY() - (hasBank ? 6.0f : 54.0f),
+                                                        region.getRight() + mx, region.getBottom() + (hasBank ? 6.0f : 56.0f))
+                 .getIntersection({ 14.0f, 66.0f, 412.0f, 676.0f });
+    quickEditor.setPanel(region, std::move(targets));
 }
 
 void BossBD2AudioProcessorEditor::paintOverChildren(juce::Graphics& g)
@@ -8879,6 +9014,8 @@ void BossBD2AudioProcessorEditor::resized()
 
     audioProcessor.setLastEditorSize(getWidth(), getHeight());
 
+    refreshQuickPanel();
+
     const auto uiT = juce::AffineTransform::scale(uiScale);
     juce::ResizableCornerComponent* corner = nullptr;
     for (auto* child : getChildren())
@@ -9155,8 +9292,7 @@ void BossBD2AudioProcessorEditor::showSettingsMenu()
     menu.addSectionHeader("AJUSTES");
     menu.addSubMenu(juce::String::fromUTF8 ("Oversampling: ") + juce::String(osIdx == 0 ? 1 : (osIdx == 1 ? 2 : 4)) + juce::String::fromUTF8 ("×"), osMenu);
     menu.addSubMenu(juce::String::fromUTF8 ("Posição do PX-1: ") + (px1Post ? "depois do drive" : "antes do drive"), pxMenu);
-    if (BossBD2Sim::StandaloneMuteBridge::isAvailable())
-        menu.addItem(30, "Silenciar a entrada (evita microfonia)", true, BossBD2Sim::StandaloneMuteBridge::getMuted());
+    menu.addItem(30, "Silenciar a entrada (evita microfonia)", true, audioProcessor.isInputMuted());
     menu.addItem(40, juce::String::fromUTF8 ("Controles avançados (estéreo, sincronia, amp)"), true, proEditOpen);
     menu.addSeparator();
     menu.addItem(50, "Zerar a pedaleira (desliga todos os pedais)");
