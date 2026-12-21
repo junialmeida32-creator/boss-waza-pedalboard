@@ -2,6 +2,7 @@
 #include "ResourcePaths.h"
 #include "StandaloneMuteBridge.h"
 #include "UI/BossHandelFont.h"
+#include "UI/CaseTextures.h"
 
 #include <algorithm>
 #include <cmath>
@@ -6925,64 +6926,128 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
         const float k       = std::max(0.85f, pedScale / 0.43f); // cable and plug size follow the pedal size, readable when small
 
         // Pedalboard case (after the BOSS BCB cases): grey moulded frame with a handle,
-        // black foam bed, jack plates on the side rails. Kept dark so the pedals stay in front.
+        // the bed foam from a photo of the real case, pedals casting shadows on it, jack plates
+        // on the side rails. Lit from the top left; dark enough that lit pedals stay in front.
         const float caseBottom = quickEditorOpen ? 475.0f : 714.0f;
         const juce::Rectangle<float> caseOuter(8.0f, 79.0f, 964.0f, caseBottom - 79.0f);
         const auto foam = caseOuter.reduced(11.0f, 0.0f).withTrimmedTop(6.0f).withTrimmedBottom(7.0f);
+        const auto foamTex = juce::ImageCache::getFromMemory(BossBD2Sim::UI::CaseTextures::kFoamJpg,
+                                                              BossBD2Sim::UI::CaseTextures::kFoamJpgSize);
         {
-            juce::ColourGradient frameGrad(juce::Colour(0xff4a4d52), 0.0f, caseOuter.getY(),
-                                           juce::Colour(0xff34363a), 0.0f, caseOuter.getBottom(), false);
+            // Case shadow on the floor, then the moulded frame
+            juce::DropShadow(juce::Colour(0xc0000000), 10, { 0, 4 }).drawForRectangle(g, caseOuter.toNearestInt());
+            juce::ColourGradient frameGrad(juce::Colour(0xff55585d), 0.0f, caseOuter.getY(),
+                                           juce::Colour(0xff35373b), 0.0f, caseOuter.getBottom(), false);
             g.setGradientFill(frameGrad);
             g.fillRoundedRectangle(caseOuter, 12.0f);
-            g.setColour(juce::Colour(0x30ffffff));
-            g.drawRoundedRectangle(caseOuter.reduced(0.5f), 12.0f, 1.0f);
-
-            if (caseFoamTile.isNull())
+            if (foamTex.isValid())
             {
-                // Fine speckled foam, the same every run.
-                caseFoamTile = juce::Image(juce::Image::RGB, 128, 128, false);
-                juce::Random rng(0x5eed);
-                juce::Image::BitmapData px(caseFoamTile, juce::Image::BitmapData::writeOnly);
-                for (int y = 0; y < 128; ++y)
-                    for (int x = 0; x < 128; ++x)
-                    {
-                        const int v = 25 + rng.nextInt(9) + (rng.nextInt(14) == 0 ? 10 : 0);
-                        px.setPixelColour(x, y, juce::Colour::fromRGB(static_cast<juce::uint8>(v), static_cast<juce::uint8>(v), static_cast<juce::uint8>(v + 2)));
-                    }
+                // Matte plastic grain
+                g.setTiledImageFill(foamTex, 0, 0, 0.18f);
+                g.fillRoundedRectangle(caseOuter, 12.0f);
             }
-            g.setTiledImageFill(caseFoamTile, 0, 0, 1.0f);
-            g.fillRoundedRectangle(foam, 6.0f);
-            // Inner lip shadow where the foam meets the frame
-            g.setColour(juce::Colour(0x90000000));
-            g.drawRoundedRectangle(foam.expanded(0.5f), 6.0f, 2.0f);
+            // Bevel: light on the top/left lip, shade on the bottom/right
+            g.setColour(juce::Colour(0x40ffffff));
+            g.drawRoundedRectangle(caseOuter.reduced(1.0f), 11.0f, 1.2f);
+            juce::ColourGradient lipShade(juce::Colours::transparentBlack, 0.0f, caseOuter.getBottom() - 10.0f,
+                                          juce::Colour(0x70000000), 0.0f, caseOuter.getBottom(), false);
+            g.setGradientFill(lipShade);
+            g.fillRoundedRectangle(caseOuter.withTop(caseOuter.getBottom() - 10.0f), 10.0f);
 
-            // Handle grip moulded into the top rail.
-            const juce::Rectangle<float> grip(430.0f, caseOuter.getY() + 1.5f, 120.0f, 3.5f);
-            g.setColour(juce::Colour(0xff1d1e21));
-            g.fillRoundedRectangle(grip, 1.75f);
-            g.setColour(juce::Colour(0x28ffffff));
-            g.drawLine(grip.getX() + 2.0f, grip.getBottom() + 0.8f, grip.getRight() - 2.0f, grip.getBottom() + 0.8f, 0.8f);
+            // Foam bed
+            if (foamTex.isValid())
+                g.setTiledImageFill(foamTex, 0, 0, 1.0f);
+            else
+                g.setColour(juce::Colour(0xff222326));
+            g.fillRoundedRectangle(foam, 6.0f);
+
+            // The bed sits below the frame: inner shadow from the top and the sides.
+            {
+                juce::Graphics::ScopedSaveState clipFoam(g);
+                juce::Path fp;
+                fp.addRoundedRectangle(foam, 6.0f);
+                g.reduceClipRegion(fp);
+                juce::ColourGradient topSh(juce::Colour(0xb0000000), 0.0f, foam.getY(), juce::Colours::transparentBlack, 0.0f, foam.getY() + 16.0f, false);
+                g.setGradientFill(topSh);
+                g.fillRect(foam.withHeight(16.0f));
+                juce::ColourGradient lSh(juce::Colour(0x90000000), foam.getX(), 0.0f, juce::Colours::transparentBlack, foam.getX() + 10.0f, 0.0f, false);
+                g.setGradientFill(lSh);
+                g.fillRect(foam.withWidth(10.0f));
+                juce::ColourGradient rSh(juce::Colour(0x60000000), foam.getRight(), 0.0f, juce::Colours::transparentBlack, foam.getRight() - 8.0f, 0.0f, false);
+                g.setGradientFill(rSh);
+                g.fillRect(foam.withLeft(foam.getRight() - 8.0f));
+                g.setColour(juce::Colour(0x18ffffff));
+                g.drawLine(foam.getX() + 6.0f, foam.getBottom() - 0.8f, foam.getRight() - 6.0f, foam.getBottom() - 0.8f, 1.0f);
+
+                // Faint pedal-placement marks pressed into the foam, as on the real bed
+                g.setColour(juce::Colour(0x30000000));
+                for (float my = foam.getY() + 70.0f; my < foam.getBottom() - 20.0f; my += 150.0f)
+                    for (float mx = foam.getX() + 60.0f; mx < foam.getRight() - 20.0f; mx += 120.0f)
+                    {
+                        g.fillRect(mx, my, 14.0f, 1.2f);
+                        g.fillRect(mx, my, 1.2f, 10.0f);
+                    }
+
+                // Handle: the frame bulges into the foam at the top centre, with its grip.
+                const float hx = 490.0f;
+                const juce::Rectangle<float> bulge(hx - 80.0f, caseOuter.getY() - 12.0f, 160.0f, (quickEditorOpen ? 26.0f : 34.0f));
+                juce::DropShadow(juce::Colour(0x90000000), 8, { 0, 3 }).drawForRectangle(g, bulge.toNearestInt());
+                g.setGradientFill(frameGrad);
+                g.fillRoundedRectangle(bulge, 10.0f);
+                g.setColour(juce::Colour(0x30ffffff));
+                g.drawRoundedRectangle(bulge.reduced(1.0f), 9.0f, 1.0f);
+                const auto grip = bulge.reduced(34.0f, 0.0f).withTrimmedTop(14.0f).withTrimmedBottom(5.0f);
+                g.setColour(juce::Colour(0xff151618));
+                g.fillRoundedRectangle(grip, 4.0f);
+                g.setColour(juce::Colour(0x24ffffff));
+                g.drawLine(grip.getX() + 3.0f, grip.getBottom() + 0.8f, grip.getRight() - 3.0f, grip.getBottom() + 0.8f, 1.0f);
+            }
+
+            // Every pedal on the board casts a soft shadow on the foam.
+            for (int sIdx = 0; sIdx < BossBD2Sim::kNumModularSlots; ++sIdx)
+            {
+                if (slots[static_cast<std::size_t>(sIdx)] == PID::Empty)
+                    continue;
+                const auto r = getModularSlotRect(sIdx).reduced(juce::roundToInt(4.0f * k), 0)
+                                   .translated(juce::roundToInt(8.0f * k), juce::roundToInt(12.0f * k));
+                juce::DropShadow(juce::Colours::black, juce::roundToInt(22.0f * k), {}).drawForRectangle(g, r);
+                juce::DropShadow(juce::Colours::black, juce::roundToInt(8.0f * k), {}).drawForRectangle(g, r.reduced(2));
+                g.setColour(juce::Colour(0xe0000000));
+                g.fillRoundedRectangle(r.toFloat(), 6.0f);
+            }
         }
 
         // Jack plate on a side rail: ENTRADA/RETORNO on the left, ENVIO/SAÍDA on the right.
         auto drawJackPlate = [&g](float cx, float cy, const char* label, bool lit) -> juce::Point<float>
         {
-            const juce::Rectangle<float> plate(cx - 19.0f, cy - 17.0f, 38.0f, 34.0f);
-            g.setColour(juce::Colour(0xff161719));
+            const juce::Rectangle<float> plate(cx - 19.0f, cy - 18.0f, 38.0f, 36.0f);
+            juce::DropShadow(juce::Colour(0xa0000000), 6, { 1, 3 }).drawForRectangle(g, plate.toNearestInt());
+            juce::ColourGradient plateGrad(juce::Colour(0xff26282b), 0.0f, plate.getY(), juce::Colour(0xff101113), 0.0f, plate.getBottom(), false);
+            g.setGradientFill(plateGrad);
             g.fillRoundedRectangle(plate, 4.0f);
-            g.setColour(juce::Colour(0xff2c2e32));
+            g.setColour(juce::Colour(0x30ffffff));
+            g.drawLine(plate.getX() + 3.0f, plate.getY() + 0.8f, plate.getRight() - 3.0f, plate.getY() + 0.8f, 1.0f);
+            g.setColour(juce::Colour(0xff050506));
             g.drawRoundedRectangle(plate, 4.0f, 1.0f);
-            g.setColour(juce::Colour(0xff55585e));
-            for (auto sp : { plate.getTopLeft() + juce::Point<float>(4.0f, 4.0f), plate.getBottomRight() - juce::Point<float>(4.0f, 4.0f) })
-                g.fillEllipse(sp.x - 1.3f, sp.y - 1.3f, 2.6f, 2.6f);
-            const juce::Point<float> jack(cx, cy + 4.0f);
-            g.setColour(juce::Colour(0xffa9adb4));
-            g.fillEllipse(jack.x - 6.0f, jack.y - 6.0f, 12.0f, 12.0f);
-            g.setColour(juce::Colour(0xff050505));
-            g.fillEllipse(jack.x - 3.4f, jack.y - 3.4f, 6.8f, 6.8f);
-            g.setColour(lit ? juce::Colour(0xffffb347) : juce::Colour(0xff9aa0a8));
+            for (auto sp : { plate.getTopLeft() + juce::Point<float>(4.5f, 4.5f), plate.getBottomRight() - juce::Point<float>(4.5f, 4.5f) })
+            {
+                g.setColour(juce::Colour(0xff7b7f86));
+                g.fillEllipse(sp.x - 1.6f, sp.y - 1.6f, 3.2f, 3.2f);
+                g.setColour(juce::Colour(0xff2a2c30));
+                g.drawLine(sp.x - 1.1f, sp.y, sp.x + 1.1f, sp.y, 0.6f);
+            }
+            // Jack: knurled nut, then the socket
+            const juce::Point<float> jack(cx, cy + 5.0f);
+            juce::ColourGradient nut(juce::Colour(0xffe2e5ea), jack.x - 5.0f, jack.y - 6.0f, juce::Colour(0xff6b7078), jack.x + 5.0f, jack.y + 6.0f, false);
+            g.setGradientFill(nut);
+            g.fillEllipse(jack.x - 6.5f, jack.y - 6.5f, 13.0f, 13.0f);
+            g.setColour(juce::Colour(0xff3c3f45));
+            g.drawEllipse(jack.x - 6.5f, jack.y - 6.5f, 13.0f, 13.0f, 0.7f);
+            g.setColour(juce::Colour(0xff030303));
+            g.fillEllipse(jack.x - 3.5f, jack.y - 3.5f, 7.0f, 7.0f);
+            g.setColour(lit ? juce::Colour(0xffffb347) : juce::Colour(0xffc4c9d0));
             g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 7.0f, juce::Font::bold)));
-            g.drawFittedText(juce::String::fromUTF8(label), juce::Rectangle<float>(plate.getX(), plate.getY() + 2.0f, plate.getWidth(), 9.0f).toNearestInt(),
+            g.drawFittedText(juce::String::fromUTF8(label), juce::Rectangle<float>(plate.getX(), plate.getY() + 2.5f, plate.getWidth(), 9.0f).toNearestInt(),
                              juce::Justification::centred, 1, 0.7f);
             return jack;
         };
@@ -7021,8 +7086,11 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
             juce::Path cable;
             cable.startNewSubPath(pa);
             cable.cubicTo(pa.x + dist * 0.3f, pa.y + sag, pb.x - dist * 0.3f, pb.y + sag, pb.x, pb.y);
-            g.setColour(juce::Colour(0x80000000));
-            g.strokePath(cable, juce::PathStrokeType(3.6f * k), juce::AffineTransform::translation(0.0f, 2.0f * k));
+            // Shadow on the foam, soft
+            g.setColour(juce::Colour(0x40000000));
+            g.strokePath(cable, juce::PathStrokeType(6.0f * k), juce::AffineTransform::translation(2.0f * k, 4.0f * k));
+            g.setColour(juce::Colour(0x70000000));
+            g.strokePath(cable, juce::PathStrokeType(3.6f * k), juce::AffineTransform::translation(1.0f * k, 2.5f * k));
             g.setColour(juce::Colour(0xff0e0f11));
             g.strokePath(cable, juce::PathStrokeType(3.2f * k, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
             g.setColour(lit ? juce::Colour(0x60ffb347) : juce::Colour(0x40ffffff));
