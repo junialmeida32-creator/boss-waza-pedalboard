@@ -206,7 +206,7 @@ private:
     void applyIr200Memory(int memIndex);
     void showIr200AmpMenu();
     void showIr200CabMenu();
-    void showNamPedalCaptureMenu();
+    void showNamPedalCaptureMenu(juce::Component* target = nullptr);
     void stepNamPedalCapture(int delta);
     void openSavePresetAsDialog();
     void setLibraryDrawerOpen(bool open, int targetSlot = -1, bool closeAfterSelect = false);
@@ -256,7 +256,9 @@ private:
     [[nodiscard]] juce::Rectangle<float> getQuickDisplayArea() const;
     void openQuickEditor(BossBD2Sim::PedalID id);
     void closeQuickEditor();
-    [[nodiscard]] float boardPedalScale() const noexcept { return quickEditorOpen ? 0.335f : 0.43f; }
+    // Pedals with a screen get a taller editor (bigger display), so the board shrinks a bit more.
+    [[nodiscard]] bool quickEditorTall() const noexcept { return quickEditorOpen && quickEditor.wantsTallLayout(); }
+    [[nodiscard]] float boardPedalScale() const noexcept { return quickEditorTall() ? 0.277f : (quickEditorOpen ? 0.335f : 0.43f); }
 
     // Top header - Row 2 (40 px): Presets v2 + Quick AMP/CAB/FX LOOP pills + Trim
     juce::TextButton presetPrevBtn     { "<" };

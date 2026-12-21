@@ -57,6 +57,9 @@ public:
 
     std::function<void()> onClose;
     std::function<void(BossBD2Sim::PedalID)> onOpenSolo;
+    // Buttons under the display that stand for the pedal's own display buttons (IR-200 MENU/EXIT,
+    // NAM-1 capture browser). The board editor runs them; source is the button that was pressed.
+    std::function<void(BossBD2Sim::PedalID, int action, juce::Component& source)> onDisplayAction;
 
     [[nodiscard]] BossBD2Sim::PedalID getPedal() const noexcept { return pedal; }
 
@@ -70,13 +73,16 @@ public:
         {
             case P::TU3W:  return { 50.0f, 80.0f, 340.0f, 222.0f };
             case P::PX1:   return { 82.0f, 378.0f, 276.0f, 94.0f };
-            case P::IR200: return { 28.0f, 106.0f, 384.0f, 106.0f };
-            case P::NAM:   return { 60.0f, 107.0f, 320.0f, 88.0f };
+            case P::IR200: return { 31.0f, 115.0f, 242.0f, 88.0f };
+            case P::NAM:   return { 58.0f, 105.0f, 324.0f, 98.0f };
             default:       return {};
         }
     }
 
     [[nodiscard]] bool hasDisplay() const noexcept { return !displayArea.isEmpty(); }
+    [[nodiscard]] static bool pedalHasDisplay(BossBD2Sim::PedalID id) noexcept { return !displayRegionFor(id).isEmpty(); }
+    // Pedals with a screen use a taller panel so the display can be shown big.
+    [[nodiscard]] bool wantsTallLayout() const noexcept { return pedalHasDisplay(pedal); }
     [[nodiscard]] juce::Rectangle<int> getDisplayArea() const noexcept { return displayArea; }
     [[nodiscard]] juce::Rectangle<float> getDisplaySource() const noexcept { return displayRegionFor(pedal); }
 
@@ -128,6 +134,7 @@ public:
             }
         }
 
+        buildDisplayButtons();
         refreshPower();
         refreshPx1Labels();
         resized();
@@ -227,21 +234,15 @@ public:
         soloBtn.setBounds(w - 150, h - 36, 138, 26);
 
         displayArea = {};
-        int knobAreaX = 220;
         const auto src = displayRegionFor(pedal);
         if (!src.isEmpty())
         {
-            // Display on the left, as tall as the panel allows; power moves to the right column.
-            const int dispH = h - 40;
-            const int dispW = std::min(300, juce::roundToInt(src.getWidth() / src.getHeight() * static_cast<float>(dispH)));
-            displayArea = { 18, 30, dispW, dispH };
-            powerBtn.setBounds(w - 150, h - 68, 138, 26);
-            knobAreaX = displayArea.getRight() + 16;
+            layoutTall(src);
+            return;
         }
-        else
-        {
-            powerBtn.setBounds(18, h - 38, 124, 28);
-        }
+
+        int knobAreaX = 220;
+        powerBtn.setBounds(18, h - 38, 124, 28);
 
         const int choiceColW = choices.empty() ? 0 : 150;
         const int knobAreaR  = w - 160 - choiceColW;
@@ -268,7 +269,126 @@ public:
         }
     }
 
+    void mouseDown(const juce::MouseEvent& e) override
+    {
+        // Tapping the IR-200 screen flips its pages, like its MENU button.
+        if (pedal == BossBD2Sim::PedalID::IR200 && displayArea.contains(e.getPosition()) && onDisplayAction)
+            onDisplayAction(pedal, 0, *this);
+    }
+
 private:
+    // Tall panel: big display on the left with its buttons underneath, knobs in a grid in the
+    // middle, selectors and on/off/solo in the right column.
+    void layoutTall(juce::Rectangle<float> src)
+    {
+        const int w = getWidth();
+        const int h = getHeight();
+        const float aspect = src.getWidth() / src.getHeight();
+        const int btnRowH  = displayBtns.empty() ? 0 : 36;
+        int dispH = h - 46 - btnRowH;
+        int dispW = juce::roundToInt(aspect * static_cast<float>(dispH));
+        if (dispW > 400)
+        {
+            dispW = 400;
+            dispH = juce::roundToInt(static_cast<float>(dispW) / aspect);
+        }
+        const int top = 32 + ((h - 46 - btnRowH) - dispH) / 2;
+        displayArea = { 22, top, dispW, dispH };
+
+        if (!displayBtns.empty())
+        {
+            float total = 0.0f;
+            for (auto& b : displayBtns)
+                total += static_cast<float>(b->getButtonText().length() + 4);
+            const int gap = 6;
+            const float avail = static_cast<float>(dispW - gap * (static_cast<int>(displayBtns.size()) - 1));
+            float x = static_cast<float>(displayArea.getX());
+            for (auto& b : displayBtns)
+            {
+                const float bw = avail * static_cast<float>(b->getButtonText().length() + 4) / total;
+                b->setBounds(juce::roundToInt(x), displayArea.getBottom() + 10, juce::roundToInt(bw), 26);
+                x += bw + static_cast<float>(gap);
+            }
+        }
+
+        // Right column
+        const int colX = w - 166;
+        closeBtn.setBounds(w - 40, 10, 28, 24);
+        powerBtn.setBounds(colX, h - 72, 154, 28);
+        soloBtn.setBounds(colX, h - 38, 154, 28);
+        int cy = 48;
+        for (auto& c : choices)
+        {
+            c->box.setBounds(colX, cy, 154, 26);
+            cy += 46;
+        }
+
+        // Knob grid between the display and the right column
+        const int n = static_cast<int>(knobs.size());
+        if (n == 0)
+            return;
+        const int areaX = displayArea.getRight() + 26;
+        const int areaW = colX - 14 - areaX;
+        const int cols  = n <= 4 ? n : (n + 1) / 2;
+        const int rows  = (n + cols - 1) / cols;
+        const int cellW = std::min(120, areaW / cols);
+        const int cellH = (h - 16) / rows;
+        const int dia   = juce::jlimit(34, 74, std::min(cellW - 24, cellH - 44));
+        knobCellW       = cellW;
+        for (int i = 0; i < n; ++i)
+        {
+            const int r       = i / cols;
+            const int inRow   = std::min(cols, n - r * cols);
+            const int c       = i % cols;
+            const int rowX    = areaX + (areaW - cellW * inRow) / 2;
+            const int blockY  = 10 + r * cellH + (cellH - (dia + 32)) / 2;
+            knobs[static_cast<std::size_t>(i)]->slider.setBounds(rowX + c * cellW + (cellW - dia) / 2, blockY, dia, dia);
+        }
+    }
+
+    // The buttons depend on the pedal: IR-200 pages and ambience, NAM-1 captures, gate and EQ.
+    void buildDisplayButtons()
+    {
+        using P = BossBD2Sim::PedalID;
+        struct Def { const char* text; const char* tip; const char* paramId; };
+        std::vector<Def> defs;
+        if (pedal == P::IR200)
+            defs = { { "MENU", "Próxima tela do display (principal, curva de EQ, IR duplo, ambiência). Tocar no display faz o mesmo.", nullptr },
+                     { "SAIR", "Volta para a tela principal do display.", nullptr },
+                     { "AMBIÊNCIA", "Alterna o tipo de ambiência: sala, estúdio e salão.", nullptr } };
+        else if (pedal == P::NAM)
+            defs = { { "<", "Captura .nam anterior.", nullptr },
+                     { "CAPTURAS .NAM", "Escolher ou carregar uma captura .nam.", nullptr },
+                     { ">", "Próxima captura .nam.", nullptr },
+                     { "GATE", "Liga ou desliga o noise gate de entrada.", "nam_gate_enabled" },
+                     { "EQ", "Liga ou desliga o equalizador depois da captura.", "nam_eq_enabled" } };
+
+        for (int i = 0; i < static_cast<int>(defs.size()); ++i)
+        {
+            const auto& d = defs[static_cast<std::size_t>(i)];
+            auto b = std::make_unique<juce::TextButton>(juce::String::fromUTF8(d.text));
+            b->setTooltip(juce::String::fromUTF8(d.tip));
+            b->setWantsKeyboardFocus(false);
+            b->setMouseCursor(juce::MouseCursor::PointingHandCursor);
+            b->setColour(juce::TextButton::buttonColourId, juce::Colour(0xff222a36));
+            b->setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff1f5c39));
+            b->setColour(juce::TextButton::textColourOffId, juce::Colour(0xffdfe7f2));
+            b->setColour(juce::TextButton::textColourOnId, juce::Colour(0xffc6ffe0));
+            if (d.paramId != nullptr && apvts.getParameter(d.paramId) != nullptr)
+            {
+                b->setClickingTogglesState(true);
+                displayBtnAttachments.push_back(std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, d.paramId, *b));
+            }
+            else
+            {
+                auto* raw = b.get();
+                b->onClick = [this, i, raw] { if (onDisplayAction) onDisplayAction(pedal, i, *raw); };
+            }
+            addAndMakeVisible(*b);
+            displayBtns.push_back(std::move(b));
+        }
+    }
+
     struct Spec
     {
         const char* paramId;
@@ -463,6 +583,8 @@ private:
         for (auto& c : choices)
             c->attachment.reset();
         choices.clear();
+        displayBtnAttachments.clear();
+        displayBtns.clear();
     }
 
     juce::AudioProcessorValueTreeState& apvts;
@@ -472,6 +594,8 @@ private:
     std::vector<std::unique_ptr<KnobControl>> knobs;
     std::vector<std::unique_ptr<ChoiceControl>> choices;
     juce::TextButton closeBtn, soloBtn, powerBtn;
+    std::vector<std::unique_ptr<juce::TextButton>> displayBtns;
+    std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>> displayBtnAttachments;
     juce::Rectangle<int> displayArea;
     int knobCellW = 100;
     bool lastOn = false;

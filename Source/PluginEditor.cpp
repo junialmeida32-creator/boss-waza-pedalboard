@@ -2082,6 +2082,24 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         if (auto* param = audioProcessor.getAPVTS().getParameter("pedalRouting"); param != nullptr && routeIdx >= 0)
             param->setValueNotifyingHost(param->convertTo0to1(static_cast<float>(routeIdx)));
     };
+    // Buttons under the big display in the quick editor run the pedal's own display buttons.
+    quickEditor.onDisplayAction = [this](BossBD2Sim::PedalID id, int action, juce::Component& source)
+    {
+        using P = BossBD2Sim::PedalID;
+        if (id == P::IR200)
+        {
+            if (action == 0)      ir200MenuButton.triggerClick();
+            else if (action == 1) ir200ExitButton.triggerClick();
+            else if (action == 2) ir200AmbButton.triggerClick();
+        }
+        else if (id == P::NAM)
+        {
+            if (action == 0)      stepNamPedalCapture(-1);
+            else if (action == 1) showNamPedalCaptureMenu(&source);
+            else if (action == 2) stepNamPedalCapture(1);
+        }
+        repaint();
+    };
     addChildComponent(quickEditor);
 
     auto setRouting = [this](int modeIdx)
@@ -3798,6 +3816,13 @@ juce::Rectangle<int> BossBD2AudioProcessorEditor::getModularSlotRect(int slotInd
     const int s   = juce::jlimit(0, BossBD2Sim::kNumModularSlots - 1, slotIndex);
     const int row = (s < 4) ? 0 : 1;
     const int col = s % 4;                        // L -> R visual & shortcut flow (Slot 1..4 top, 5..8 bottom)
+    if (quickEditorTall())
+    {
+        // Smaller board above the tall editor of a pedal with a display (pedal scale 0.277).
+        const int w = 122, h = 188;
+        const int centreX = 163 + col * 218;
+        return { centreX - w / 2, (row == 0) ? 84 : 84 + h + 10, w, h };
+    }
     if (quickEditorOpen)
     {
         // Compact board while the quick editor is docked underneath (pedal scale 0.335).
@@ -4567,7 +4592,7 @@ void BossBD2AudioProcessorEditor::stepNamPedalCapture(int delta)
     }
 }
 
-void BossBD2AudioProcessorEditor::showNamPedalCaptureMenu()
+void BossBD2AudioProcessorEditor::showNamPedalCaptureMenu(juce::Component* target)
 {
     auto namFiles = BossBD2Sim::ResourcePaths::findAllNamFiles(true);
     const auto curName = audioProcessor.getNamModelName();
@@ -4593,7 +4618,7 @@ void BossBD2AudioProcessorEditor::showNamPedalCaptureMenu()
     }
 
     juce::Component::SafePointer<BossBD2AudioProcessorEditor> safeThis(this);
-    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(namPedalLoadBtn),
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(target != nullptr ? target : &namPedalLoadBtn),
                        [safeThis, namFiles](int chosen)
                        {
                            if (safeThis == nullptr || chosen <= 0)
@@ -8261,7 +8286,10 @@ void BossBD2AudioProcessorEditor::resized()
     soloHeaderBar.setBounds(282, 80, 416, 102);
 
     ampCabPanel.setBounds(0, 76, kLogicalW, kLogicalH - 76);
-    quickEditor.setBounds(16, 564, kLogicalW - 32, 148);
+    if (quickEditorTall())
+        quickEditor.setBounds(16, 478, kLogicalW - 32, 234);
+    else
+        quickEditor.setBounds(16, 564, kLogicalW - 32, 148);
     if (const auto area = getQuickDisplayArea(); !area.isEmpty())
         px1QuickDisplay.setBounds(area.toNearestInt());
 
