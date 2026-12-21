@@ -7098,49 +7098,87 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
             return jack;
         };
 
-        // Patch cable with right-angle pancake plugs: plug A points right into a jack at
-        // a (leftward pedal or plate), plug B points left into the jack at b. The cable droops.
-        auto drawPlug = [&g, k](juce::Point<float> jack, bool bodyToRight) -> juce::Point<float>
+        // Patch cables with BOSS-style "pancake" right-angle plugs, as in the photos: a flat
+        // polished teardrop with two screws, the cable leaving from its tail through a black
+        // strain relief. On a pedal's side jack the tail points down so the cable loops under to
+        // the next pedal; on a case jack (facing up) the plug sits on the socket, tail toward the pedal.
+        const float plugR = 6.5f * k;
+        auto drawPancake = [&g, plugR](juce::Point<float> centre, juce::Point<float> dir)
         {
-            const float len = 11.0f * k, h = 9.0f * k;
-            const float x0  = bodyToRight ? jack.x - 1.0f : jack.x + 1.0f - len;
-            const juce::Rectangle<float> body(x0, jack.y - h * 0.5f, len, h);
-            g.setColour(juce::Colour(0x70000000));
-            g.fillRoundedRectangle(body.translated(0.0f, 1.5f * k), 3.0f * k);
-            juce::ColourGradient metal(juce::Colour(0xffe4e7eb), 0.0f, body.getY(),
-                                       juce::Colour(0xff80858d), 0.0f, body.getBottom(), false);
-            metal.addColour(0.45, juce::Colour(0xffbfc4ca));
+            const float R = plugR;
+            juce::Path body;
+            body.addEllipse(-R, -R, 2.0f * R, 2.0f * R);
+            juce::Path neck;
+            neck.startNewSubPath(0.0f, -0.82f * R);
+            neck.quadraticTo(1.0f * R, -0.7f * R, 1.75f * R, -0.42f * R);
+            neck.lineTo(1.75f * R, 0.42f * R);
+            neck.quadraticTo(1.0f * R, 0.7f * R, 0.0f, 0.82f * R);
+            neck.closeSubPath();
+            body.addPath(neck);
+            body.setUsingNonZeroWinding(true);
+            const auto xf = juce::AffineTransform::rotation(std::atan2(dir.y, dir.x)).translated(centre);
+
+            // Shadow on whatever it rests on
+            g.setColour(juce::Colour(0x80000000));
+            g.fillPath(body, xf.translated(1.2f, 2.2f));
+            // Polished metal, lit from the top left
+            juce::ColourGradient metal(juce::Colour(0xfff4f5f7), centre.x - R, centre.y - R,
+                                       juce::Colour(0xff737880), centre.x + R, centre.y + R * 1.4f, false);
+            metal.addColour(0.45, juce::Colour(0xffc9cdd3));
             g.setGradientFill(metal);
-            g.fillRoundedRectangle(body, 3.0f * k);
-            g.setColour(juce::Colour(0xff5c6067));
-            g.drawRoundedRectangle(body, 3.0f * k, 0.7f);
-            g.setColour(juce::Colour(0xff6d7279));
-            g.fillEllipse(body.getCentreX() - 1.4f * k, body.getCentreY() - 1.4f * k, 2.8f * k, 2.8f * k);
-            // Black strain relief where the cable leaves the plug
-            const float sx = bodyToRight ? body.getRight() : body.getX() - 3.5f * k;
-            g.setColour(juce::Colour(0xff141518));
-            g.fillRoundedRectangle(sx, jack.y - 2.6f * k, 3.5f * k, 5.2f * k, 1.2f * k);
-            return { bodyToRight ? sx + 3.5f * k : sx, jack.y };
+            g.fillPath(body, xf);
+            g.setColour(juce::Colour(0xff4a4e55));
+            g.strokePath(body, juce::PathStrokeType(0.8f), xf);
+            // Soft highlight on the head
+            g.setColour(juce::Colour(0x70ffffff));
+            g.fillEllipse(centre.x - R * 0.62f, centre.y - R * 0.7f, R * 0.7f, R * 0.45f);
+            // Two screws on the neck
+            for (float sy : { -0.5f, 0.5f })
+            {
+                const auto sp = juce::Point<float>(0.95f * R, sy * R).transformedBy(xf);
+                g.setColour(juce::Colour(0xff8d9199));
+                g.fillEllipse(sp.x - 0.24f * R, sp.y - 0.24f * R, 0.48f * R, 0.48f * R);
+                g.setColour(juce::Colour(0xff3a3d42));
+                g.drawEllipse(sp.x - 0.24f * R, sp.y - 0.24f * R, 0.48f * R, 0.48f * R, 0.5f);
+            }
+            // Engraved ring where the logo sits
+            g.setColour(juce::Colour(0x50363a40));
+            g.drawEllipse(centre.x - R * 0.55f, centre.y - R * 0.55f, R * 1.1f, R * 1.1f, 0.6f);
+            // Black strain relief
+            juce::Path boot;
+            boot.addRoundedRectangle(1.7f * R, -0.36f * R, 0.75f * R, 0.72f * R, 0.2f * R);
+            g.setColour(juce::Colour(0xff121315));
+            g.fillPath(boot, xf);
+            return centre + dir * (2.45f * R);
         };
 
-        auto drawCable = [&g, k, drawPlug](juce::Point<float> a, juce::Point<float> b, bool lit)
+        // a/b: socket positions; aOnPanel/bOnPanel: case jack (plug from above) or pedal side jack.
+        auto drawCable = [&g, k, plugR, drawPancake](juce::Point<float> a, bool aOnPanel,
+                                                     juce::Point<float> b, bool bOnPanel, bool lit)
         {
-            const auto pa = drawPlug(a, true);
-            const auto pb = drawPlug(b, false);
-            const float dist = std::abs(pb.x - pa.x);
-            const float sag  = 7.0f * k + dist * 0.2f;
+            const juce::Point<float> down(0.0f, 1.0f);
+            const auto ca   = aOnPanel ? a : a + juce::Point<float>(plugR * 0.75f, 0.0f);
+            const auto cb   = bOnPanel ? b : b - juce::Point<float>(plugR * 0.75f, 0.0f);
+            const auto dirA = aOnPanel ? juce::Point<float>(1.0f, 0.0f) : down;
+            const auto dirB = bOnPanel ? juce::Point<float>(-1.0f, 0.0f) : down;
+            const auto ta   = ca + dirA * (2.45f * plugR);
+            const auto tb   = cb + dirB * (2.45f * plugR);
+            const float L   = 10.0f * k + ta.getDistanceFrom(tb) * 0.35f;
+
             juce::Path cable;
-            cable.startNewSubPath(pa);
-            cable.cubicTo(pa.x + dist * 0.3f, pa.y + sag, pb.x - dist * 0.3f, pb.y + sag, pb.x, pb.y);
-            // Shadow on the foam, soft
+            cable.startNewSubPath(ta);
+            cable.cubicTo(ta + dirA * L, tb + dirB * L, tb);
             g.setColour(juce::Colour(0x40000000));
             g.strokePath(cable, juce::PathStrokeType(6.0f * k), juce::AffineTransform::translation(2.0f * k, 4.0f * k));
             g.setColour(juce::Colour(0x70000000));
             g.strokePath(cable, juce::PathStrokeType(3.6f * k), juce::AffineTransform::translation(1.0f * k, 2.5f * k));
             g.setColour(juce::Colour(0xff0e0f11));
-            g.strokePath(cable, juce::PathStrokeType(3.2f * k, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-            g.setColour(lit ? juce::Colour(0x60ffb347) : juce::Colour(0x40ffffff));
-            g.strokePath(cable, juce::PathStrokeType(0.8f * k), juce::AffineTransform::translation(0.0f, -0.9f * k));
+            g.strokePath(cable, juce::PathStrokeType(3.4f * k, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.setColour(lit ? juce::Colour(0x70ffb347) : juce::Colour(0x48ffffff));
+            g.strokePath(cable, juce::PathStrokeType(0.8f * k), juce::AffineTransform::translation(-0.6f * k, -0.9f * k));
+
+            drawPancake(ca, dirA);
+            drawPancake(cb, dirB);
         };
 
         drawBoardCables = [=, &g]() mutable
@@ -7154,16 +7192,16 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
             const auto envio   = drawJackPlate(false, r0JackY - 6.0f, "ENVIO", loop);
             const auto saida   = drawJackPlate(false, r1JackY - 6.0f, "SA\xc3\x8d" "DA", false);
 
-            drawCable(entrada, inJack(0), false);
+            drawCable(entrada, true, inJack(0), false, false);
             for (int s = 0; s < 3; ++s)
-                drawCable(outJack(s), inJack(s + 1), false);
+                drawCable(outJack(s), false, inJack(s + 1), false, false);
             for (int s = 4; s < 7; ++s)
-                drawCable(outJack(s), inJack(s + 1), false);
-            drawCable(outJack(7), saida, false);
+                drawCable(outJack(s), false, inJack(s + 1), false, false);
+            drawCable(outJack(7), false, saida, true, false);
             if (loop)
             {
-                drawCable(outJack(3), envio, true);
-                drawCable(retorno, inJack(4), true);
+                drawCable(outJack(3), false, envio, true, true);
+                drawCable(retorno, true, inJack(4), false, true);
             }
         };
     }
