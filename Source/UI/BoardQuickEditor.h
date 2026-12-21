@@ -227,62 +227,114 @@ public:
 
     void resized() override
     {
-        const int w = getWidth();
-        const int h = getHeight();
-
-        closeBtn.setBounds(w - 40, 10, 28, 24);
-        soloBtn.setBounds(w - 150, h - 36, 138, 26);
-
         displayArea = {};
+        layoutTall(displayRegionFor(pedal));
+    }
+
+    // The IR-200 EQ page's graph, in the pedal artwork's coordinates (matches the board drawing).
+    static juce::Rectangle<float> ir200EqGraphArt() noexcept { return { 44.0f, 147.3f, 216.0f, 44.7f }; }
+
+    // Maps a rectangle in pedal artwork coordinates to where the board paints it in the display.
+    [[nodiscard]] juce::Rectangle<float> artToDisplay(juce::Rectangle<float> r) const noexcept
+    {
         const auto src = displayRegionFor(pedal);
-        if (!src.isEmpty())
-        {
-            layoutTall(src);
-            return;
-        }
+        const auto da  = displayArea.toFloat();
+        if (src.isEmpty() || da.isEmpty())
+            return {};
+        const float sc = std::min(da.getWidth() / src.getWidth(), da.getHeight() / src.getHeight());
+        const auto origin = da.getCentre() - src.getCentre() * sc;
+        return { origin.x + r.getX() * sc, origin.y + r.getY() * sc, r.getWidth() * sc, r.getHeight() * sc };
+    }
 
-        int knobAreaX = 220;
-        powerBtn.setBounds(18, h - 38, 124, 28);
-
-        const int choiceColW = choices.empty() ? 0 : 150;
-        const int knobAreaR  = w - 160 - choiceColW;
-        const int n          = static_cast<int>(knobs.size());
-        if (n > 0)
-        {
-            const int areaW = knobAreaR - knobAreaX;
-            const int cellW = std::min(100, areaW / n);
-            const int dia   = juce::jlimit(30, 64, cellW - (cellW < 80 ? 14 : 26));
-            knobCellW       = cellW;
-            int x           = knobAreaX + (areaW - cellW * n) / 2;
-            for (auto& k : knobs)
-            {
-                k->slider.setBounds(x + (cellW - dia) / 2, 16, dia, dia);
-                x += cellW;
-            }
-        }
-
-        int cy = 30;
-        for (auto& c : choices)
-        {
-            c->box.setBounds(w - 160 - choiceColW + 6, cy, choiceColW - 12, 24);
-            cy += 44;
-        }
+    void mouseMove(const juce::MouseEvent& e) override
+    {
+        setMouseCursor(eqBandAt(e.getPosition().toFloat()) >= 0 ? juce::MouseCursor::UpDownResizeCursor
+                                                                 : (pedal == BossBD2Sim::PedalID::IR200 && displayArea.contains(e.getPosition())
+                                                                        ? juce::MouseCursor::PointingHandCursor
+                                                                        : juce::MouseCursor::NormalCursor));
     }
 
     void mouseDown(const juce::MouseEvent& e) override
     {
-        // Tapping the IR-200 screen flips its pages, like its MENU button.
-        if (pedal == BossBD2Sim::PedalID::IR200 && displayArea.contains(e.getPosition()) && onDisplayAction)
+        if (pedal != BossBD2Sim::PedalID::IR200 || !displayArea.contains(e.getPosition()))
+            return;
+
+        // On the EQ page the graph is a control: drag a band up or down (bass / middle / treble
+        // by where you grab it). Anywhere else on the screen a tap flips pages, like MENU.
+        eqDragBand = eqBandAt(e.getPosition().toFloat());
+        if (eqDragBand >= 0)
+        {
+            if (auto* k = eqKnob(eqDragBand))
+            {
+                eqDragStartValue = k->slider.getValue();
+                k->param->beginChangeGesture();
+            }
+            else
+                eqDragBand = -1;
+            return;
+        }
+        if (onDisplayAction)
             onDisplayAction(pedal, 0, *this);
     }
 
+    void mouseDrag(const juce::MouseEvent& e) override
+    {
+        if (eqDragBand < 0)
+            return;
+        if (auto* k = eqKnob(eqDragBand))
+        {
+            // One graph height of travel sweeps the whole range; fine adjustment with Shift.
+            const float graphH = std::max(20.0f, artToDisplay(ir200EqGraphArt()).getHeight());
+            const double range = k->slider.getMaximum() - k->slider.getMinimum();
+            const double sens  = e.mods.isShiftDown() ? 0.25 : 1.0;
+            const double delta = -static_cast<double>(e.getDistanceFromDragStartY()) / graphH * range * sens;
+            k->slider.setValue(juce::jlimit(k->slider.getMinimum(), k->slider.getMaximum(), eqDragStartValue + delta));
+        }
+    }
+
+    void mouseUp(const juce::MouseEvent&) override
+    {
+        if (eqDragBand >= 0)
+            if (auto* k = eqKnob(eqDragBand))
+                k->param->endChangeGesture();
+        eqDragBand = -1;
+    }
+
+    void mouseDoubleClick(const juce::MouseEvent& e) override
+    {
+        // Double click on a band puts it back flat, like the knobs.
+        const int band = eqBandAt(e.getPosition().toFloat());
+        if (auto* k = band >= 0 ? eqKnob(band) : nullptr)
+            k->slider.setValue(k->param->convertFrom0to1(k->param->getDefaultValue()));
+    }
+
+    // Which IR-200 page the screen shows; the board editor owns it.
+    std::function<int()> getDisplayPage;
+
 private:
+    // 0 = bass, 1 = middle, 2 = treble under the point, or -1 when it is not on the EQ graph.
+    int eqBandAt(juce::Point<float> pt) const
+    {
+        if (pedal != BossBD2Sim::PedalID::IR200 || !getDisplayPage || getDisplayPage() != 1)
+            return -1;
+        const auto graph = artToDisplay(ir200EqGraphArt()).expanded(4.0f, 8.0f);
+        if (!graph.contains(pt))
+            return -1;
+        const float u = (pt.x - graph.getX()) / graph.getWidth();
+        return u < 0.36f ? 0 : (u < 0.64f ? 1 : 2);
+    }
+
     // Tall panel: big display on the left with its buttons underneath, knobs in a grid in the
     // middle, selectors and on/off/solo in the right column.
     void layoutTall(juce::Rectangle<float> src)
     {
         const int w = getWidth();
         const int h = getHeight();
+        if (src.isEmpty())
+        {
+            layoutControls(230);
+            return;
+        }
         const float aspect = src.getWidth() / src.getHeight();
         const int btnRowH  = displayBtns.empty() ? 0 : 36;
         int dispH = h - 46 - btnRowH;
@@ -311,7 +363,14 @@ private:
             }
         }
 
-        // Right column
+        layoutControls(displayArea.getRight() + 26);
+    }
+
+    // Knob grid from areaX to the right column; selectors, on/off and solo in the right column.
+    void layoutControls(int areaX)
+    {
+        const int w = getWidth();
+        const int h = getHeight();
         const int colX = w - 166;
         closeBtn.setBounds(w - 40, 10, 28, 24);
         powerBtn.setBounds(colX, h - 72, 154, 28);
@@ -327,7 +386,6 @@ private:
         const int n = static_cast<int>(knobs.size());
         if (n == 0)
             return;
-        const int areaX = displayArea.getRight() + 26;
         const int areaW = colX - 14 - areaX;
         const int cols  = n <= 4 ? n : (n + 1) / 2;
         const int rows  = (n + cols - 1) / cols;
@@ -402,6 +460,16 @@ private:
         juce::Slider slider;
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
     };
+
+    KnobControl* eqKnob(int band) const
+    {
+        static constexpr const char* kIds[3] = { "ir200_bass", "ir200_middle", "ir200_treble" };
+        auto* target = apvts.getParameter(kIds[juce::jlimit(0, 2, band)]);
+        for (const auto& k : knobs)
+            if (k->param == target && target != nullptr)
+                return k.get();
+        return nullptr;
+    }
 
     struct ChoiceControl
     {
@@ -598,6 +666,8 @@ private:
     std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>> displayBtnAttachments;
     juce::Rectangle<int> displayArea;
     int knobCellW = 100;
+    int eqDragBand = -1;
+    double eqDragStartValue = 0.0;
     bool lastOn = false;
 };
 

@@ -256,9 +256,10 @@ private:
     [[nodiscard]] juce::Rectangle<float> getQuickDisplayArea() const;
     void openQuickEditor(BossBD2Sim::PedalID id);
     void closeQuickEditor();
-    // Pedals with a screen get a taller editor (bigger display), so the board shrinks a bit more.
-    [[nodiscard]] bool quickEditorTall() const noexcept { return quickEditorOpen && quickEditor.wantsTallLayout(); }
-    [[nodiscard]] float boardPedalScale() const noexcept { return quickEditorTall() ? 0.277f : (quickEditorOpen ? 0.335f : 0.43f); }
+    // One board size while the editor is open, whatever pedal it shows, so the board never
+    // jumps when switching pedals, opening the library or replacing a pedal.
+    [[nodiscard]] float boardPedalScale() const noexcept { return quickEditorOpen ? 0.277f : 0.43f; }
+    int quickEditorSlot = -1; // board slot of the pedal in the editor; follows a replacement
 
     // Top header - Row 2 (40 px): Presets v2 + Quick AMP/CAB/FX LOOP pills + Trim
     juce::TextButton presetPrevBtn     { "<" };

@@ -2100,6 +2100,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         }
         repaint();
     };
+    quickEditor.getDisplayPage = [this] { return ir200LcdPage; };
     addChildComponent(quickEditor);
 
     auto setRouting = [this](int modeIdx)
@@ -3816,19 +3817,12 @@ juce::Rectangle<int> BossBD2AudioProcessorEditor::getModularSlotRect(int slotInd
     const int s   = juce::jlimit(0, BossBD2Sim::kNumModularSlots - 1, slotIndex);
     const int row = (s < 4) ? 0 : 1;
     const int col = s % 4;                        // L -> R visual & shortcut flow (Slot 1..4 top, 5..8 bottom)
-    if (quickEditorTall())
+    if (quickEditorOpen)
     {
-        // Smaller board above the tall editor of a pedal with a display (pedal scale 0.277).
+        // Smaller board above the docked quick editor (pedal scale 0.277).
         const int w = 122, h = 188;
         const int centreX = 163 + col * 218;
         return { centreX - w / 2, (row == 0) ? 84 : 84 + h + 10, w, h };
-    }
-    if (quickEditorOpen)
-    {
-        // Compact board while the quick editor is docked underneath (pedal scale 0.335).
-        const int w = 148, h = 227;
-        const int centreX = 163 + col * 218;
-        return { centreX - w / 2, (row == 0) ? 86 : 86 + h + 12, w, h };
     }
     const int x   = 68 + col * 218;               // 190 px slot centered over 179 px full-bleed Pinterest card
     const int y   = (row == 0) ? 94 : 406;        // 292 px card + 20 px row gap
@@ -5122,8 +5116,26 @@ void BossBD2AudioProcessorEditor::updatePedalLayoutAndVisibility()
     {
         // The quick editor belongs to the board view only; drop it if its pedal left the board.
         const bool chainView = (lastRoutingMode == static_cast<int>(BossBD2Sim::PedalRoute::AllChain));
-        if (quickEditorOpen && (!chainView || audioProcessor.getPresetManager().findPedalSlot(quickEditor.getPedal()) < 0))
-            quickEditorOpen = false;
+        if (quickEditorOpen)
+        {
+            auto& pm = audioProcessor.getPresetManager();
+            if (!chainView)
+                quickEditorOpen = false;
+            else if (const int slot = pm.findPedalSlot(quickEditor.getPedal()); slot >= 0)
+                quickEditorSlot = slot;
+            else
+            {
+                // Its pedal was replaced (library, preset): show whatever now sits in that slot,
+                // so the board keeps its size. Close only when the slot is empty.
+                const auto replacement = quickEditorSlot >= 0
+                    ? pm.getCurrentSlots()[static_cast<std::size_t>(quickEditorSlot)]
+                    : BossBD2Sim::PedalID::Empty;
+                if (replacement != BossBD2Sim::PedalID::Empty)
+                    quickEditor.showPedal(replacement);
+                else
+                    quickEditorOpen = false;
+            }
+        }
         quickEditor.setVisible(quickEditorOpen && chainView && !ampViewOpen && !libraryOpen && !pedalSelectorOpen);
         if (quickEditor.isVisible())
             quickEditor.toFront(false);
@@ -7859,6 +7871,35 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                       area.getCentreX() - src.getCentreX() * scale,
                       area.getCentreY() - src.getCentreY() * scale);
         pedScale = savedScale;
+
+        // IR-200 EQ page: the curve can be dragged in the editor, so mark the three bands.
+        if (quickEditor.getPedal() == PID::IR200 && ir200LcdPage == 1)
+        {
+            const auto graph = quickEditor.artToDisplay(BossBD2Sim::UI::BoardQuickEditor::ir200EqGraphArt())
+                                   + quickEditor.getPosition().toFloat();
+            const float vals[3] = { static_cast<float>(ir200BassSlider.getValue()),
+                                    static_cast<float>(ir200MiddleSlider.getValue()),
+                                    static_cast<float>(ir200TrebleSlider.getValue()) };
+            const char* names[3] = { "GRAVES", "M\xc3\x89" "DIOS", "AGUDOS" };
+            for (int b = 0; b < 3; ++b)
+            {
+                const float u    = 0.12f + 0.38f * static_cast<float>(b);
+                const float cx   = graph.getX() + u * graph.getWidth();
+                const float lowR  = (vals[0] - 0.5f) * (1.0f / (1.0f + std::exp((u - 0.24f) * 11.0f)));
+                const float midR  = (vals[1] - 0.5f) * std::exp(-std::pow((u - 0.50f) / 0.17f, 2.0f));
+                const float highR = (vals[2] - 0.5f) * (1.0f / (1.0f + std::exp((0.76f - u) * 11.0f)));
+                const float tot   = juce::jlimit(-1.0f, 1.0f, (lowR + midR + highR) * 1.85f);
+                const float cy    = graph.getCentreY() - tot * graph.getHeight() * 0.44f;
+                g.setColour(juce::Colour(0xff2e2660));
+                g.fillEllipse(cx - 7.0f, cy - 7.0f, 14.0f, 14.0f);
+                g.setColour(juce::Colour(0xff9ce2ff));
+                g.drawEllipse(cx - 7.0f, cy - 7.0f, 14.0f, 14.0f, 2.0f);
+                g.setFont(juce::Font(juce::FontOptions(10.0f).withStyle("Bold")));
+                g.setColour(juce::Colour(0xb09ce2ff));
+                g.drawText(juce::String::fromUTF8(names[b]), juce::Rectangle<float>(cx - 40.0f, graph.getBottom() - 11.0f, 80.0f, 12.0f),
+                           juce::Justification::centred, false);
+            }
+        }
     }
     }
 
@@ -8286,10 +8327,7 @@ void BossBD2AudioProcessorEditor::resized()
     soloHeaderBar.setBounds(282, 80, 416, 102);
 
     ampCabPanel.setBounds(0, 76, kLogicalW, kLogicalH - 76);
-    if (quickEditorTall())
-        quickEditor.setBounds(16, 478, kLogicalW - 32, 234);
-    else
-        quickEditor.setBounds(16, 564, kLogicalW - 32, 148);
+    quickEditor.setBounds(16, 478, kLogicalW - 32, 234);
     if (const auto area = getQuickDisplayArea(); !area.isEmpty())
         px1QuickDisplay.setBounds(area.toNearestInt());
 
@@ -8801,6 +8839,7 @@ void BossBD2AudioProcessorEditor::openQuickEditor(BossBD2Sim::PedalID id)
     }
     quickEditor.showPedal(id);
     quickEditorOpen = true;
+    quickEditorSlot = audioProcessor.getPresetManager().findPedalSlot(id);
     updatePedalLayoutAndVisibility();
     resized();
     repaint();
