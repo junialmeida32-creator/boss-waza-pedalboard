@@ -187,6 +187,10 @@ public:
     bool isInterestedInDragSource(const SourceDetails& dragSourceDetails) override;
     void itemDragMove(const SourceDetails& dragSourceDetails) override;
     void itemDragExit(const SourceDetails& dragSourceDetails) override;
+    void dragOperationStarted(const SourceDetails&) override { repaint(); }
+    void dragOperationEnded(const SourceDetails&) override { dragGhostId = BossBD2Sim::PedalID::Empty; repaint(); }
+    BossBD2Sim::PedalID dragGhostId = BossBD2Sim::PedalID::Empty;
+    juce::Point<float> dragGhostPos;
     void itemDropped(const SourceDetails& dragSourceDetails) override;
 
 private:
@@ -844,10 +848,41 @@ private:
     // Modular 2x4 board slot overlays, collapsible Library drawer & AMP/CAB stage panel
     std::array<std::unique_ptr<BossBD2Sim::UI::EmptySlotCard>, BossBD2Sim::kNumModularSlots> emptySlotCards;
     std::array<std::unique_ptr<BossBD2Sim::UI::SlotHoverBar>, BossBD2Sim::kNumModularSlots>  slotHoverBars;
+    // Transparent layer over the board while the library or the pedal selector is open: a
+    // click on the board closes the overlay (and opens that pedal's editor) instead of
+    // reaching the pedal's own switches underneath.
+    struct OverlayClickCatcher final : public juce::Component
+    {
+        OverlayClickCatcher() { setInterceptsMouseClicks(true, false); }
+        std::function<void(juce::Point<float>)> onClick;
+        void mouseUp(const juce::MouseEvent& e) override
+        {
+            if (!e.mouseWasDraggedSinceMouseDown() && onClick != nullptr)
+                onClick(getBoundsInParent().getPosition().toFloat() + e.position);
+        }
+    };
+    OverlayClickCatcher overlayCatcher;
+    void updateOverlayCatcher();
+    void handleOverlayClick(juce::Point<int> logicalPt);
     BossBD2Sim::UI::LibraryDrawerComponent libraryDrawer;
     BossBD2Sim::UI::PedalSelectorComponent pedalSelector;
     BossBD2Sim::UI::AmpCabPanelComponent ampCabPanel;
-    juce::TooltipWindow tooltipWindow { this, 350 };
+    // Tooltip balloon that fades in rather than popping up.
+    struct FadingTooltipWindow final : public juce::TooltipWindow
+    {
+        using juce::TooltipWindow::TooltipWindow;
+        void visibilityChanged() override
+        {
+            juce::TooltipWindow::visibilityChanged();
+            if (!isVisible())
+                return;
+            setAlpha(0.0f);
+            juce::Component::SafePointer<juce::Component> safe(this);
+            for (int i = 1; i <= 6; ++i)
+                juce::Timer::callAfterDelay(16 * i, [safe, i] { if (safe != nullptr) safe->setAlpha(static_cast<float>(i) / 6.0f); });
+        }
+    };
+    FadingTooltipWindow tooltipWindow { this, 350 };
 
     std::array<BossBD2Sim::PedalID, BossBD2Sim::kNumModularSlots> lastSlotIds {};
     bool ampViewOpen          = false;

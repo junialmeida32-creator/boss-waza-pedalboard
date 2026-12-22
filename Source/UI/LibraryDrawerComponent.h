@@ -1,6 +1,8 @@
 #pragma once
 
 #include "../DSP/PedalID.h"
+#include "CaseTextures.h"
+#include "JLogo.h"
 
 #include <array>
 #include <functional>
@@ -18,7 +20,7 @@ public:
         setInterceptsMouseClicks(true, true);
 
         closeBtn.setButtonText("X");
-        closeBtn.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff282e38));
+        closeBtn.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff1a1c20));
         closeBtn.setColour(juce::TextButton::textColourOffId, juce::Colour(0xffd0d8e4));
         closeBtn.setWantsKeyboardFocus(false);
         closeBtn.setMouseCursor(juce::MouseCursor::PointingHandCursor);
@@ -31,6 +33,8 @@ public:
 
         viewport.setViewedComponent(&content, false);
         viewport.setScrollBarsShown(true, false);
+        viewport.setScrollBarThickness(6);
+        viewport.getVerticalScrollBar().setColour(juce::ScrollBar::thumbColourId, juce::Colour(0x66c8d0dc));
         addAndMakeVisible(viewport);
 
         buildCards();
@@ -55,41 +59,76 @@ public:
             card->setMountedSlot(foundSlot);
         }
 
-        repaint(0, 0, getWidth(), 54);
+        repaint(0, 0, getWidth(), kHeaderH);
     }
 
     void paint(juce::Graphics& g) override
     {
         const auto bounds = getLocalBounds().toFloat();
 
-        // Soft left edge drop shadow inside drawer component isn't needed if parent paints scrim,
-        // so draw crisp dark brushed panel with metallic left hairline.
-        g.setColour(juce::Colour(0xf7171a20));
+        // Lid of a spare-pedal case: foam bed below a brushed dark-metal header rail.
+        const auto foamTex = juce::ImageCache::getFromMemory(CaseTextures::kFoamJpg, CaseTextures::kFoamJpgSize);
+        g.setColour(juce::Colour(0xff15171b));
         g.fillRect(bounds);
+        if (foamTex.isValid())
+        {
+            g.setTiledImageFill(foamTex, 0, 0, 0.9f);
+            g.fillRect(bounds.withTrimmedTop(kHeaderH));
+        }
 
-        g.setColour(juce::Colour(0xff232831));
-        g.fillRect(0, 0, getWidth(), 52);
+        // Header rail
+        const auto rail = bounds.withHeight(kHeaderH);
+        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff3a3e45), 0.0f, rail.getY(),
+                                               juce::Colour(0xff1d2025), 0.0f, rail.getBottom(), false));
+        g.fillRect(rail);
+        g.setColour(juce::Colour(0x22ffffff));
+        for (int y = 2; y < kHeaderH - 2; y += 3)
+            g.drawHorizontalLine(y, 0.0f, bounds.getWidth());
+        g.setColour(juce::Colour(0x55ffffff));
+        g.drawHorizontalLine(0, 0.0f, bounds.getWidth());
+        g.setColour(juce::Colour(0xff0b0c0e));
+        g.drawHorizontalLine(kHeaderH - 1, 0.0f, bounds.getWidth());
 
-        g.setColour(juce::Colour(0xff3b4452));
-        g.drawVerticalLine(0, 0.0f, static_cast<float>(getHeight()));
-        g.drawHorizontalLine(52, 0.0f, static_cast<float>(getWidth()));
+        // Rivets
+        for (float x : { 8.0f, bounds.getWidth() - 8.0f })
+        {
+            g.setGradientFill(juce::ColourGradient(juce::Colour(0xffd9dde3), x - 2.0f, 6.0f,
+                                                   juce::Colour(0xff5c626b), x + 2.0f, 11.0f, true));
+            g.fillEllipse(x - 3.0f, 6.0f, 6.0f, 6.0f);
+            g.fillEllipse(x - 3.0f, kHeaderH - 12.0f, 6.0f, 6.0f);
+        }
 
-        g.setColour(juce::Colour(0xffeaf0f8));
-        g.setFont(juce::Font(juce::FontOptions(12.5f).withStyle("Bold")));
-        g.drawText("BIBLIOTECA DE PEDAIS", 14, 8, getWidth() - 52, 18, juce::Justification::centredLeft, false);
+        JLogo::drawEmblem(g, { 18.0f, 11.0f, 30.0f, 30.0f }, juce::Colour(0xffe9edf3), false, 1.6f);
 
-        g.setColour(targetSlot >= 0 ? juce::Colour(0xff7ec4ff) : juce::Colour(0xff8e98a6));
-        g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
+        g.setColour(juce::Colour(0xfff1f4f8));
+        g.setFont(juce::Font(juce::FontOptions(15.0f).withStyle("Bold")));
+        g.drawText("PEDAIS", 56, 9, getWidth() - 100, 18, juce::Justification::centredLeft, false);
+
+        g.setColour(targetSlot >= 0 ? juce::Colour(0xff8fd0ff) : juce::Colour(0xff9ea7b4));
+        g.setFont(juce::Font(juce::FontOptions(10.0f).withStyle("Bold")));
         const juce::String sub = (targetSlot >= 0)
-                                     ? ("Escolha o pedal para o slot " + juce::String(targetSlot + 1) + " (ou arraste)")
-                                     : juce::String::fromUTF8 ("Passe o mouse para detalhes • clique ou arraste para montar");
-        g.drawFittedText(sub, 14, 27, getWidth() - 52, 16, juce::Justification::centredLeft, 1, 0.75f);
+                                     ? juce::String::fromUTF8 ("Escolha o pedal para o slot ") + juce::String(targetSlot + 1)
+                                     : juce::String::fromUTF8 ("Arraste para a pedaleira ou clique");
+        g.drawFittedText(sub, 56, 28, getWidth() - 100, 14, juce::Justification::centredLeft, 1, 0.8f);
+
+        // Left edge: the lip of the case
+        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff4a4f57), 0.0f, 0.0f,
+                                               juce::Colour(0xff15171a), 5.0f, 0.0f, false));
+        g.fillRect(0.0f, 0.0f, 5.0f, bounds.getHeight());
+    }
+
+    void paintOverChildren(juce::Graphics& g) override
+    {
+        // Soft shadow under the header rail so the foam reads as sunk below it.
+        g.setGradientFill(juce::ColourGradient(juce::Colour(0x99000000), 0.0f, static_cast<float>(kHeaderH),
+                                               juce::Colour(0x00000000), 0.0f, static_cast<float>(kHeaderH + 10), false));
+        g.fillRect(5, kHeaderH, getWidth() - 5, 10);
     }
 
     void resized() override
     {
-        closeBtn.setBounds(getWidth() - 34, 12, 24, 24);
-        viewport.setBounds(1, 53, getWidth() - 2, std::max(1, getHeight() - 54));
+        closeBtn.setBounds(getWidth() - 36, 14, 24, 24);
+        viewport.setBounds(5, kHeaderH, getWidth() - 5, std::max(1, getHeight() - kHeaderH));
 
         const int contentW = std::max(200, viewport.getMaximumVisibleWidth());
         layoutContent(contentW);
@@ -127,6 +166,9 @@ private:
 
         void mouseEnter(const juce::MouseEvent&) override
         {
+            if (juce::DragAndDropContainer::findParentDragContainerFor(this) != nullptr
+                && juce::DragAndDropContainer::findParentDragContainerFor(this)->isDragAndDropActive())
+                return;
             hovered = true;
             if (onHovered)
                 onHovered(meta.id, this);
@@ -153,8 +195,14 @@ private:
                 if (auto* dnd = juce::DragAndDropContainer::findParentDragContainerFor(this))
                 {
                     dragStarted = true;
+                    // The detail balloon goes away while dragging and stays away until the drop.
+                    hovered = false;
+                    if (onHovered)
+                        onHovered(BossBD2Sim::PedalID::Empty, this);
+                    repaint();
+
                     const juce::String desc = "lib:" + juce::String(static_cast<int>(meta.id));
-                    dnd->startDragging(desc, this);
+                    dnd->startDragging(desc, this, makeDragImage(), false);
                 }
             }
         }
@@ -171,60 +219,82 @@ private:
 
         void paint(juce::Graphics& g) override
         {
-            const auto r = getLocalBounds().toFloat().reduced(1.0f);
-            g.setColour(hovered ? juce::Colour(0xff272e3a) : juce::Colour(0xff1e232b));
-            g.fillRoundedRectangle(r, 6.0f);
+            const auto r      = getLocalBounds().toFloat().reduced(2.0f);
+            const auto accent = juce::Colour(meta.accentArgb);
+            const bool isMounted = (mountedSlot >= 0);
 
-            g.setColour(hovered ? juce::Colour(0xff526074) : juce::Colour(0xff303744));
-            g.drawRoundedRectangle(r, 6.0f, 1.0f);
+            // Cut-out in the foam, shaped to the pedal: dark pocket with an inner shadow.
+            const auto pocket = r.withTrimmedBottom(32.0f);
+            juce::Path pocketPath;
+            pocketPath.addRoundedRectangle(pocket, 7.0f);
+            g.setColour(juce::Colour(0xff0a0b0d));
+            g.fillPath(pocketPath);
+            {
+                juce::Graphics::ScopedSaveState ss(g);
+                g.reduceClipRegion(pocketPath);
+                g.setGradientFill(juce::ColourGradient(juce::Colour(0xcc000000), 0.0f, pocket.getY(),
+                                                       juce::Colour(0x00000000), 0.0f, pocket.getY() + 14.0f, false));
+                g.fillRect(pocket);
+                if (hovered)
+                {
+                    g.setGradientFill(juce::ColourGradient(accent.withAlpha(0.30f), pocket.getCentreX(), pocket.getCentreY(),
+                                                           accent.withAlpha(0.0f), pocket.getX(), pocket.getY(), true));
+                    g.fillRect(pocket);
+                }
+            }
+            g.setColour(hovered ? accent.withAlpha(0.9f) : juce::Colour(0x40ffffff));
+            g.drawRoundedRectangle(pocket.translated(0.0f, 0.5f), 7.0f, hovered ? 1.6f : 0.8f);
 
-            // Characteristic pedal color stripe on left edge + mini pedal thumbnail
-            const juce::Colour accent(meta.accentArgb);
-            g.setColour(accent);
-            g.fillRoundedRectangle(r.getX() + 2.0f, r.getY() + 4.0f, 4.0f, r.getHeight() - 8.0f, 2.0f);
-
-            int textX = 14;
-            const auto thumbBox = juce::Rectangle<float>(12.0f, 5.0f, kThumbW, r.getHeight() - 8.0f);
+            // The pedal itself, resting in its pocket with a small shadow.
+            const auto thumbBox = pocket.reduced(8.0f, 7.0f);
             if (const auto& thumb = getThumbnail(g, thumbBox); thumb.isValid())
             {
-                // Whole pedal, pre-shrunk in steps so it stays sharp instead of jagged.
-                g.setColour(juce::Colours::white);
+                const auto placed = juce::RectanglePlacement(juce::RectanglePlacement::centred)
+                                        .appliedTo(thumb.getBounds().toFloat()
+                                                       * (thumbBox.getHeight() / static_cast<float>(thumb.getHeight())),
+                                                   thumbBox);
+                g.setColour(juce::Colour(0x80000000));
+                g.fillRoundedRectangle(placed.translated(2.0f, 3.0f), 4.0f);
+                g.setColour(juce::Colours::white.withAlpha(isMounted ? 0.55f : 1.0f));
                 g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
-                g.drawImage(thumb, thumbBox, juce::RectanglePlacement::centred);
-                textX = juce::roundToInt(thumbBox.getRight()) + 10;
+                g.drawImage(thumb, placed, juce::RectanglePlacement::centred);
             }
 
-            // Short name
-            g.setColour(juce::Colour(0xfff0f4fa));
+            // Mounted: green LED tag with the slot number.
+            if (isMounted)
+            {
+                const auto tag = juce::Rectangle<float>(pocket.getRight() - 50.0f, pocket.getY() + 6.0f, 44.0f, 15.0f);
+                g.setColour(juce::Colour(0xe00f1a13));
+                g.fillRoundedRectangle(tag, 7.5f);
+                g.setColour(juce::Colour(0xff3ddc7a));
+                g.fillEllipse(tag.getX() + 5.0f, tag.getCentreY() - 2.5f, 5.0f, 5.0f);
+                g.setColour(juce::Colour(0xffa6f5c4));
+                g.setFont(juce::Font(juce::FontOptions(8.5f).withStyle("Bold")));
+                g.drawText("SLOT " + juce::String(mountedSlot + 1), tag.withTrimmedLeft(12.0f).toNearestInt(),
+                           juce::Justification::centred, false);
+            }
+
+            // Code and name, as if written on a strip of tape under the pocket.
+            const auto label = r.withTop(pocket.getBottom() + 3.0f);
+            g.setColour(accent.withAlpha(0.95f));
+            g.fillRoundedRectangle(label.getX() + 2.0f, label.getY() + 4.0f, 3.0f, 22.0f, 1.5f);
+            g.setColour(juce::Colour(0xfff2f5f9));
             g.setFont(juce::Font(juce::FontOptions(12.5f).withStyle("Bold")));
-            g.setFont(juce::Font(juce::FontOptions(14.0f).withStyle("Bold")));
-            g.drawText(meta.shortName,
-                       juce::Rectangle<int>(textX, 10, 118, 18),
+            g.drawText(meta.shortName, label.withTrimmedLeft(9.0f).withHeight(14.0f).toNearestInt(),
                        juce::Justification::centredLeft, false);
-
-            // Status pill ("IN SLOT #" or "ADD")
-            const bool isMounted = (mountedSlot >= 0);
-            const auto pillRect  = juce::Rectangle<float>(r.getRight() - 68.0f, r.getY() + 11.0f, 60.0f, 16.0f);
-            g.setColour(isMounted ? juce::Colour(0xff19422b) : juce::Colour(0xff2a313c));
-            g.fillRoundedRectangle(pillRect, 4.0f);
-            g.setColour(isMounted ? juce::Colour(0xff369a60) : juce::Colour(0xff444e5e));
-            g.drawRoundedRectangle(pillRect, 4.0f, 0.8f);
-
-            g.setColour(isMounted ? juce::Colour(0xff84ffb5) : juce::Colour(0xffaab4c2));
-            g.setFont(juce::Font(juce::FontOptions(9.0f).withStyle("Bold")));
-            g.drawText(isMounted ? ("SLOT " + juce::String(mountedSlot + 1)) : "ADICIONAR",
-                       pillRect.toNearestInt(),
-                       juce::Justification::centred, false);
-
-            // Subtitle description
-            g.setColour(juce::Colour(0xff9aa4b4));
-            g.setFont(juce::Font(juce::FontOptions(11.0f)));
-            g.drawFittedText(juce::String::fromUTF8(meta.subtitle),
-                             juce::Rectangle<int>(textX, 32, getWidth() - textX - 10, 32),
-                             juce::Justification::topLeft, 2, 0.85f);
+            g.setColour(juce::Colour(0xffa3adba));
+            g.setFont(juce::Font(juce::FontOptions(10.0f)));
+            const juce::String full = juce::String::fromUTF8(meta.fullName);
+            g.drawFittedText(full.fromFirstOccurrenceOf(" ", false, false),
+                             label.withTrimmedLeft(9.0f).withTrimmedTop(14.0f).withHeight(14.0f).toNearestInt(),
+                             juce::Justification::centredLeft, 1, 0.8f);
         }
 
-        static constexpr float kThumbW = 50.0f;
+        juce::ScaledImage makeDragImage()
+        {
+            // The board draws the pedal under the mouse itself; JUCE only gets an empty image.
+            return juce::ScaledImage(juce::Image(juce::Image::ARGB, 1, 1, true));
+        }
 
         // Pedal picture sized for the current screen scale, built once by halving the big
         // artwork step by step (one big downscale aliases badly).
@@ -281,10 +351,14 @@ private:
             g.setFont(juce::Font(juce::FontOptions(10.0f).withStyle("Bold")));
             for (const auto& h : headers)
             {
-                g.setColour(juce::Colour(0xff7aa5d6));
-                g.drawText(h.title, 12, h.y, getWidth() - 24, 18, juce::Justification::centredLeft, false);
-                g.setColour(juce::Colour(0xff2c333f));
-                g.drawHorizontalLine(h.y + 18, 12.0f, static_cast<float>(getWidth() - 12));
+                // Stencilled label on a strip of dark tape.
+                const auto tw = juce::GlyphArrangement::getStringWidthInt(g.getCurrentFont(), h.title.toUpperCase()) + 18;
+                g.setColour(juce::Colour(0xd81b1d21));
+                g.fillRoundedRectangle(8.0f, static_cast<float>(h.y + 2), static_cast<float>(tw), 16.0f, 3.0f);
+                g.setColour(juce::Colour(0xffd9dee6));
+                g.drawText(h.title.toUpperCase(), 17, h.y + 2, tw - 9, 16, juce::Justification::centredLeft, false);
+                g.setColour(juce::Colour(0x30ffffff));
+                g.drawHorizontalLine(h.y + 10, static_cast<float>(14 + tw), static_cast<float>(getWidth() - 10));
             }
         }
     };
@@ -336,26 +410,34 @@ private:
         };
 
         content.headers.clear();
-        int y = 8;
+        int y = 10;
+        constexpr int kGap = 6, kCardH = 150;
+        const int colW = (width - 12 - kGap) / 2;
 
         for (const char* cat : kCategories)
         {
+            int col = 0;
             bool headerAdded = false;
             for (auto* card : cards)
             {
-                if (juce::String(card->meta.category) == cat)
+                if (juce::String(card->meta.category) != cat)
+                    continue;
+                if (!headerAdded)
                 {
-                    if (!headerAdded)
-                    {
-                        content.headers.push_back({ juce::String::fromUTF8 (BossBD2Sim::categoryDisplayName (cat)), y });
-                        y += 22;
-                        headerAdded = true;
-                    }
-                    card->setBounds(10, y, width - 20, 88);
-                    y += 94;
+                    content.headers.push_back({ juce::String::fromUTF8 (BossBD2Sim::categoryDisplayName (cat)), y });
+                    y += 24;
+                    headerAdded = true;
+                }
+                card->setBounds(6 + col * (colW + kGap), y, colW, kCardH);
+                if (++col == 2)
+                {
+                    col = 0;
+                    y += kCardH + 4;
                 }
             }
-            y += 6;
+            if (col != 0)
+                y += kCardH + 4;
+            y += 8;
         }
 
         content.setSize(width, std::max(y, viewport.getHeight()));
@@ -368,6 +450,7 @@ private:
     juce::OwnedArray<PedalCardComponent> ownedCards;
     std::vector<PedalCardComponent*> cards;
     int targetSlot = -1;
+    static constexpr int kHeaderH = 52;
 };
 
 } // namespace BossBD2Sim::UI

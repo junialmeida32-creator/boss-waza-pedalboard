@@ -92,18 +92,42 @@ public:
                          float angle,
                          bool knurledSmall);
 
+    // Balloons (tooltips) and menus share one look: a small panel of dark brushed metal, like
+    // the case's hardware, with a thin light top edge and a soft fade-in.
+    static void drawCasePanel(juce::Graphics& g, juce::Rectangle<float> r, float radius)
+    {
+        g.setGradientFill(juce::ColourGradient(juce::Colour(0xfa2a2e35), 0.0f, r.getY(),
+                                               juce::Colour(0xfa16181c), 0.0f, r.getBottom(), false));
+        g.fillRoundedRectangle(r, radius);
+        {
+            juce::Graphics::ScopedSaveState ss(g);
+            juce::Path clip;
+            clip.addRoundedRectangle(r, radius);
+            g.reduceClipRegion(clip);
+            g.setColour(juce::Colour(0x0bffffff));
+            for (float y = r.getY() + 2.0f; y < r.getBottom(); y += 3.0f)
+                g.drawHorizontalLine(juce::roundToInt(y), r.getX(), r.getRight());
+            g.setColour(juce::Colour(0x40ffffff));
+            g.drawHorizontalLine(juce::roundToInt(r.getY() + 1.0f), r.getX() + radius, r.getRight() - radius);
+        }
+        g.setColour(juce::Colour(0xff08090b));
+        g.drawRoundedRectangle(r, radius, 1.0f);
+        g.setColour(juce::Colour(0x1effffff));
+        g.drawRoundedRectangle(r.reduced(1.0f), radius - 1.0f, 1.0f);
+    }
+
     juce::Rectangle<int> getTooltipBounds(const juce::String& tipText,
                                           juce::Point<int> screenPos,
                                           juce::Rectangle<int> parentArea) override
     {
         juce::AttributedString s;
         s.setJustification(juce::Justification::centredLeft);
-        s.append(tipText, juce::Font(juce::FontOptions(12.0f).withStyle("Medium")), juce::Colour(0xffedf3fc));
+        s.append(tipText, juce::Font(juce::FontOptions(12.5f).withStyle("Medium")), juce::Colour(0xffedf3fc));
         juce::TextLayout tl;
-        tl.createLayout(s, 310.0f);
-        const int w = static_cast<int>(std::ceil(tl.getWidth())) + 22;
-        const int h = static_cast<int>(std::ceil(tl.getHeight())) + 14;
-        juce::Rectangle<int> b(screenPos.x + 10, screenPos.y + 18, w, h);
+        tl.createLayout(s, 300.0f);
+        const int w = static_cast<int>(std::ceil(tl.getWidth())) + 30;
+        const int h = static_cast<int>(std::ceil(tl.getHeight())) + 20;
+        juce::Rectangle<int> b(screenPos.x + 12, screenPos.y + 20, w, h);
         return b.constrainedWithin(parentArea.reduced(6));
     }
 
@@ -112,19 +136,73 @@ public:
         const auto bounds = juce::Rectangle<float>(0.5f, 0.5f,
                                                    static_cast<float>(width) - 1.0f,
                                                    static_cast<float>(height) - 1.0f);
-        g.setColour(juce::Colour(0xf212161f));
-        g.fillRoundedRectangle(bounds, 7.0f);
-        g.setColour(juce::Colour(0xff46566e));
-        g.drawRoundedRectangle(bounds, 7.0f, 1.1f);
+        g.fillAll(juce::Colours::transparentBlack);
+        drawCasePanel(g, bounds, 8.0f);
+
+        // Accent mark on the left, like the coloured strip under each pedal in the library.
+        g.setColour(juce::Colour(0xff4c9dff));
+        g.fillRoundedRectangle(7.0f, 8.0f, 3.0f, static_cast<float>(height) - 16.0f, 1.5f);
 
         juce::AttributedString s;
         s.setJustification(juce::Justification::centredLeft);
-        s.append(text, juce::Font(juce::FontOptions(12.0f).withStyle("Medium")), juce::Colour(0xffedf3fc));
+        s.append(text, juce::Font(juce::FontOptions(12.5f).withStyle("Medium")), juce::Colour(0xffeef2f7));
         juce::TextLayout tl;
-        tl.createLayout(s, static_cast<float>(width - 22));
-        tl.draw(g, juce::Rectangle<float>(11.0f, 7.0f,
-                                          static_cast<float>(width - 22),
-                                          static_cast<float>(height - 14)));
+        tl.createLayout(s, static_cast<float>(width - 30));
+        tl.draw(g, juce::Rectangle<float>(18.0f, 10.0f,
+                                          static_cast<float>(width - 30),
+                                          static_cast<float>(height - 20)));
+    }
+
+    void drawPopupMenuBackground(juce::Graphics& g, int width, int height) override
+    {
+        g.fillAll(juce::Colours::transparentBlack);
+        drawCasePanel(g, juce::Rectangle<float>(0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height)).reduced(0.5f), 7.0f);
+    }
+
+    void drawPopupMenuItem(juce::Graphics& g, const juce::Rectangle<int>& area,
+                           bool isSeparator, bool isActive, bool isHighlighted, bool isTicked, bool hasSubMenu,
+                           const juce::String& text, const juce::String& shortcutKeyText,
+                           const juce::Drawable* icon, const juce::Colour* textColour) override
+    {
+        if (isSeparator)
+        {
+            g.setColour(juce::Colour(0x24ffffff));
+            g.fillRect(area.reduced(10, 0).withSizeKeepingCentre(area.getWidth() - 20, 1));
+            return;
+        }
+        juce::Colour white(juce::Colours::white);
+        if (isHighlighted && isActive)
+        {
+            const auto hr = area.toFloat().reduced(4.0f, 1.0f);
+            g.setGradientFill(juce::ColourGradient(juce::Colour(0xff3a7be0), 0.0f, hr.getY(),
+                                                   juce::Colour(0xff2457a8), 0.0f, hr.getBottom(), false));
+            g.fillRoundedRectangle(hr, 5.0f);
+        }
+        LookAndFeel_V4::drawPopupMenuItem(g, area, false, isActive, false, isTicked, hasSubMenu, text,
+                                          shortcutKeyText, icon, (isHighlighted && isActive) ? &white : textColour);
+    }
+
+    void drawPopupMenuSectionHeader(juce::Graphics& g, const juce::Rectangle<int>& area, const juce::String& sectionName) override
+    {
+        g.setFont(juce::Font(juce::FontOptions(10.0f).withStyle("Bold")));
+        const auto t  = sectionName.toUpperCase();
+        const int tw  = juce::GlyphArrangement::getStringWidthInt(g.getCurrentFont(), t) + 16;
+        const auto r  = juce::Rectangle<float>(8.0f, static_cast<float>(area.getY()) + 4.0f,
+                                               static_cast<float>(std::min(tw, area.getWidth() - 16)),
+                                               static_cast<float>(area.getHeight()) - 7.0f);
+        g.setColour(juce::Colour(0xff0f1114));
+        g.fillRoundedRectangle(r, 3.0f);
+        g.setColour(juce::Colour(0xff8fb8ea));
+        g.drawText(t, r.reduced(8.0f, 0.0f).toNearestInt(), juce::Justification::centredLeft, false);
+    }
+
+    void preparePopupMenuWindow(juce::Component& window) override
+    {
+        // Open with a short fade instead of popping in.
+        window.setAlpha(0.0f);
+        juce::Component::SafePointer<juce::Component> safe(&window);
+        for (int i = 1; i <= 6; ++i)
+            juce::Timer::callAfterDelay(16 * i, [safe, i] { if (safe != nullptr) safe->setAlpha(static_cast<float>(i) / 6.0f); });
     }
 
 private:

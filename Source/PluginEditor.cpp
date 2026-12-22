@@ -1975,6 +1975,8 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
       ampCabPanel(p, lookAndFeel)
 {
     setLookAndFeel(&lookAndFeel);
+    // Menus take the default look, not their target's: make it ours so they match.
+    juce::LookAndFeel::setDefaultLookAndFeel(&lookAndFeel);
 
     // --- Top Header: Row 1 (36 px) ---
     styleUtilityButton(routeChainBtn, juce::Colour(0xff2c6f4a), juce::Colours::white);
@@ -2468,6 +2470,8 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         else
             libraryDrawer.refreshSlotStatus(pm.getCurrentSlots(), libraryTargetSlot);
     };
+    overlayCatcher.onClick = [this](juce::Point<float> p) { handleOverlayClick(p.roundToInt()); };
+    addChildComponent(overlayCatcher);
     addChildComponent(libraryDrawer);
     addChildComponent(ampCabPanel);
 
@@ -3709,6 +3713,8 @@ BossBD2AudioProcessorEditor::~BossBD2AudioProcessorEditor()
     namPedalEqBtn.setLookAndFeel(nullptr);
     namPedalFootswitchButton.setLookAndFeel(nullptr);
 
+    if (&juce::LookAndFeel::getDefaultLookAndFeel() == &lookAndFeel)
+        juce::LookAndFeel::setDefaultLookAndFeel(nullptr);
     setLookAndFeel(nullptr);
 }
 
@@ -4058,6 +4064,7 @@ void BossBD2AudioProcessorEditor::setPedalSelectorOpen(bool open)
         pedalSelector.setVisible(false);
         updatePedalLayoutAndVisibility();
     }
+    updateOverlayCatcher();
     repaint();
 }
 
@@ -4088,7 +4095,47 @@ void BossBD2AudioProcessorEditor::setLibraryDrawerOpen(bool open, int targetSlot
                        libraryOpen ? juce::Colour(0xff2666a8) : juce::Colour(0xff1e3754),
                        libraryOpen ? juce::Colours::white : juce::Colour(0xffd2e8ff));
     resized();
+    updateOverlayCatcher();
     repaint();
+}
+
+void BossBD2AudioProcessorEditor::updateOverlayCatcher()
+{
+    const bool show = libraryOpen || pedalSelectorOpen;
+    overlayCatcher.setBounds(0, 76, 980, 720 - 76);
+    overlayCatcher.setVisible(show);
+    if (show)
+    {
+        overlayCatcher.toFront(false);
+        if (libraryOpen)
+            libraryDrawer.toFront(false);
+        if (pedalSelectorOpen)
+            pedalSelector.toFront(false);
+    }
+}
+
+void BossBD2AudioProcessorEditor::handleOverlayClick(juce::Point<int> pt)
+{
+    const bool isChain = (lastRoutingMode == static_cast<int>(BossBD2Sim::PedalRoute::AllChain));
+    const auto slots   = audioProcessor.getPresetManager().getCurrentSlots();
+    const int slot     = (isChain && !ampViewOpen) ? findSlotAtPoint(pt) : -1;
+    const auto id      = slot >= 0 ? slots[static_cast<std::size_t>(slot)] : BossBD2Sim::PedalID::Empty;
+
+    if (libraryOpen && slot >= 0 && id == BossBD2Sim::PedalID::Empty)
+    {
+        // Empty slot: keep the library open and aim it at that slot.
+        setLibraryDrawerOpen(true, slot, true);
+        return;
+    }
+
+    if (libraryOpen)
+        setLibraryDrawerOpen(false);
+    if (pedalSelectorOpen)
+        setPedalSelectorOpen(false);
+
+    if (id != BossBD2Sim::PedalID::Empty && !(quickEditorOpen && quickEditor.getPedal() == id))
+        openQuickEditor(id);
+    updateUtilityBarLabels();
 }
 
 void BossBD2AudioProcessorEditor::showSlotMoveMenu(int srcSlotIdx)
@@ -4628,7 +4675,10 @@ void BossBD2AudioProcessorEditor::showNamPedalCaptureMenu(juce::Component* targe
 void BossBD2AudioProcessorEditor::mouseDown(const juce::MouseEvent& e)
 {
     const float uiScale = std::max(0.5f, static_cast<float>(getWidth()) / 980.0f);
-    const auto pt       = (e.getPosition().toFloat() / uiScale).roundToInt();
+    // The editor also hears its children's clicks, so always measure in editor space.
+    const auto pt       = (e.getEventRelativeTo(this).position / uiScale).roundToInt();
+    if (e.originalComponent == &overlayCatcher)
+        return;
 
     if (startupBannerTicks > 0 && getStartupBannerRect().contains(pt))
     {
@@ -4645,19 +4695,6 @@ void BossBD2AudioProcessorEditor::mouseDown(const juce::MouseEvent& e)
         return;
     }
 
-    if (libraryOpen && pt.x < 980 - 260 && pt.y >= 76)
-    {
-        // Clicking empty deck outside slots dismisses the library overlay
-        const int clickedSlot = findSlotAtPoint(pt);
-        if (clickedSlot < 0 || audioProcessor.getPresetManager().getCurrentSlots()[static_cast<std::size_t>(clickedSlot)] != BossBD2Sim::PedalID::Empty)
-        {
-            if (clickedSlot < 0)
-            {
-                setLibraryDrawerOpen(false);
-                return;
-            }
-        }
-    }
 
     const bool isChain = (lastRoutingMode == static_cast<int>(BossBD2Sim::PedalRoute::AllChain));
     if (!ampViewOpen && isChain && e.originalComponent == this && pt.y >= 76)
@@ -4754,6 +4791,16 @@ void BossBD2AudioProcessorEditor::itemDragMove(const SourceDetails& details)
                          ? findSlotAtPoint(pt)
                          : -1;
 
+    // The dragged pedal is drawn by the editor itself (on top of everything, full colour).
+    {
+        const auto desc = details.description.toString();
+        const int raw   = desc.startsWith("lib:") ? desc.fromFirstOccurrenceOf("lib:", false, false).getIntValue() : -1;
+        dragGhostId  = (raw > 0 && raw < static_cast<int>(BossBD2Sim::PedalID::Count)) ? static_cast<BossBD2Sim::PedalID>(raw)
+                                                                                       : BossBD2Sim::PedalID::Empty;
+        dragGhostPos = details.localPosition.toFloat() / uiScale;
+        repaint();
+    }
+
     if (slot != dragHoverSlot)
     {
         dragHoverSlot = slot;
@@ -4765,6 +4812,8 @@ void BossBD2AudioProcessorEditor::itemDragMove(const SourceDetails& details)
 
 void BossBD2AudioProcessorEditor::itemDragExit(const SourceDetails&)
 {
+    dragGhostId = BossBD2Sim::PedalID::Empty;
+    repaint();
     if (dragHoverSlot != -1)
     {
         dragHoverSlot = -1;
@@ -4780,6 +4829,7 @@ void BossBD2AudioProcessorEditor::itemDropped(const SourceDetails& details)
     const auto pt       = (details.localPosition.toFloat() / uiScale).roundToInt();
     const int dstSlot   = findSlotAtPoint(pt);
     dragHoverSlot = -1;
+    dragGhostId   = BossBD2Sim::PedalID::Empty;
     for (auto& card : emptySlotCards)
         card->setDragHighlighted(false);
 
@@ -5118,10 +5168,7 @@ void BossBD2AudioProcessorEditor::updatePedalLayoutAndVisibility()
     namQuickBtn.setVisible(false);
 
     resized();
-    if (libraryOpen)
-        libraryDrawer.toFront(false);
-    if (pedalSelectorOpen)
-        pedalSelector.toFront(false);
+    updateOverlayCatcher();
     repaint();
 }
 
@@ -8381,7 +8428,8 @@ void BossBD2AudioProcessorEditor::paintOverChildren(juce::Graphics& g)
     if (libraryOpen)
     {
         const int drawerX = kLogicalW - 260;
-        g.setColour(juce::Colour(0xaa080b10));
+        // Lighter while a pedal is being dragged so the target slots are easy to see.
+        g.setColour(isDragAndDropActive() ? juce::Colour(0x30080b10) : juce::Colour(0x99080b10));
         g.fillRect(0, 76, drawerX, kLogicalH - 76);
 
         juce::ColourGradient drawerShadow(
@@ -8392,7 +8440,7 @@ void BossBD2AudioProcessorEditor::paintOverChildren(juce::Graphics& g)
         g.fillRect(drawerX - 24, 76, 24, kLogicalH - 76);
 
         // Floating genie-animated hover balloon preview to the left of the Library drawer
-        if (const auto* meta = BossBD2Sim::getPedalMetadata(hoveredLibraryPedal))
+        if (const auto* meta = isDragAndDropActive() ? nullptr : BossBD2Sim::getPedalMetadata(hoveredLibraryPedal))
         {
             const float anim  = juce::jlimit(0.05f, 1.0f, libraryBalloonAnim);
             const float ease  = 1.0f - std::pow(1.0f - anim, 3.0f);
@@ -8423,10 +8471,21 @@ void BossBD2AudioProcessorEditor::paintOverChildren(juce::Graphics& g)
                             balRect.getRight() - 1.0f, ptrY + 10.0f);
             balloon.addPath(tri);
 
-            g.setColour(juce::Colour(0xf8171b23).withMultipliedAlpha(ease));
+            // Same dark brushed-metal panel as the tooltips and menus.
+            g.setGradientFill(juce::ColourGradient(juce::Colour(0xfa2a2e35).withMultipliedAlpha(ease), 0.0f, balRect.getY(),
+                                                   juce::Colour(0xfa16181c).withMultipliedAlpha(ease), 0.0f, balRect.getBottom(), false));
             g.fillPath(balloon);
-            g.setColour(juce::Colour(meta->accentArgb).withAlpha(0.82f * ease));
-            g.strokePath(balloon, juce::PathStrokeType(1.6f));
+            {
+                juce::Graphics::ScopedSaveState clipState(g);
+                g.reduceClipRegion(balloon);
+                g.setColour(juce::Colour(0x0bffffff).withMultipliedAlpha(ease));
+                for (float yy = balRect.getY() + 2.0f; yy < balRect.getBottom(); yy += 3.0f)
+                    g.drawHorizontalLine(juce::roundToInt(yy), balRect.getX(), balRect.getRight());
+            }
+            g.setColour(juce::Colour(0xff08090b).withMultipliedAlpha(ease));
+            g.strokePath(balloon, juce::PathStrokeType(1.0f));
+            g.setColour(juce::Colour(meta->accentArgb).withAlpha(0.75f * ease));
+            g.fillRoundedRectangle(balRect.getX() + 7.0f, balRect.getY() + 14.0f, 3.0f, balRect.getHeight() - 28.0f, 1.5f);
 
             // Larger cropped top-faceplate photo (no rubber BOSS pad)
             const auto& img = getPedalPreviewWithKnobs(hoveredLibraryPedal);
@@ -8493,10 +8552,21 @@ void BossBD2AudioProcessorEditor::paintOverChildren(juce::Graphics& g)
                             balRect.getX() + 1.0f, ptrY + 10.0f);
             balloon.addPath(tri);
 
-            g.setColour(juce::Colour(0xf8171b23).withMultipliedAlpha(ease));
+            // Same dark brushed-metal panel as the tooltips and menus.
+            g.setGradientFill(juce::ColourGradient(juce::Colour(0xfa2a2e35).withMultipliedAlpha(ease), 0.0f, balRect.getY(),
+                                                   juce::Colour(0xfa16181c).withMultipliedAlpha(ease), 0.0f, balRect.getBottom(), false));
             g.fillPath(balloon);
-            g.setColour(juce::Colour(meta->accentArgb).withAlpha(0.82f * ease));
-            g.strokePath(balloon, juce::PathStrokeType(1.6f));
+            {
+                juce::Graphics::ScopedSaveState clipState(g);
+                g.reduceClipRegion(balloon);
+                g.setColour(juce::Colour(0x0bffffff).withMultipliedAlpha(ease));
+                for (float yy = balRect.getY() + 2.0f; yy < balRect.getBottom(); yy += 3.0f)
+                    g.drawHorizontalLine(juce::roundToInt(yy), balRect.getX(), balRect.getRight());
+            }
+            g.setColour(juce::Colour(0xff08090b).withMultipliedAlpha(ease));
+            g.strokePath(balloon, juce::PathStrokeType(1.0f));
+            g.setColour(juce::Colour(meta->accentArgb).withAlpha(0.75f * ease));
+            g.fillRoundedRectangle(balRect.getX() + 7.0f, balRect.getY() + 14.0f, 3.0f, balRect.getHeight() - 28.0f, 1.5f);
 
             const auto& img = getPedalPreviewWithKnobs(hoveredSelectorPedal);
             if (img.isValid())
@@ -8571,6 +8641,27 @@ void BossBD2AudioProcessorEditor::paintOverChildren(juce::Graphics& g)
                    juce::Rectangle<int>(static_cast<int>(r.getX()) + 14, static_cast<int>(r.getY()) + 33,
                                         static_cast<int>(r.getWidth()) - 28, 20),
                    juce::Justification::centred, false);
+    }
+
+    // Pedal being dragged in from the library: the real pedal, at board size, under the mouse.
+    if (dragGhostId != BossBD2Sim::PedalID::Empty && isDragAndDropActive())
+    {
+        const auto& img = getPedalPreviewWithKnobs(dragGhostId);
+        if (img.isValid())
+        {
+            const float s  = boardPedalScale();
+            const float h  = 678.0f * s;
+            const float w  = h * static_cast<float>(img.getWidth()) / (static_cast<float>(img.getHeight()) * (688.0f / 764.0f));
+            const juce::Rectangle<float> box(dragGhostPos.x - w * 0.5f, dragGhostPos.y - h * 0.45f, w, h);
+            const int top    = juce::roundToInt(static_cast<float>(img.getHeight()) * (60.0f / 764.0f));
+            const int bottom = juce::roundToInt(static_cast<float>(img.getHeight()) * (748.0f / 764.0f));
+            g.setColour(juce::Colour(0x70000000));
+            g.fillRoundedRectangle(box.translated(5.0f, 9.0f), 10.0f * s * 2.5f);
+            g.setOpacity(0.94f);
+            g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
+            g.drawImage(img.getClippedImage({ 0, top, img.getWidth(), bottom - top }), box, juce::RectanglePlacement::centred);
+            g.setOpacity(1.0f);
+        }
     }
 }
 
