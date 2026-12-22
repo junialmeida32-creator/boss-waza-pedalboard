@@ -48,7 +48,7 @@ jobs:
           # pluginval.exe is a GUI-subsystem app: invoked with '&' PowerShell doesn't wait for it and
           # $LASTEXITCODE stays empty. Start-Process -Wait gives the real exit code.
           $pvArgs = @("--strictness-level", "$env:PLUGINVAL_STRICTNESS", "--skip-gui-tests", "--timeout-ms", "900000",
-                    "--validate", "`"$PWD\build\BossBD2Sim_artefacts\Release\VST3\J.vst3`"")
+                    "--validate", "`"$PWD\build\BossBD2Sim_artefacts\Release\VST3\JP.vst3`"")
           $p = Start-Process -FilePath $exe.FullName -ArgumentList $pvArgs -Wait -NoNewWindow -PassThru
           if ($p.ExitCode -ne 0) { throw "pluginval failed with exit code $($p.ExitCode)" }
 
@@ -56,13 +56,13 @@ jobs:
         shell: pwsh
         run: |
           $version = (Select-String -Path CMakeLists.txt -Pattern 'project\(BossBD2Sim VERSION ([0-9.]+)').Matches.Groups[1].Value
-          $stage = "dist\J-v$version-Windows-x64"
-          $zipPath = "dist\J-v$version-Windows-x64.zip"
+          $stage = "dist\JP-v$version-Windows-x64"
+          $zipPath = "dist\JP-v$version-Windows-x64.zip"
 
           New-Item -ItemType Directory -Force -Path "$stage\Standalone", "$stage\VST3" | Out-Null
 
-          $exeSrc = "build\BossBD2Sim_artefacts\Release\Standalone\J.exe"
-          $vst3Src = "build\BossBD2Sim_artefacts\Release\VST3\J.vst3"
+          $exeSrc = "build\BossBD2Sim_artefacts\Release\Standalone\JP.exe"
+          $vst3Src = "build\BossBD2Sim_artefacts\Release\VST3\JP.vst3"
 
           if (-not (Test-Path $exeSrc)) { throw "Missing Standalone exe: $exeSrc" }
           if (-not (Test-Path $vst3Src)) { throw "Missing VST3 bundle: $vst3Src" }
@@ -74,18 +74,19 @@ jobs:
             New-Item -ItemType Directory -Force -Path "$stage\Standalone\Resources" | Out-Null
             Copy-Item -Recurse "Resources\NAM" "$stage\Standalone\Resources\NAM"
 
-            New-Item -ItemType Directory -Force -Path "$stage\VST3\J.vst3\Contents\Resources" | Out-Null
-            Copy-Item -Recurse "Resources\NAM" "$stage\VST3\J.vst3\Contents\Resources\NAM"
+            New-Item -ItemType Directory -Force -Path "$stage\VST3\JP.vst3\Contents\Resources" | Out-Null
+            Copy-Item -Recurse "Resources\NAM" "$stage\VST3\JP.vst3\Contents\Resources\NAM"
           }
 
           @"
           @echo off
           setlocal
-          set "DST=%COMMONPROGRAMFILES%\VST3\J.vst3"
-          echo Instalando J VST3 em "%DST%"...
+          set "DST=%COMMONPROGRAMFILES%\VST3\JP.vst3"
+          echo Instalando JP VST3 em "%DST%"...
           if exist "%DST%" rmdir /s /q "%DST%"
           if exist "%COMMONPROGRAMFILES%\VST3\Boss Waza Pedalboard.vst3" rmdir /s /q "%COMMONPROGRAMFILES%\VST3\Boss Waza Pedalboard.vst3"
-          xcopy /E /I /Y "%~dp0VST3\J.vst3" "%DST%"
+          if exist "%COMMONPROGRAMFILES%\VST3\J.vst3" rmdir /s /q "%COMMONPROGRAMFILES%\VST3\J.vst3"
+          xcopy /E /I /Y "%~dp0VST3\JP.vst3" "%DST%"
           if %ERRORLEVEL% EQU 0 (
             echo.
             echo [OK] VST3 instalado com sucesso! Reescaneie plugins na sua DAW.
@@ -97,22 +98,22 @@ jobs:
           "@ | Set-Content -Encoding ASCII "$stage\Instalar-VST3.bat"
 
           @"
-          J v$version (Windows 64-bit / x64)
+          JP v$version (Windows 64-bit / x64)
           ======================================================
 
           CONTEUDO DESTE PACOTE:
-            - Standalone\J.exe  (Aplicativo independente + capturas NAM de fabrica)
-            - VST3\J.vst3       (Plugin VST3 para Reaper, Ableton, Cubase, FL Studio, Studio One)
+            - Standalone\JP.exe  (Aplicativo independente + capturas NAM de fabrica)
+            - VST3\JP.vst3       (Plugin VST3 para Reaper, Ableton, Cubase, FL Studio, Studio One)
             - Instalar-VST3.bat                    (Atalho para instalar o plugin VST3 automaticamente)
 
           COMO USAR:
           1) STANDALONE (sem DAW):
-             Extraia toda a pasta ZIP e abra "Standalone\J.exe".
+             Extraia toda a pasta ZIP e abra "Standalone\JP.exe".
              (Mantenha a pasta "Resources" ao lado do .exe para as capturas do NAM-1.)
 
           2) PLUGIN VST3 (em DAWs):
              Clique com o botao direito em "Instalar-VST3.bat" -> "Executar como administrador"
-             OU copie manualmente "VST3\J.vst3" para:
+             OU copie manualmente "VST3\JP.vst3" para:
              C:\Program Files\Common Files\VST3\
 
           AVISO DO WINDOWS SMARTSCREEN:
@@ -127,8 +128,8 @@ jobs:
       - name: Upload Windows x64 Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: J-Windows-x64
-          path: dist/J-v*-Windows-x64.zip
+          name: JP-Windows-x64
+          path: dist/JP-v*-Windows-x64.zip
           if-no-files-found: error
 
   build-macos:
@@ -162,7 +163,7 @@ jobs:
           unzip -q -o pluginval.zip -d pluginval
           ./pluginval/pluginval.app/Contents/MacOS/pluginval \
             --strictness-level "$PLUGINVAL_STRICTNESS" --skip-gui-tests --timeout-ms 900000 \
-            --validate "build/BossBD2Sim_artefacts/Release/VST3/J.vst3"
+            --validate "build/BossBD2Sim_artefacts/Release/VST3/JP.vst3"
 
       - name: Package macOS .pkg + .dmg
         run: ./scripts/package_macos.sh
@@ -170,10 +171,10 @@ jobs:
       - name: Upload macOS arm64 Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: J-macOS-arm64
+          name: JP-macOS-arm64
           path: |
-            dist/J-v*-macOS-arm64.dmg
-            dist/J-v*-macOS-arm64.pkg
+            dist/JP-v*-macOS-arm64.dmg
+            dist/JP-v*-macOS-arm64.pkg
           if-no-files-found: error
 
   release:
@@ -196,12 +197,12 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           # Version-less copies give the README permanent links:
-          # https://github.com/<repo>/releases/latest/download/J-macOS-arm64.dmg
-          for f in dist/J-v*; do
+          # https://github.com/<repo>/releases/latest/download/JP-macOS-arm64.dmg
+          for f in dist/JP-v*; do
             cp "$f" "dist/$(basename "$f" | sed -E 's/-v[0-9]+\.[0-9]+\.[0-9]+//')"
           done
           ls -lh dist
           gh release create "$TAG" dist/* \
             --repo "$GITHUB_REPOSITORY" \
-            --title "J $TAG — macOS (arm64) & Windows (x64)" \
+            --title "JP $TAG — macOS (arm64) & Windows (x64)" \
             --generate-notes

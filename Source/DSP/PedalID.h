@@ -79,8 +79,8 @@ struct PedalMetadata
 };
 
 constexpr std::array<PedalMetadata, kNumPedalModels> kPedalCatalog {{
-    { PedalID::TU3W, "J-AF", "J-AF Afinador Cromático",  "UTILITY & PITCH",  "Buffer J Custom e afinador de precisão",
-      "Afinador cromático/estroboscópico de alta precisão com buffer discreto J Custom. Coloque primeiro na cadeia para condicionar a impedância dos captadores e silenciar ao afinar.",
+    { PedalID::TU3W, "J-AF", "J-AF Afinador Cromático",  "UTILITY & PITCH",  "Buffer JP Custom e afinador de precisão",
+      "Afinador cromático/estroboscópico de alta precisão com buffer discreto JP Custom. Coloque primeiro na cadeia para condicionar a impedância dos captadores e silenciar ao afinar.",
       "tu3wBypass",  0xffd8e0ebu, 0xff2b313bu },
     { PedalID::XS1,  "J-TP",  "J-TP Transpositor Polifônico",      "UTILITY & PITCH",  "Transpositor polifônico e desafinação",
       "Transpositor polifônico (-7 a +7 semitons, oitavas e desafinação) com modo momentâneo ou travado. Coloque cedo, antes dos drives, para rastrear limpo.",
@@ -94,8 +94,8 @@ constexpr std::array<PedalMetadata, kNumPedalModels> kPedalCatalog {{
     { PedalID::BP1W, "J-BT", "J-BT Booster / Pré-amp",   "DRIVE",            "Pré RE-201 / CE-1 / Natural",
       "Três pré-amplificadores analógicos clássicos (RE-201 Space Echo, CE-1 Chorus e Natural). Soma saturação quente, empurrão e peso harmônico antes do amp ou dos drives.",
       "bp1wBypass",  0xffd6ccbau, 0xff706552u },
-    { PedalID::BD2W, "J-BL", "J-BL Drive de Blues",     "DRIVE",            "Overdrive discreto classe A J Custom",
-      "Overdrive discreto classe A sensível à palhetada, com voz Standard e Custom (médio-graves J Custom). Vai do limpo no limite da saturação até o crunch cantado.",
+    { PedalID::BD2W, "J-BL", "J-BL Drive de Blues",     "DRIVE",            "Overdrive discreto classe A JP Custom",
+      "Overdrive discreto classe A sensível à palhetada, com voz Standard e Custom (médio-graves JP Custom). Vai do limpo no limite da saturação até o crunch cantado.",
       "bypass",      0xff3e82f7u, 0xff19499eu },
     { PedalID::PX1,  "J-VT",  "J-VT Plugout FX",        "DRIVE",            "9 pedais clássicos vintage",
       "Motor com nove pedais vintage clássicos (overdrive, distorção, fuzz, phaser, wah, oitavador e outros) para preencher qualquer timbre clássico na cadeia.",
@@ -148,8 +148,8 @@ constexpr std::array<PedalMetadata, kNumPedalModels> kPedalCatalog {{
     { PedalID::SD1,  "J-SD",  "J-SD Super OverDrive",   "DRIVE",            "Drive assimétrico clássico de 3 knobs",
       "Overdrive assimétrico clássico que soma um controle de tom ao circuito do J-OD, para crunch firme de base e sustentação cantada no solo.",
       "sd1_bypass",  0xfff4d44au, 0xff745d12u },
-    { PedalID::SD1W,  "J-SDC",  "J-SDC Super OverDrive Custom",  "DRIVE",            "Drive J Custom, voz Standard e Custom",
-      "Super OverDrive J Custom todo discreto, com voz clássica Standard (S) e Custom (C), que traz mais graves, mais folga e ganho mais rico.",
+    { PedalID::SD1W,  "J-SDC",  "J-SDC Super OverDrive Custom",  "DRIVE",            "Drive JP Custom, voz Standard e Custom",
+      "Super OverDrive JP Custom todo discreto, com voz clássica Standard (S) e Custom (C), que traz mais graves, mais folga e ganho mais rico.",
       "sd1w_bypass",  0xfff7da52u, 0xff7a6314u },
     { PedalID::IR200, "J-IR", "J-IR Amp e IR de Caixa", "AMP & CAB",        "Carregador de IR duplo (8 amps de guitarra + 3 de baixo)",
       "Simulador topo de linha da série 200 com 8 amps de guitarra e 3 de baixo, dois slots de caixa/IR WAV simultâneos, EQ de 3 bandas e ambiência sala/estúdio/salão.",

@@ -15,7 +15,7 @@ namespace BossBD2Sim::UI
  * Matches the Boss BD-2w reference photo:
  *  - Matte black textured rubber pad (#1D1F22) with chamfered inner border
  *  - Upper half: the J emblem embossed in the rubber
- *  - Lower half: recessed dark plaque with brush-style "技" and "J CUSTOM"
+ *  - Lower half: recessed dark plaque with brush-style "技" and "JP CUSTOM"
  *    framed by thin silver-gray horizontal lines above and below
  *  - 2 px press travel and shadow reduction on click
  */
@@ -98,8 +98,10 @@ public:
                      bool shouldDrawButtonAsHighlighted,
                      bool shouldDrawButtonAsDown) override
     {
-        const auto bounds = getLocalBounds().toFloat().reduced(2.0f);
-        if (bounds.getWidth() <= 18.0f || bounds.getHeight() <= 18.0f)
+        // Small chrome switches (pedals with the editor open) are still drawn: they have no
+        // printed twin in the artwork, so skipping them made a footswitch vanish.
+        const auto bounds = getLocalBounds().toFloat().reduced(getWidth() < 30 ? 0.5f : 2.0f);
+        if (bounds.getWidth() <= 6.0f || bounds.getHeight() <= 6.0f)
             return;
 
         if (chromeMetalStyle)
@@ -111,7 +113,7 @@ public:
 
             // Drop shadow
             g.setColour(juce::Colour(0x88000000));
-            g.fillEllipse(cx - sz * 0.44f, cy - sz * 0.44f + 3.0f, sz * 0.88f, sz * 0.88f);
+            g.fillEllipse(cx - sz * 0.44f, cy - sz * 0.44f + std::min(3.0f, sz * 0.08f), sz * 0.88f, sz * 0.88f);
 
             // Outer black/dark-steel mounting collar
             g.setColour(juce::Colour(0xff101318));
@@ -142,6 +144,8 @@ public:
             return;
         }
 
+        if (bounds.getWidth() <= 18.0f || bounds.getHeight() <= 18.0f)
+            return;
         if (bounds.getWidth() <= 40.0f || bounds.getHeight() <= 40.0f)
             return;
 
@@ -183,7 +187,7 @@ public:
 
             g.setColour(wazaInk);
             g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", std::max(7.0f, 13.0f * s), juce::Font::bold)));
-            g.drawText("J CUSTOM",
+            g.drawText("JP CUSTOM",
                        juce::Rectangle<float>(cx - lineW * 0.5f, badgeCy - 9.5f * s, lineW, 19.0f * s).toNearestInt(),
                        juce::Justification::centred,
                        false);

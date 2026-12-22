@@ -319,7 +319,7 @@ const std::array<BossIR200::FactoryMemory, BossIR200::kNumFactoryMemories>& Boss
         {  3, "Fender Twin 1",       "2x12\" Fender Twin Jensen C-12K (Neumann U87)",      2,  34,  34, false },
         {  4, "Fender Bassman 1",    "4x10\" Fender Bassman Jensen P10R (MD-421)",         4,  50,  50, false },
         {  5, "VOX AC-30 1",         "2x12\" VOX AC-30 Greenback (Shure SM57)",            3,  36,  36, false },
-        {  6, "BOSS X-Hi Gain 1",    "4x12\" Marshall 1960B Greenback (Shure SM57)",       5,  60,  60, false },
+        {  6, "X-Hi Gain 1",         "4x12\" Marshall 1960B Greenback (Shure SM57)",       5,  60,  60, false },
         {  7, "Marshall 1959 1",     "4x12\" Celestion Greenback (Royer R-121 Bright)",    6, 151, 151, false },
         {  8, "Bogner Uberschall 1", "4x12\" Celestion Vintage 30 (Multi + Room)",         7, 153, 153, false },
         {  9, "Clean Natural 2",     "1x12\" Original Open Alt (SM57 + R-121)",            0,   8,   8, false },
@@ -327,7 +327,7 @@ const std::array<BossIR200::FactoryMemory, BossIR200::kNumFactoryMemories>& Boss
         { 11, "Fender Twin 2",       "2x12\" Fender Twin Jensen C-12K (Shure SM57)",       2,  24,  24, false },
         { 12, "Fender Bassman 2",    "4x10\" Fender Bassman Crunch (MD-421)",              4,  50,  50, false },
         { 13, "VOX AC-30 2",         "2x12\" VOX AC-30 Drive (Sennheiser MD-421)",         3,  38,  38, false },
-        { 14, "BOSS X-Hi Gain 2",    "4x12\" Marshall 1960B Lead (Shure SM57)",            5,  60,  60, false },
+        { 14, "X-Hi Gain 2",         "4x12\" Marshall 1960B Lead (Shure SM57)",            5,  60,  60, false },
         { 15, "Marshall 1959 2",     "4x12\" Marshall 1960B Greenback (Neumann U87)",      6,  70,  70, false },
         { 16, "Bogner Uberschall 2", "4x12\" Celestion V30 Lead (Multi + Room)",           7, 153, 153, false },
         { 17, "Fender Twin 3",       "2x12\" Celestion Heritage G12H-55 (R-121)",          2, 147, 147, false },
@@ -336,8 +336,8 @@ const std::array<BossIR200::FactoryMemory, BossIR200::kNumFactoryMemories>& Boss
         { 20, "Fender Bassman 4",    "4x10\" Fender Bassman Lead (Neumann U87)",           4,  58,  58, false },
         { 21, "VOX AC-30 3",         "2x12\" Celestion Alnico Blue (MD-421)",              3, 146, 146, false },
         { 22, "VOX AC-30 4",         "2x12\" Celestion Alnico Blue Bright (MD-421)",       3, 146, 146, false },
-        { 23, "BOSS X-Hi Gain 3",    "4x12\" Celestion Creamback (SM57 Bright)",           5, 150, 150, false },
-        { 24, "BOSS X-Hi Gain 4",    "4x12\" Celestion Creamback Tight (SM57)",            5, 150, 150, false },
+        { 23, "X-Hi Gain 3",         "4x12\" Celestion Creamback (SM57 Bright)",           5, 150, 150, false },
+        { 24, "X-Hi Gain 4",         "4x12\" Celestion Creamback Tight (SM57)",            5, 150, 150, false },
         { 25, "Marshall 1959 3",     "4x12\" Celestion G12T-75 (Royer R-121)",             6, 149, 149, false },
         { 26, "Marshall 1959 4",     "4x12\" Celestion G12T-75 Hot (Royer R-121)",         6, 149, 149, false },
         { 27, "Bogner Uberschall 3", "4x12\" Bogner Ubercab (SM57 + R-121)",               7,  92,  92, false },
@@ -346,7 +346,7 @@ const std::array<BossIR200::FactoryMemory, BossIR200::kNumFactoryMemories>& Boss
         { 29, "Clean Natural Bass",  "2x15\" Wide Range Bass (Neumann U87)",               8, 118, 118, true  },
         { 30, "Fingerstyle Bass",    "2x15\" Wide Range Bass (Sennheiser MD-421)",         8, 110, 110, true  },
         { 31, "Ampeg SVT Pick Bass", "8x10\" Ampeg 810E (Shure SM57 Room)",               10, 133, 133, true  },
-        { 32, "BOSS X-Drive Bass",   "2x15\" Wide Range Bass (Neumann U87)",               9, 118, 118, true  }
+        { 32, "X-Drive Bass",        "2x15\" Wide Range Bass (Neumann U87)",               9, 118, 118, true  }
     }};
     return kMemories;
 }

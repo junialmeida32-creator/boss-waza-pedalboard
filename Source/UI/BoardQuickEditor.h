@@ -671,6 +671,7 @@ private:
             float total = 0.0f;
             for (auto& b : displayBtns)
                 total += static_cast<float>(b->getButtonText().length() + 4);
+            // (one-character arrow buttons count as a short word)
             const int gap = 6;
             const float avail = static_cast<float>(dispW - gap * (static_cast<int>(displayBtns.size()) - 1));
             float x = static_cast<float>(displayArea.getX());
@@ -754,7 +755,9 @@ private:
         if (pedal == P::IR200)
             defs = { { "MENU", "Próxima tela do display (principal, curva de EQ, IR duplo, ambiência). Tocar no display faz o mesmo.", nullptr },
                      { "SAIR", "Volta para a tela principal do display.", nullptr },
-                     { "AMBIÊNCIA", "Alterna o tipo de ambiência: sala, estúdio e salão.", nullptr } };
+                     { "AMBIÊNCIA", "Alterna o tipo de ambiência: sala, estúdio e salão.", nullptr },
+                     { "\xe2\x96\xbc", "Memória anterior (como o footswitch \xe2\x96\xbc do pedal).", nullptr },
+                     { "\xe2\x96\xb2", "Próxima memória (como o footswitch \xe2\x96\xb2 do pedal).", nullptr } };
         else if (pedal == P::NAM)
             defs = { { "<", "Captura .nam anterior.", nullptr },
                      { "CAPTURAS .NAM", "Escolher ou carregar uma captura .nam.", nullptr },
