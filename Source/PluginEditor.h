@@ -879,7 +879,7 @@ private:
             setAlpha(0.0f);
             juce::Component::SafePointer<juce::Component> safe(this);
             for (int i = 1; i <= 6; ++i)
-                juce::Timer::callAfterDelay(16 * i, [safe, i] { if (safe != nullptr) safe->setAlpha(static_cast<float>(i) / 6.0f); });
+                ::juce::Timer::callAfterDelay(16 * i, [safe, i] { if (safe != nullptr) safe->setAlpha(static_cast<float>(i) / 6.0f); });
         }
     };
     FadingTooltipWindow tooltipWindow { this, 350 };
