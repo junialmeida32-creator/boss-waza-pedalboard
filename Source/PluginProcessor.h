@@ -21,6 +21,7 @@
 #include "DSP/BossRV6.h"
 #include "DSP/BossDM2w.h"
 #include "DSP/ModularPedalboard.h"
+#include "DSP/OutputLimiter.h"
 #include "DSP/PedalID.h"
 #include "Presets/PresetManager.h"
 
@@ -254,6 +255,7 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> outputGainSmooth;
     std::atomic<float> inputLevelLinear       { 0.0f };
     std::atomic<float> outputLevelLinear      { 0.0f };
+    BossBD2Sim::DSP::OutputLimiter outputLimiter;
     BossBD2Sim::UI::PeakTap inputPeakTap, outputPeakTap;
     std::atomic<bool>  pendingDspReset        { false };
     int lastEditorWidth                       = 1470;

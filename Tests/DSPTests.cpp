@@ -21,6 +21,7 @@
 #include "DSP/BossOverdrive.h"
 #include "DSP/Amp/NamProcessor.h"
 #include "DSP/ModularPedalboard.h"
+#include "DSP/OutputLimiter.h"
 #include "DSP/PedalID.h"
 #include "DSP/PedalboardChain.h"
 #include "Presets/PresetManager.h"
@@ -4053,7 +4054,7 @@ bool testBossIR2AmpAndCab()
         return false;
     }
 
-    auto runType = [&](BossBD2Sim::DSP::BossIR2::Type t, bool chB) -> float
+    auto runType = [&](BossBD2Sim::DSP::BossIR2::Type t, bool chB, float amplitude) -> float
     {
         ir2.reset();
         ir2.setType(t);
@@ -4065,7 +4066,7 @@ bool testBossIR2AmpAndCab()
             for (int i = 0; i < 256; ++i)
             {
                 const int n = blk * 256 + i;
-                const float s = 0.25f * std::sin(2.0f * 3.14159265f * 220.0f * static_cast<float>(n) / 48000.0f);
+                const float s = amplitude * std::sin(2.0f * 3.14159265f * 220.0f * static_cast<float>(n) / 48000.0f);
                 buf.setSample(0, i, s);
                 buf.setSample(1, i, s);
             }
@@ -4082,12 +4083,15 @@ bool testBossIR2AmpAndCab()
         return static_cast<float>(std::sqrt(sumSq / (8.0 * 256.0)));
     };
 
-    const float rmsCleanA = runType(BossBD2Sim::DSP::BossIR2::Type::Clean, false);
-    const float rmsRfierA = runType(BossBD2Sim::DSP::BossIR2::Type::Rfier, false);
-    const float rmsRfierB = runType(BossBD2Sim::DSP::BossIR2::Type::Rfier, true);
-    if (rmsCleanA <= 0.01f || rmsRfierA <= 0.01f || rmsRfierB <= rmsRfierA)
+    const float rmsCleanA = runType(BossBD2Sim::DSP::BossIR2::Type::Clean, false, 0.25f);
+    const float rmsRfierA = runType(BossBD2Sim::DSP::BossIR2::Type::Rfier, false, 0.25f);
+    const float rmsRfierB = runType(BossBD2Sim::DSP::BossIR2::Type::Rfier, true, 0.25f);
+    // Channel B has more drive but not more volume, so it must hold a quiet note up better than channel A.
+    const float sustainA = runType(BossBD2Sim::DSP::BossIR2::Type::Rfier, false, 0.0025f) / rmsRfierA;
+    const float sustainB = runType(BossBD2Sim::DSP::BossIR2::Type::Rfier, true, 0.0025f) / rmsRfierB;
+    if (rmsCleanA <= 0.01f || rmsRfierA <= 0.01f || rmsRfierB <= 0.01f || sustainB <= sustainA * 1.05f)
     {
-        std::cerr << "[FAIL] BossIR2: unexpected RMS cleanA=" << rmsCleanA << " rfierA=" << rmsRfierA << " rfierB=" << rmsRfierB << "\n";
+        std::cerr << "[FAIL] BossIR2: unexpected RMS cleanA=" << rmsCleanA << " rfierA=" << rmsRfierA << " rfierB=" << rmsRfierB << " sustainA=" << sustainA << " sustainB=" << sustainB << "\n";
         return false;
     }
 
@@ -4156,6 +4160,7 @@ static bool testBossOverdriveTriplet()
     sd1.setLevel(0.6f);
     sd1.setDrive(0.65f);
     sd1.setTone(0.05f);
+    sd1.reset(); // skip the fade-in from bypass, which would let the dry sine into the measurement
     auto bSd1Dark = makeSine(3500.0f, 0.2f);
     sd1.process(bSd1Dark);
     const float rSd1Dark = rms(bSd1Dark);
@@ -4449,6 +4454,158 @@ static int testNamSampleRateConversion()
     return 1;
 }
 
+/** Turning a drive or amp on must not jump the volume, whatever its gain knob. */
+static bool testLoudnessMatch()
+{
+    using namespace BossBD2Sim::DSP;
+    constexpr int kLength = 48000 * 2;
+
+    // Plucked strings (Karplus-Strong) peaking at -12 dBFS, like a guitar into the interface.
+    std::vector<float> guitar;
+    juce::Random random(7);
+    for (const double hz : { 110.0, 146.8, 196.0, 220.0, 261.6, 329.6, 392.0, 440.0 })
+    {
+        std::vector<float> string(static_cast<std::size_t>(kSampleRate / hz));
+        float smooth = 0.0f, previous = 0.0f;
+        for (auto& s : string)
+            s = smooth += 0.45f * (random.nextFloat() * 2.0f - 1.0f - smooth);
+        for (int i = 0; i < kLength / 8; ++i)
+        {
+            auto& s       = string[static_cast<std::size_t>(i) % string.size()];
+            const float x = s;
+            s             = 0.4985f * (x + previous);
+            previous      = x;
+            guitar.push_back(x);
+        }
+    }
+    float peak = 0.0f;
+    for (const float s : guitar)
+        peak = std::max(peak, std::abs(s));
+    for (auto& s : guitar)
+        s *= 0.25f / peak;
+
+    // Loudness change in dB, with the K-weighting of ITU-R BS.1770.
+    auto changeDb = [&](IPedalEffect& pedal)
+    {
+        auto energy = [](const std::vector<float>& x)
+        {
+            juce::dsp::IIR::Filter<double> shelf(juce::dsp::IIR::Coefficients<double>::makeHighShelf(kSampleRate, 1500.0, 0.707, 1.585));
+            juce::dsp::IIR::Filter<double> lowCut(juce::dsp::IIR::Coefficients<double>::makeHighPass(kSampleRate, 38.0, 0.5));
+            double sum = 0.0;
+            for (const float s : x)
+            {
+                const double y = lowCut.processSample(shelf.processSample(static_cast<double>(s)));
+                sum += y * y;
+            }
+            return sum;
+        };
+        std::vector<float> out = guitar;
+        juce::AudioBuffer<float> buf(2, kBlockSize);
+        pedal.reset();
+        for (int off = 0; off + kBlockSize <= kLength; off += kBlockSize)
+        {
+            for (int ch = 0; ch < 2; ++ch)
+                buf.copyFrom(ch, 0, guitar.data() + off, kBlockSize);
+            pedal.process(buf);
+            std::copy_n(buf.getReadPointer(0), kBlockSize, out.begin() + off);
+        }
+        return static_cast<float>(10.0 * std::log10(energy(out) / energy(guitar)));
+    };
+
+    BossOD1 od1;
+    BossSD1 sd1;
+    BossSD1w sd1w;
+    BossIR2 ir2;
+    for (IPedalEffect* p : { static_cast<IPedalEffect*>(&od1), static_cast<IPedalEffect*>(&sd1),
+                             static_cast<IPedalEffect*>(&sd1w), static_cast<IPedalEffect*>(&ir2) })
+    {
+        p->prepare(kSampleRate, kBlockSize, 2);
+    }
+    od1.setBypassed(false);
+    sd1.setBypassed(false);
+    sd1w.setBypassed(false);
+    ir2.setBypassed(false);
+
+    bool ok     = true;
+    float worst = 0.0f;
+    auto check  = [&](const char* name, float knob, IPedalEffect& pedal)
+    {
+        const float db = changeDb(pedal);
+        worst          = std::max(worst, std::abs(db));
+        if (!(std::abs(db) <= 3.0f))
+        {
+            std::cerr << "[FAIL] LoudnessMatch: " << name << " at gain " << knob << " changes the volume by " << db << " dB\n";
+            ok = false;
+        }
+    };
+    for (const float knob : { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f })
+    {
+        od1.setDrive(knob);
+        sd1.setDrive(knob);
+        sd1w.setDrive(knob);
+        check("OD-1", knob, od1);
+        check("SD-1", knob, sd1);
+        check("SD-1W", knob, sd1w);
+        ir2.setGain(knob);
+        for (const auto type : { BossIR2::Type::Clean, BossIR2::Type::Rfier })
+            for (const bool channelB : { false, true })
+            {
+                ir2.setType(type);
+                ir2.setChannelB(channelB);
+                check(channelB ? "IR-2 B" : "IR-2 A", knob, ir2);
+            }
+    }
+    if (ok)
+        std::cout << "[PASS] LoudnessMatch (largest change " << worst << " dB)\n";
+    return ok;
+}
+
+static bool testOutputLimiter()
+{
+    using BossBD2Sim::DSP::OutputLimiter;
+    auto fail = [](const char* what) { std::cerr << "[FAIL] OutputLimiter: " << what << "\n"; return false; };
+
+    OutputLimiter limiter;
+    limiter.prepare(kSampleRate);
+    juce::AudioBuffer<float> buf(2, kBlockSize), before(2, kBlockSize);
+    auto fill = [&](float amplitude)
+    {
+        for (int i = 0; i < kBlockSize; ++i)
+        {
+            const float s = amplitude * std::sin(0.05f * static_cast<float>(i));
+            buf.setSample(0, i, s);
+            buf.setSample(1, i, 0.5f * s);
+        }
+        before.makeCopyOf(buf);
+    };
+
+    fill(0.95f);
+    limiter.process(buf);
+    for (int ch = 0; ch < 2; ++ch)
+        for (int i = 0; i < kBlockSize; ++i)
+            if (buf.getSample(ch, i) != before.getSample(ch, i))
+                return fail("changed a signal that was under the ceiling");
+
+    fill(4.0f);
+    limiter.process(buf);
+    if (buf.getMagnitude(0, kBlockSize) > OutputLimiter::kCeiling + 1.0e-5f)
+        return fail("let a peak over the ceiling");
+    for (int i = 0; i < kBlockSize; ++i)
+        if (std::abs(buf.getSample(1, i) - 0.5f * buf.getSample(0, i)) > 1.0e-5f)
+            return fail("moved the stereo image");
+
+    for (int block = 0; block < 100; ++block) // about one second of quiet signal
+    {
+        fill(0.2f);
+        limiter.process(buf);
+    }
+    if (buf.getSample(0, 100) != before.getSample(0, 100))
+        return fail("did not return to the full level");
+
+    std::cout << "[PASS] OutputLimiter\n";
+    return true;
+}
+
 static bool testHeaderLevelMeter()
 {
     using BossBD2Sim::UI::MeterBallistics;
@@ -4546,6 +4703,8 @@ int main()
     allPassed &= testBossOverdriveTriplet();
     allPassed &= testBossIR200DualIRAndBass();
 
+    allPassed &= testLoudnessMatch();
+    allPassed &= testOutputLimiter();
     allPassed &= testHeaderLevelMeter();
     allPassed &= testHostRatesAndBlockSizes();
     allPassed &= (testNamSampleRateConversion() == 1);

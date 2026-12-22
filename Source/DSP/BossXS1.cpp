@@ -241,7 +241,11 @@ void BossXS1::process(juce::AudioBuffer<float>& buffer)
             st.dcOutPrev      = dcOut;
             wet               = std::isfinite(dcOut) ? dcOut : 0.0f;
 
-            const float activeOut = dryAligned * (1.0f - bal) + wet * bal;
+            // Shifted and dry signals add as power, so a plain crossfade dips about 3 dB in the middle.
+            const float dryGain   = 1.0f - bal;
+            const float shifted   = std::min(1.0f, rateDiff * 20.0f);
+            const float makeUp    = 1.0f + shifted * (1.0f / std::sqrt(dryGain * dryGain + bal * bal) - 1.0f);
+            const float activeOut = (dryAligned * dryGain + wet * bal) * makeUp;
             const float outSample = dryAligned * (1.0f - actMix) + activeOut * actMix;
 
             buffer.setSample(ch, n, outSample);
