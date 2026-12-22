@@ -254,8 +254,6 @@ private:
     BossBD2Sim::UI::BoardQuickEditor quickEditor;
     bool quickEditorOpen = false;
     [[nodiscard]] juce::Rectangle<float> getQuickDisplayArea() const;
-    void refreshQuickPanel();                          // controls of the pedal in the quick editor
-    std::vector<juce::Component*> quickPanelPaintComps; // board components painted enlarged there
     void openQuickEditor(BossBD2Sim::PedalID id);
     void closeQuickEditor();
     // One board size while the editor is open, whatever pedal it shows, so the board never

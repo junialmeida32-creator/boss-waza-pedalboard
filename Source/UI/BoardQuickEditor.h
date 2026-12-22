@@ -2,6 +2,9 @@
 
 #include "../DSP/PedalID.h"
 #include "PtBR.h"
+#include "BD2LookAndFeel.h"
+#include "BossHandelFont.h"
+#include "GraphicEQSliderBank.h"
 #include "PX1Components.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -86,29 +89,13 @@ public:
     [[nodiscard]] juce::Rectangle<int> getDisplayArea() const noexcept { return displayArea; }
     [[nodiscard]] juce::Rectangle<float> getDisplaySource() const noexcept { return regionForCurrent(); }
 
-    // Every other pedal shows its own control panel, enlarged: the board paints that part of
-    // the pedal (artwork and its real knobs, switches, faders, LEDs) into getDisplayArea(), and
-    // this editor turns clicks and drags there into changes on the pedal's own controls.
-    struct PanelTarget
-    {
-        juce::Component* comp = nullptr;   // a slider, button or combo box on the board pedal
-        juce::Rectangle<float> art;        // where it sits, in the pedal artwork's coordinates
-    };
-    void setPanel(juce::Rectangle<float> artRegion, std::vector<PanelTarget> targets)
-    {
-        if (pedalHasDisplay(pedal))
-            return;
-        if (artRegion == panelRegion && targets.size() == panelTargets.size())
-        {
-            panelTargets = std::move(targets);
-            return;
-        }
-        panelRegion  = artRegion;
-        panelTargets = std::move(targets);
-        resized();
-        repaint();
-    }
-    [[nodiscard]] bool isPanelMode() const noexcept { return !pedalHasDisplay(pedal) && !panelRegion.isEmpty(); }
+    // Every other pedal is shown as its own faceplate: the editor takes the pedal's colour,
+    // with its name printed as on the pedal, the indicator LED, its knobs laid out across the
+    // panel (meters and the EQ faders where the pedal has them).
+    [[nodiscard]] bool isFaceMode() const noexcept { return meta != nullptr && !pedalHasDisplay(pedal); }
+
+    // Gain-reduction meter value for CP-1X / BC-1X / NS-1X, in the board meter's units.
+    std::function<float()> getMeterValue;
 
     void showPedal(BossBD2Sim::PedalID id)
     {
@@ -117,10 +104,8 @@ public:
 
         clearControls();
         pedal = id;
-        panelRegion = {};
-        panelTargets.clear();
-        dragTarget = nullptr;
         meta  = BossBD2Sim::getPedalMetadata(id);
+        const auto face = faceFor(id);
 
         for (const auto& spec : getSpecs(id))
         {
@@ -150,7 +135,8 @@ public:
                 k->slider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
                 k->slider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
                 k->slider.setRotaryParameters(juce::degreesToRadians(225.0f), juce::degreesToRadians(495.0f), true);
-                k->slider.setLookAndFeel(&knobLnf);
+                k->slider.setLookAndFeel(isFaceMode() ? static_cast<juce::LookAndFeel*>(&faceLnf) : &knobLnf);
+                BossBD2Sim::UI::BD2LookAndFeel::setKnobStyle(k->slider, face.knob);
                 k->slider.setMouseCursor(juce::MouseCursor::UpDownResizeCursor);
                 k->slider.setDoubleClickReturnValue(true, param->convertFrom0to1(param->getDefaultValue()));
                 k->slider.setTooltip(k->label + juce::String::fromUTF8(" · arraste para cima ou para baixo, duplo clique volta ao padrão"));
@@ -159,6 +145,45 @@ public:
                 addAndMakeVisible(k->slider);
                 knobs.push_back(std::move(k));
             }
+        }
+
+        // The equalizers keep their faders: a fader bank on the pedal's dark fader panel.
+        if (id == BossBD2Sim::PedalID::GE7 || id == BossBD2Sim::PedalID::GEB7)
+        {
+            const bool bass = id == BossBD2Sim::PedalID::GEB7;
+            eqBank = bass ? std::make_unique<GraphicEQSliderBank>(apvts,
+                                std::array<const char*, 8> { "geb7_b50", "geb7_b120", "geb7_b400", "geb7_b500", "geb7_b800", "geb7_b4500", "geb7_b10000", "geb7_level" },
+                                std::array<const char*, 8> { "50", "120", "400", "500", "800", "4.5k", "10k", "Volume" }, true)
+                          : std::make_unique<GraphicEQSliderBank>(apvts,
+                                std::array<const char*, 8> { "ge7_b100", "ge7_b200", "ge7_b400", "ge7_b800", "ge7_b1600", "ge7_b3200", "ge7_b6400", "ge7_level" },
+                                std::array<const char*, 8> { "100", "200", "400", "800", "1.6k", "3.2k", "6.4k", "Volume" }, false);
+            eqBank->setAccent(juce::Colour(0xffff7a45));
+            addAndMakeVisible(*eqBank);
+            for (auto& k : knobs)
+                k->slider.setVisible(false);
+        }
+
+        // A pedal with no knobs (DC-2W) gets its mode selector as a row of buttons on the face.
+        if (isFaceMode() && knobs.empty() && !choices.empty())
+        {
+            faceModeChoice = choices.back().get();
+            faceModeChoice->box.setVisible(false);
+            auto* param = dynamic_cast<juce::AudioParameterChoice*>(apvts.getParameter(getSpecs(id).back().paramId));
+            for (int i = 0; param != nullptr && i < param->choices.size(); ++i)
+            {
+                auto b = std::make_unique<juce::TextButton>(BossBD2Sim::ptbr::choice(param->choices[i]));
+                b->setWantsKeyboardFocus(false);
+                b->setMouseCursor(juce::MouseCursor::PointingHandCursor);
+                b->setClickingTogglesState(false);
+                b->setColour(juce::TextButton::buttonColourId, juce::Colour(0xff26282c));
+                b->setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xfff2f3f5));
+                b->setColour(juce::TextButton::textColourOffId, juce::Colour(0xffe8eaee));
+                b->setColour(juce::TextButton::textColourOnId, juce::Colour(0xff17191d));
+                b->onClick = [this, i] { faceModeChoice->box.setSelectedItemIndex(i, juce::sendNotificationSync); refreshFaceModeButtons(); };
+                addAndMakeVisible(*b);
+                faceModeBtns.push_back(std::move(b));
+            }
+            refreshFaceModeButtons();
         }
 
         buildDisplayButtons();
@@ -172,13 +197,18 @@ public:
     {
         juce::Component::setVisible(shouldBeVisible);
         if (shouldBeVisible)
-            startTimerHz(10);
+            startTimerHz(24);
         else
             stopTimer();
     }
 
     void paint(juce::Graphics& g) override
     {
+        if (isFaceMode())
+        {
+            paintFace(g);
+            return;
+        }
         const auto b      = getLocalBounds().toFloat();
         const auto accent = meta != nullptr ? juce::Colour(meta->accentArgb) : juce::Colour(0xff5b9aff);
 
@@ -207,7 +237,7 @@ public:
         g.drawText(juce::String::fromUTF8(BossBD2Sim::categoryDisplayName(meta->category)), 18, 12, 190, 14, juce::Justification::centredLeft, false);
 
         g.setColour(juce::Colours::white);
-        if (hasDisplay() && !isPanelMode())
+        if (hasDisplay())
         {
             g.setFont(juce::Font(juce::FontOptions(15.0f).withStyle("Bold")));
             g.drawText(meta->shortName, displayArea.getRight() - 120, 8, 120, 18, juce::Justification::centredRight, false);
@@ -226,8 +256,6 @@ public:
         // Knob captions and values
         for (const auto& k : knobs)
         {
-            if (isPanelMode())
-                break;
             const auto r = k->slider.getBounds();
             g.setColour(juce::Colour(0xffc9d2de));
             g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
@@ -258,7 +286,10 @@ public:
     void resized() override
     {
         displayArea = {};
-        layoutTall(regionForCurrent());
+        if (isFaceMode())
+            layoutFace();
+        else
+            layoutTall(regionForCurrent());
     }
 
     // The IR-200 EQ page's graph, in the pedal artwork's coordinates (matches the board drawing).
@@ -278,19 +309,6 @@ public:
 
     void mouseMove(const juce::MouseEvent& e) override
     {
-        if (isPanelMode())
-        {
-            auto* t = panelTargetAt(e.getPosition().toFloat());
-            setMouseCursor(t == nullptr ? juce::MouseCursor::NormalCursor
-                           : dynamic_cast<juce::Slider*>(t) != nullptr ? juce::MouseCursor::UpDownResizeCursor
-                                                                       : juce::MouseCursor::PointingHandCursor);
-            if (t != hoverTarget)
-            {
-                hoverTarget = t;
-                repaint();
-            }
-            return;
-        }
         setMouseCursor(eqBandAt(e.getPosition().toFloat()) >= 0 ? juce::MouseCursor::UpDownResizeCursor
                                                                  : (pedal == BossBD2Sim::PedalID::IR200 && displayArea.contains(e.getPosition())
                                                                         ? juce::MouseCursor::PointingHandCursor
@@ -299,13 +317,6 @@ public:
 
     void mouseDown(const juce::MouseEvent& e) override
     {
-        if (isPanelMode())
-        {
-            dragTarget = panelTargetAt(e.getPosition().toFloat());
-            if (auto* sl = dynamic_cast<juce::Slider*>(dragTarget))
-                dragStartValue = sl->getValue();
-            return;
-        }
         if (pedal != BossBD2Sim::PedalID::IR200 || !displayArea.contains(e.getPosition()))
             return;
 
@@ -329,21 +340,6 @@ public:
 
     void mouseDrag(const juce::MouseEvent& e) override
     {
-        if (isPanelMode())
-        {
-            if (auto* sl = dynamic_cast<juce::Slider*>(dragTarget))
-            {
-                // Faders follow the mouse over their own length; knobs take 180 px for the full turn.
-                const bool linear = sl->getSliderStyle() == juce::Slider::LinearVertical;
-                const float span  = linear ? std::max(30.0f, panelRectFor(dragTarget).getHeight() * 0.8f) : 180.0f;
-                const double sens = e.mods.isShiftDown() ? 0.25 : 1.0;
-                const double range = sl->getMaximum() - sl->getMinimum();
-                const double delta = -static_cast<double>(e.getDistanceFromDragStartY()) / span * range * sens;
-                sl->setValue(juce::jlimit(sl->getMinimum(), sl->getMaximum(), dragStartValue + delta));
-                repaint();
-            }
-            return;
-        }
         if (eqDragBand < 0)
             return;
         if (auto* k = eqKnob(eqDragBand))
@@ -357,21 +353,8 @@ public:
         }
     }
 
-    void mouseUp(const juce::MouseEvent& e) override
+    void mouseUp(const juce::MouseEvent&) override
     {
-        if (isPanelMode())
-        {
-            if (dragTarget != nullptr && !e.mouseWasDraggedSinceMouseDown() && e.getNumberOfClicks() < 2)
-            {
-                if (auto* b = dynamic_cast<juce::Button*>(dragTarget))
-                    b->triggerClick();
-                else if (auto* cb = dynamic_cast<juce::ComboBox*>(dragTarget))
-                    cb->showPopup();
-            }
-            dragTarget = nullptr;
-            repaint();
-            return;
-        }
         if (eqDragBand >= 0)
             if (auto* k = eqKnob(eqDragBand))
                 k->param->endChangeGesture();
@@ -380,14 +363,6 @@ public:
 
     void mouseDoubleClick(const juce::MouseEvent& e) override
     {
-        if (isPanelMode())
-        {
-            // Double click puts a knob or fader back to its default, as on the board.
-            if (auto* sl = dynamic_cast<juce::Slider*>(panelTargetAt(e.getPosition().toFloat())))
-                if (sl->isDoubleClickReturnEnabled())
-                    sl->setValue(sl->getDoubleClickReturnValue());
-            return;
-        }
         // Double click on a band puts it back flat, like the knobs.
         const int band = eqBandAt(e.getPosition().toFloat());
         if (auto* k = band >= 0 ? eqKnob(band) : nullptr)
@@ -400,33 +375,7 @@ public:
 private:
     [[nodiscard]] juce::Rectangle<float> regionForCurrent() const noexcept
     {
-        const auto d = displayRegionFor(pedal);
-        return d.isEmpty() ? panelRegion : d;
-    }
-
-    [[nodiscard]] juce::Rectangle<float> panelRectFor(const juce::Component* c) const
-    {
-        for (const auto& t : panelTargets)
-            if (t.comp == c)
-                return artToDisplay(t.art);
-        return {};
-    }
-
-    // Topmost target under the point (small controls win over big ones they sit on).
-    [[nodiscard]] juce::Component* panelTargetAt(juce::Point<float> pt) const
-    {
-        juce::Component* best = nullptr;
-        float bestArea = 1.0e9f;
-        for (const auto& t : panelTargets)
-        {
-            const auto r = artToDisplay(t.art).expanded(3.0f);
-            if (r.contains(pt) && r.getWidth() * r.getHeight() < bestArea)
-            {
-                best = t.comp;
-                bestArea = r.getWidth() * r.getHeight();
-            }
-        }
-        return best;
+        return displayRegionFor(pedal);
     }
 
     // 0 = bass, 1 = middle, 2 = treble under the point, or -1 when it is not on the EQ graph.
@@ -441,6 +390,257 @@ private:
         return u < 0.36f ? 0 : (u < 0.64f ? 1 : 2);
     }
 
+    // How a pedal looks on its faceplate: body colour (as drawn on the board), the name printed
+    // on it, the knob style it uses and the gain-reduction meter it has, if any.
+    struct Face
+    {
+        juce::Colour body { 0xff3a3f47 };
+        const char* name = "";
+        BossBD2Sim::UI::BD2LookAndFeel::KnobStyle knob = BossBD2Sim::UI::BD2LookAndFeel::KnobStyle::BossBlackSilverCap;
+        int meterLeds = 0;
+    };
+    static Face faceFor(BossBD2Sim::PedalID id) noexcept
+    {
+        using P  = BossBD2Sim::PedalID;
+        using KS = BossBD2Sim::UI::BD2LookAndFeel::KnobStyle;
+        switch (id)
+        {
+            case P::XS1:  return { juce::Colour(0xff2682c8), "Transpositor Polifônico", KS::BossFlatBlackRed };
+            case P::MO2:  return { juce::Colour(0xff72a9e0), "Multi Harmônicos", KS::BossFlatSilver };
+            case P::CP1X: return { juce::Colour(0xff0b74b8), "Compressor", KS::BossFlatSilver, 11 };
+            case P::BP1W: return { juce::Colour(0xffd8cfbd), "Booster / Pré-amp", KS::BossBlackSilverCap };
+            case P::BD2W: return { juce::Colour(0xff0e6ac2), "Drive de Blues", KS::BossWazaStandard };
+            case P::CE2W: return { juce::Colour(0xff2e8394), "Chorus", KS::BossBlackSilverCap };
+            case P::DC2W: return { juce::Colour(0xffb28ce8), "Dimension C", KS::BossBlackSilverCap };
+            case P::RT2:  return { juce::Colour(0xffd8ceb8), "Caixa Rotativa", KS::BossBlackSilverCap };
+            case P::DM2W: return { juce::Colour(0xffd8404f), "Delay", KS::BossBlackSilverCap };
+            case P::RV6:  return { juce::Colour(0xff8d949c), "Reverb", KS::BossFlatBlackRed };
+            case P::AC2:  return { juce::Colour(0xffe6a422), "Simulador de Violão", KS::BossFlatSilver };
+            case P::BC1X: return { juce::Colour(0xff178e5f), "Comp. de Baixo", KS::BossFlatSilver, 14 };
+            case P::BB1X: return { juce::Colour(0xffbfc3c9), "Drive de Baixo", KS::BossBlackSilverCap };
+            case P::OC2:  return { juce::Colour(0xff7a4d31), "Oitavador", KS::BossBlackSilverCap };
+            case P::GEB7: return { juce::Colour(0xff9aa0a8), "Equalizador de Baixo", KS::BossBlackSilverCap };
+            case P::CEB3: return { juce::Colour(0xff5e85a8), "Chorus de Baixo", KS::BossFlatSilver };
+            case P::NS1X: return { juce::Colour(0xffe2e1dc), "Supressor de Ruído", KS::BossFlatSilver, 11 };
+            case P::GE7:  return { juce::Colour(0xffd4d1c8), "Equalizador", KS::BossBlackSilverCap };
+            case P::IR2:  return { juce::Colour(0xff56606b), "Amp e Caixa", KS::BossBlackSilverCap };
+            case P::OD1:  return { juce::Colour(0xfff2ce36), "OverDrive", KS::BossBlackSilverCap };
+            case P::SD1:  return { juce::Colour(0xfff2ce36), "Super OverDrive", KS::BossBlackSilverCap };
+            case P::SD1W: return { juce::Colour(0xfff2ce36), "Super OverDrive", KS::BossBlackSilverCap };
+            default:      return {};
+        }
+    }
+    void refreshFaceModeButtons()
+    {
+        if (faceModeChoice == nullptr)
+            return;
+        const int sel = faceModeChoice->box.getSelectedItemIndex();
+        for (int i = 0; i < static_cast<int>(faceModeBtns.size()); ++i)
+            faceModeBtns[static_cast<std::size_t>(i)]->setToggleState(i == sel, juce::dontSendNotification);
+    }
+
+    [[nodiscard]] juce::Colour faceInk() const noexcept
+    {
+        return faceFor(pedal).body.getPerceivedBrightness() > 0.62f ? juce::Colour(0xff17191d) : juce::Colour(0xfff4f6f8);
+    }
+
+    // Faceplate layout: name block on the left, knobs spread over the middle (labels above,
+    // values below), meter under them, selectors and buttons in the right column.
+    void layoutFace()
+    {
+        layoutRightColumn();
+        const int w = getWidth(), h = getHeight();
+        const int ax0 = 236, ax1 = w - 186;
+        const auto face = faceFor(pedal);
+        faceMeterArea = {};
+        faceEqArea    = {};
+        faceKnobArea  = { ax0, 34, ax1 - ax0, h - 44 };
+
+        if (eqBank != nullptr)
+        {
+            faceEqArea = juce::Rectangle<int>(ax0, 34, ax1 - ax0, h - 48).withSizeKeepingCentre(std::min(ax1 - ax0, 560), h - 48);
+            eqBank->setBounds(faceEqArea.reduced(16, 10));
+            return;
+        }
+        if (face.meterLeds > 0)
+        {
+            const int mw = face.meterLeds * 20 + 16;
+            faceMeterArea = { (ax0 + ax1 - mw) / 2, h - 34, mw, 22 };
+        }
+        if (!faceModeBtns.empty())
+        {
+            const int nb = static_cast<int>(faceModeBtns.size());
+            const int bw = std::min(96, (ax1 - ax0) / nb - 12);
+            const int x0 = (ax0 + ax1 - (bw + 12) * nb + 12) / 2;
+            for (int i = 0; i < nb; ++i)
+                faceModeBtns[static_cast<std::size_t>(i)]->setBounds(x0 + i * (bw + 12), h / 2 - 22, bw, 52);
+        }
+        const int n = static_cast<int>(knobs.size());
+        if (n == 0)
+            return;
+        const int areaW  = ax1 - ax0;
+        const int cellW  = std::min(150, areaW / n);
+        const int top    = 58;
+        const int bottom = (faceMeterArea.isEmpty() ? h - 30 : faceMeterArea.getY() - 22);
+        const int dia    = juce::jlimit(40, 96, std::min(cellW - 30, bottom - top));
+        knobCellW = cellW;
+        const int rowX = ax0 + (areaW - cellW * n) / 2;
+        for (int i = 0; i < n; ++i)
+            knobs[static_cast<std::size_t>(i)]->slider.setBounds(rowX + i * cellW + (cellW - dia) / 2, top + (bottom - top - dia) / 2, dia, dia);
+    }
+
+    void paintFace(juce::Graphics& g)
+    {
+        const auto b    = getLocalBounds().toFloat();
+        const auto face = faceFor(pedal);
+        const auto ink  = faceInk();
+        const bool on   = isOn();
+
+        // Body: painted metal in the pedal's colour with a soft top light and a bevel.
+        g.setColour(juce::Colour(0xaa000000));
+        g.fillRoundedRectangle(b.translated(0.0f, 3.0f), 12.0f);
+        juce::ColourGradient body(face.body.brighter(0.10f), 0.0f, b.getY(), face.body.darker(0.18f), 0.0f, b.getBottom(), false);
+        g.setGradientFill(body);
+        g.fillRoundedRectangle(b, 12.0f);
+        juce::ColourGradient sheen(juce::Colour(0x1effffff), b.getX(), b.getY(), juce::Colour(0x00ffffff), b.getX() + b.getWidth() * 0.45f, b.getBottom(), false);
+        g.setGradientFill(sheen);
+        g.fillRoundedRectangle(b, 12.0f);
+        g.setColour(juce::Colour(0x50ffffff));
+        g.drawRoundedRectangle(b.reduced(1.5f), 11.0f, 1.0f);
+        g.setColour(juce::Colour(0x90000000));
+        g.drawRoundedRectangle(b.reduced(0.5f), 12.0f, 1.0f);
+
+        // Name block, printed as on the pedal.
+        const float nameW = 196.0f;
+        g.setColour(ink.withAlpha(0.6f));
+        g.setFont(juce::Font(juce::FontOptions(10.0f).withStyle("Bold")));
+        g.drawText(juce::String::fromUTF8(BossBD2Sim::categoryDisplayName(meta->category)), 22, 14, 200, 14, juce::Justification::centredLeft, false);
+        const auto name = juce::String::fromUTF8(face.name);
+        float capH = 30.0f;
+        float y    = 44.0f;
+        const float oneLine = std::min(30.0f, 30.0f * nameW / std::max(1.0f, HandelFont::measureWidth(name, 30.0f)));
+        if (oneLine < 19.0f && name.containsChar(' '))
+        {
+            // Two lines, broken at the space that balances them, both at the same size.
+            juce::String l1, l2;
+            float best = 1.0e9f;
+            for (int i = name.indexOfChar(' '); i >= 0; i = name.indexOfChar(i + 1, ' '))
+            {
+                const auto a = name.substring(0, i), c = name.substring(i + 1);
+                const float wMax = std::max(HandelFont::measureWidth(a, 25.0f), HandelFont::measureWidth(c, 25.0f));
+                if (wMax < best) { best = wMax; l1 = a; l2 = c; }
+            }
+            capH = 25.0f * std::min(1.0f, nameW / best);
+            HandelFont::drawText(g, l1, 22.0f, y, capH, ink);
+            y += capH * 1.35f;
+            HandelFont::drawText(g, l2, 22.0f, y, capH, ink);
+        }
+        else
+        {
+            HandelFont::drawText(g, name, 22.0f, y + (30.0f - oneLine) * 0.5f, oneLine, ink, juce::Justification::centredLeft, nameW);
+        }
+        y += capH * 1.45f;
+        HandelFont::drawText(g, meta->shortName, 22.0f, y, 17.0f, ink, juce::Justification::centredRight, nameW);
+        g.setColour(ink.withAlpha(0.7f));
+        g.setFont(juce::Font(juce::FontOptions(11.0f)));
+        g.drawFittedText(juce::String::fromUTF8(meta->subtitle), 22, getHeight() - 40, 200, 28, juce::Justification::bottomLeft, 2, 0.85f);
+
+        // Indicator LED at the top of the control area.
+        {
+            const juce::Point<float> led(static_cast<float>(faceKnobArea.getCentreX()), 19.0f);
+            const auto lc = juce::Colour(0xffff2a1f);
+            g.setColour(juce::Colour(0x70000000));
+            g.fillEllipse(led.x - 7.5f, led.y - 7.0f, 15.0f, 15.0f);
+            if (on)
+            {
+                juce::ColourGradient glow(lc.withAlpha(0.55f), led.x, led.y, lc.withAlpha(0.0f), led.x + 16.0f, led.y, true);
+                g.setGradientFill(glow);
+                g.fillEllipse(led.x - 16.0f, led.y - 16.0f, 32.0f, 32.0f);
+            }
+            juce::ColourGradient lens(on ? lc.brighter(0.5f) : juce::Colour(0xff5a1712), led.x - 2.0f, led.y - 2.0f,
+                                      on ? lc.darker(0.2f) : juce::Colour(0xff250806), led.x + 4.0f, led.y + 4.0f, true);
+            g.setGradientFill(lens);
+            g.fillEllipse(led.x - 5.5f, led.y - 5.5f, 11.0f, 11.0f);
+            g.setColour(juce::Colour(0x90ffffff));
+            g.fillEllipse(led.x - 3.0f, led.y - 3.6f, 3.0f, 2.0f);
+            g.setColour(ink.withAlpha(0.75f));
+            g.setFont(juce::Font(juce::FontOptions(8.5f).withStyle("Bold")));
+            g.drawText("INDICADOR", juce::Rectangle<float>(led.x + 12.0f, led.y - 6.0f, 80.0f, 12.0f), juce::Justification::centredLeft, false);
+        }
+
+        // Fader panel for the equalizers, dark as on the pedals.
+        if (!faceEqArea.isEmpty())
+        {
+            const auto r = faceEqArea.toFloat();
+            g.setColour(juce::Colour(0x50ffffff));
+            g.fillRoundedRectangle(r.translated(0.0f, 1.0f), 8.0f);
+            juce::ColourGradient panel(juce::Colour(0xff2a2c30), 0.0f, r.getY(), juce::Colour(0xff141518), 0.0f, r.getBottom(), false);
+            g.setGradientFill(panel);
+            g.fillRoundedRectangle(r, 8.0f);
+            g.setColour(juce::Colour(0xa0000000));
+            g.drawRoundedRectangle(r, 8.0f, 1.0f);
+        }
+
+        // Knob labels above, values below, in the pedal's ink.
+        if (eqBank == nullptr)
+            for (const auto& k : knobs)
+            {
+                const auto r = k->slider.getBounds();
+                const int lw = knobCellW - 6;
+                g.setColour(ink);
+                g.setFont(juce::Font(juce::FontOptions(11.5f).withStyle("Bold")));
+                g.drawFittedText(k->label, r.getCentreX() - lw / 2, r.getY() - 20, lw, 14, juce::Justification::centred, 1, 0.6f);
+                g.setColour(ink.withAlpha(0.8f));
+                g.setFont(juce::Font(juce::FontOptions(12.0f).withStyle("Bold")));
+                g.drawText(formatValue(*k), r.getCentreX() - lw / 2, r.getBottom() + 4, lw, 14, juce::Justification::centred, false);
+            }
+
+        // Gain-reduction meter: a dark strip of LEDs lighting from the right, as on the pedal.
+        if (!faceMeterArea.isEmpty())
+        {
+            const auto r = faceMeterArea.toFloat();
+            g.setColour(juce::Colour(0xff0d0e10));
+            g.fillRoundedRectangle(r, r.getHeight() * 0.5f);
+            g.setColour(juce::Colour(0x40ffffff));
+            g.drawRoundedRectangle(r.reduced(0.5f), r.getHeight() * 0.5f, 1.0f);
+            const int n = face.meterLeds;
+            const float v = (on && getMeterValue) ? getMeterValue() : 0.0f;
+            const float norm = juce::jlimit(0.0f, 1.0f, v / 14.0f);
+            const int lit = juce::jlimit(0, n, juce::roundToInt(std::pow(norm, 0.72f) * static_cast<float>(n)));
+            for (int i = 0; i < n; ++i)
+            {
+                const float cx = r.getX() + 18.0f + static_cast<float>(i) * 20.0f - 2.0f;
+                const float cy = r.getCentreY();
+                const auto c = i == 0 ? juce::Colour(0xffff3228) : (i <= 3 ? juce::Colour(0xffff9f1c) : juce::Colour(0xff2eff6e));
+                const bool isLit = i >= n - lit;
+                if (isLit)
+                {
+                    g.setColour(c.withAlpha(0.45f));
+                    g.fillEllipse(cx - 8.0f, cy - 8.0f, 16.0f, 16.0f);
+                }
+                g.setColour(isLit ? c : c.withAlpha(0.22f));
+                g.fillEllipse(cx - 5.0f, cy - 5.0f, 10.0f, 10.0f);
+            }
+        }
+
+        if (faceModeChoice != nullptr)
+        {
+            g.setColour(ink.withAlpha(0.85f));
+            g.setFont(juce::Font(juce::FontOptions(11.5f).withStyle("Bold")));
+            const auto r0 = faceModeBtns.front()->getBounds().getUnion(faceModeBtns.back()->getBounds());
+            g.drawText(faceModeChoice->label, r0.getX(), r0.getY() - 22, r0.getWidth(), 16, juce::Justification::centred, false);
+        }
+        for (const auto& c : choices)
+        {
+            if (!c->box.isVisible())
+                continue;
+            const auto r = c->box.getBounds();
+            g.setColour(ink.withAlpha(0.85f));
+            g.setFont(juce::Font(juce::FontOptions(10.0f).withStyle("Bold")));
+            g.drawText(c->label, r.getX(), r.getY() - 15, r.getWidth(), 13, juce::Justification::centredLeft, false);
+        }
+    }
+
     // Tall panel: big display on the left with its buttons underneath, knobs in a grid in the
     // middle, selectors and on/off/solo in the right column.
     void layoutTall(juce::Rectangle<float> src)
@@ -453,7 +653,7 @@ private:
         }
         const float aspect = src.getWidth() / src.getHeight();
         const int btnRowH  = displayBtns.empty() ? 0 : 36;
-        const int maxW     = isPanelMode() ? 500 : 400;
+        const int maxW     = 400;
         int dispH = h - 46 - btnRowH;
         int dispW = juce::roundToInt(aspect * static_cast<float>(dispH));
         if (dispW > maxW)
@@ -462,10 +662,7 @@ private:
             dispH = juce::roundToInt(static_cast<float>(dispW) / aspect);
         }
         const int top = 32 + ((h - 46 - btnRowH) - dispH) / 2;
-        // Panel mode: name on the left as for knob pedals, the pedal's panel centred after it.
-        const int panelLeft = 230, panelRight = getWidth() - 166 - 16;
-        const int left = isPanelMode() ? panelLeft + juce::jmax(0, (panelRight - panelLeft - dispW) / 2) : 22;
-        displayArea = { left, top, dispW, dispH };
+        displayArea = { 22, top, dispW, dispH };
 
         if (!displayBtns.empty())
         {
@@ -483,17 +680,6 @@ private:
             }
         }
 
-        if (isPanelMode())
-        {
-            // The pedal's own controls are in the panel; the right column keeps the selectors,
-            // on/off and solo, and the values are listed between the two.
-            for (auto& k : knobs)
-                k->slider.setVisible(false);
-            layoutRightColumn();
-            return;
-        }
-        for (auto& k : knobs)
-            k->slider.setVisible(true);
         layoutControls(displayArea.getRight() + 26);
     }
 
@@ -773,6 +959,9 @@ private:
             repaint();
         }
         refreshPx1Labels();
+        refreshFaceModeButtons();
+        if (isFaceMode() && getMeterValue && !faceMeterArea.isEmpty())
+            repaint(faceMeterArea.expanded(6));
     }
 
     // The PX-1's three knobs change meaning with the selected effect.
@@ -801,6 +990,8 @@ private:
 
     void clearControls()
     {
+        faceModeBtns.clear();
+        faceModeChoice = nullptr;
         for (auto& k : knobs)
         {
             k->attachment.reset();
@@ -812,6 +1003,9 @@ private:
         choices.clear();
         displayBtnAttachments.clear();
         displayBtns.clear();
+        eqBank.reset();
+        faceModeBtns.clear();
+        faceModeChoice = nullptr;
     }
 
     juce::AudioProcessorValueTreeState& apvts;
@@ -826,11 +1020,11 @@ private:
     juce::Rectangle<int> displayArea;
     int knobCellW = 100;
     int eqDragBand = -1;
-    juce::Rectangle<float> panelRegion;
-    std::vector<PanelTarget> panelTargets;
-    juce::Component* dragTarget  = nullptr;
-    juce::Component* hoverTarget = nullptr;
-    double dragStartValue = 0.0;
+    BossBD2Sim::UI::BD2LookAndFeel faceLnf;
+    std::unique_ptr<GraphicEQSliderBank> eqBank;
+    juce::Rectangle<int> faceKnobArea, faceMeterArea, faceEqArea;
+    ChoiceControl* faceModeChoice = nullptr;
+    std::vector<std::unique_ptr<juce::TextButton>> faceModeBtns;
     double eqDragStartValue = 0.0;
     bool lastOn = false;
 };

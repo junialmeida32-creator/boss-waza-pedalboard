@@ -2095,6 +2095,16 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         }
         repaint();
     };
+    quickEditor.getMeterValue = [this]
+    {
+        switch (quickEditor.getPedal())
+        {
+            case BossBD2Sim::PedalID::CP1X: return lastCp1GrDb;
+            case BossBD2Sim::PedalID::BC1X: return lastBc1xGrDb;
+            case BossBD2Sim::PedalID::NS1X: return std::min(lastNs1xRedDb, 60.0f) / 4.3f;
+            default:                        return 0.0f;
+        }
+    };
     quickEditor.getDisplayPage = [this] { return ir200LcdPage; };
     addChildComponent(quickEditor);
 
@@ -5153,10 +5163,7 @@ void BossBD2AudioProcessorEditor::updatePedalLayoutAndVisibility()
                     ? pm.getCurrentSlots()[static_cast<std::size_t>(quickEditorSlot)]
                     : BossBD2Sim::PedalID::Empty;
                 if (replacement != BossBD2Sim::PedalID::Empty)
-                {
                     quickEditor.showPedal(replacement);
-                    refreshQuickPanel();
-                }
                 else
                     quickEditorOpen = false;
             }
@@ -7181,67 +7188,83 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
         // polished teardrop with two screws, the cable leaving from its tail through a black
         // strain relief. On a pedal's side jack the tail points down so the cable loops under to
         // the next pedal; on a case jack (facing up) the plug sits on the socket, tail toward the pedal.
-        const float plugR = 6.5f * k;
+        const float plugR = 7.2f * k;
         auto drawPancake = [&g, plugR](juce::Point<float> centre, juce::Point<float> dir)
         {
-            const float R = plugR;
-            juce::Path body;
-            body.addEllipse(-R, -R, 2.0f * R, 2.0f * R);
-            juce::Path neck;
-            neck.startNewSubPath(0.0f, -0.82f * R);
-            neck.quadraticTo(1.0f * R, -0.7f * R, 1.75f * R, -0.42f * R);
-            neck.lineTo(1.75f * R, 0.42f * R);
-            neck.quadraticTo(1.0f * R, 0.7f * R, 0.0f, 0.82f * R);
-            neck.closeSubPath();
-            body.addPath(neck);
-            body.setUsingNonZeroWinding(true);
-            const auto xf = juce::AffineTransform::rotation(std::atan2(dir.y, dir.x)).translated(centre);
+            // BOSS right-angle plug seen from above, as in Junior's photo: a flat nickel pill over
+            // the socket with an oval badge, a short metal collar and a black ridged boot. x runs
+            // along dir (toward the cable), the socket at x = 0.
+            const float R  = plugR;
+            const auto  xf = juce::AffineTransform::rotation(std::atan2(dir.y, dir.x)).translated(centre);
+            const float hw = 0.86f * R;
+            juce::Path head;
+            head.addRoundedRectangle(-0.95f * R, -hw, 2.55f * R, 2.0f * hw, hw);
+
+            juce::Path boot;
+            boot.startNewSubPath(1.85f * R, -0.46f * R);
+            boot.lineTo(2.75f * R, -0.34f * R);
+            boot.quadraticTo(2.85f * R, 0.0f, 2.75f * R, 0.34f * R);
+            boot.lineTo(1.85f * R, 0.46f * R);
+            boot.closeSubPath();
+            juce::Path collar;
+            collar.addRoundedRectangle(1.45f * R, -0.52f * R, 0.5f * R, 1.04f * R, 0.12f * R);
 
             // Shadow on whatever it rests on
-            g.setColour(juce::Colour(0x80000000));
-            g.fillPath(body, xf.translated(1.2f, 2.2f));
-            // Satin nickel, lit from the top left, like the BOSS right-angle plug in Junior's photo.
-            juce::ColourGradient metal(juce::Colour(0xffeef0f3), centre.x - R, centre.y - R,
-                                       juce::Colour(0xff6c7179), centre.x + R, centre.y + R * 1.4f, false);
-            metal.addColour(0.4, juce::Colour(0xffd3d7dc));
-            metal.addColour(0.75, juce::Colour(0xff9ca1a9));
+            juce::Path all(head);
+            all.addPath(collar);
+            all.addPath(boot);
+            g.setColour(juce::Colour(0x70000000));
+            g.fillPath(all, xf.translated(1.4f, 2.6f));
+            g.setColour(juce::Colour(0x40000000));
+            g.fillPath(all, xf.translated(0.6f, 1.2f));
+
+            // Black boot with ridges
+            g.setColour(juce::Colour(0xff121315));
+            g.fillPath(boot, xf);
+            g.setColour(juce::Colour(0x38ffffff));
+            for (float rx : { 2.05f, 2.25f, 2.45f })
+            {
+                const auto p0 = juce::Point<float>(rx * R, -0.38f * R).transformedBy(xf);
+                const auto p1 = juce::Point<float>(rx * R,  0.38f * R).transformedBy(xf);
+                g.drawLine(p0.x, p0.y, p1.x, p1.y, 0.6f);
+            }
+            // Darker nickel collar
+            juce::ColourGradient col(juce::Colour(0xffc9cdd3), centre.x - R, centre.y - R, juce::Colour(0xff5d626a), centre.x + R, centre.y + R, false);
+            g.setGradientFill(col);
+            g.fillPath(collar, xf);
+
+            // Satin nickel pill, lit from the top left, with a bevelled edge
+            juce::ColourGradient metal(juce::Colour(0xfff3f5f7), centre.x - 1.2f * R, centre.y - 1.2f * R,
+                                       juce::Colour(0xff737880), centre.x + 1.4f * R, centre.y + 1.6f * R, false);
+            metal.addColour(0.35, juce::Colour(0xffdde0e4));
+            metal.addColour(0.7, juce::Colour(0xffa3a8b0));
             g.setGradientFill(metal);
-            g.fillPath(body, xf);
-            g.setColour(juce::Colour(0xff41454b));
-            g.strokePath(body, juce::PathStrokeType(0.8f), xf);
-            // Rim highlight around the head
+            g.fillPath(head, xf);
+            juce::Path face;
+            face.addRoundedRectangle(-0.78f * R, -hw + 0.17f * R, 2.21f * R, 2.0f * hw - 0.34f * R, hw - 0.17f * R);
+            juce::ColourGradient faceGrad(juce::Colour(0xffe6e9ec), centre.x - R, centre.y - R, juce::Colour(0xff8f949c), centre.x + R, centre.y + R, false);
+            g.setGradientFill(faceGrad);
+            g.fillPath(face, xf);
+            g.setColour(juce::Colour(0x80ffffff));
+            g.strokePath(face, juce::PathStrokeType(0.5f), xf);
+            g.setColour(juce::Colour(0xff3d4147));
+            g.strokePath(head, juce::PathStrokeType(0.8f), xf);
+
+            // Oval badge with a chrome rim and a dark inlay
+            juce::Path rim, inlay;
+            rim.addEllipse(-0.25f * R, -0.42f * R, 1.1f * R, 0.84f * R);
+            inlay.addEllipse(-0.14f * R, -0.31f * R, 0.88f * R, 0.62f * R);
+            g.setColour(juce::Colour(0xff6c7179));
+            g.fillPath(rim, xf);
+            g.setColour(juce::Colour(0xff1f2226));
+            g.fillPath(inlay, xf);
+            g.setColour(juce::Colour(0x70ffffff));
+            g.strokePath(rim, juce::PathStrokeType(0.45f), xf.translated(-0.3f, -0.4f));
+            // Small highlight on the pill
             g.setColour(juce::Colour(0x60ffffff));
-            g.drawEllipse(centre.x - R * 0.86f, centre.y - R * 0.86f, R * 1.72f, R * 1.72f, 0.5f);
-            // Embossed oval badge with a dark inlay where the logo sits
-            {
-                juce::Path badge;
-                badge.addRoundedRectangle(-0.42f * R, -0.62f * R, 0.84f * R, 1.24f * R, 0.4f * R);
-                g.setColour(juce::Colour(0x70ffffff));
-                g.fillPath(badge, xf.translated(-0.35f, -0.45f));
-                g.setColour(juce::Colour(0xff6a6f77));
-                g.fillPath(badge, xf);
-                juce::Path inlay;
-                inlay.addRoundedRectangle(-0.26f * R, -0.44f * R, 0.52f * R, 0.88f * R, 0.24f * R);
-                g.setColour(juce::Colour(0xff2a2d32));
-                g.fillPath(inlay, xf);
-                g.setColour(juce::Colour(0x90d8dbe0));
-                g.strokePath(inlay, juce::PathStrokeType(0.45f), xf);
-            }
-            // Ridged black strain relief
-            {
-                juce::Path boot;
-                boot.addRoundedRectangle(1.7f * R, -0.38f * R, 0.8f * R, 0.76f * R, 0.18f * R);
-                g.setColour(juce::Colour(0xff111214));
-                g.fillPath(boot, xf);
-                g.setColour(juce::Colour(0x40ffffff));
-                for (float rx : { 1.9f, 2.1f, 2.3f })
-                {
-                    const auto p0 = juce::Point<float>(rx * R, -0.34f * R).transformedBy(xf);
-                    const auto p1 = juce::Point<float>(rx * R,  0.34f * R).transformedBy(xf);
-                    g.drawLine(p0.x, p0.y, p1.x, p1.y, 0.5f);
-                }
-            }
-            return centre + dir * (2.45f * R);
+            const auto hl = juce::Point<float>(-0.55f * R, -0.45f * R).transformedBy(xf);
+            g.fillEllipse(hl.x - 0.3f * R, hl.y - 0.2f * R, 0.6f * R, 0.4f * R);
+            return centre + dir * (2.8f * R);
         };
 
         // a/b: socket positions; aOnPanel/bOnPanel: case jack (plug from above) or pedal side jack.
@@ -7253,8 +7276,8 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
             const auto cb   = bOnPanel ? b : b - juce::Point<float>(plugR * 0.75f, 0.0f);
             const auto dirA = aOnPanel ? juce::Point<float>(1.0f, 0.0f) : down;
             const auto dirB = bOnPanel ? juce::Point<float>(-1.0f, 0.0f) : down;
-            const auto ta   = ca + dirA * (2.45f * plugR);
-            const auto tb   = cb + dirB * (2.45f * plugR);
+            const auto ta   = ca + dirA * (2.8f * plugR);
+            const auto tb   = cb + dirB * (2.8f * plugR);
             const float L   = 10.0f * k + ta.getDistanceFrom(tb) * 0.35f;
 
             juce::Path cable;
@@ -8222,29 +8245,6 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                       area.getCentreY() - src.getCentreY() * scale);
         pedScale = savedScale;
 
-        // The pedal's own knobs, switches and faders, painted enlarged over its artwork.
-        if (quickEditor.isPanelMode() && !quickPanelPaintComps.empty())
-        {
-            const int slot = audioProcessor.getPresetManager().findPedalSlot(quickEditor.getPedal());
-            if (slot >= 0)
-            {
-                const float bs   = boardPedalScale();
-                const auto  rect = getModularSlotRect(slot);
-                const juce::Point<float> o(static_cast<float>(rect.getCentreX()) - 220.0f * bs,
-                                           static_cast<float>(rect.getY()) - 66.0f * bs);
-                const juce::Point<float> dispOrigin(area.getCentreX() - src.getCentreX() * scale,
-                                                    area.getCentreY() - src.getCentreY() * scale);
-                for (auto* c : quickPanelPaintComps)
-                {
-                    juce::Graphics::ScopedSaveState cs(g);
-                    g.addTransform(juce::AffineTransform::translation(static_cast<float>(c->getX()) - o.x, static_cast<float>(c->getY()) - o.y)
-                                       .scaled(scale / bs)
-                                       .translated(dispOrigin));
-                    c->paintEntireComponent(g, true);
-                }
-            }
-        }
-
         // IR-200 EQ page: the curve can be dragged in the editor, so mark the three bands.
         if (quickEditor.getPedal() == PID::IR200 && ir200LcdPage == 1)
         {
@@ -8415,73 +8415,6 @@ juce::Rectangle<float> BossBD2AudioProcessorEditor::getQuickDisplayArea() const
     if (!quickEditorOpen || !quickEditor.isVisible() || !quickEditor.hasDisplay())
         return {};
     return (quickEditor.getDisplayArea() + quickEditor.getPosition()).toFloat();
-}
-
-void BossBD2AudioProcessorEditor::refreshQuickPanel()
-{
-    quickPanelPaintComps.clear();
-    const auto id = quickEditor.getPedal();
-    if (!quickEditorOpen || id == BossBD2Sim::PedalID::Empty || BossBD2Sim::UI::BoardQuickEditor::pedalHasDisplay(id))
-        return;
-    const int slot = audioProcessor.getPresetManager().findPedalSlot(id);
-    if (slot < 0)
-        return;
-
-    // The pedal's own controls on the board, in its artwork's coordinates.
-    const float s    = boardPedalScale();
-    const auto  rect = getModularSlotRect(slot);
-    const juce::Point<float> origin(static_cast<float>(rect.getCentreX()) - 220.0f * s,
-                                    static_cast<float>(rect.getY()) - 66.0f * s);
-    const auto pedalArea = rect.expanded(2);
-    auto toArt = [&](juce::Rectangle<int> b)
-    {
-        return juce::Rectangle<float>((static_cast<float>(b.getX()) - origin.x) / s, (static_cast<float>(b.getY()) - origin.y) / s,
-                                      static_cast<float>(b.getWidth()) / s, static_cast<float>(b.getHeight()) / s);
-    };
-
-    std::vector<BossBD2Sim::UI::BoardQuickEditor::PanelTarget> targets;
-    juce::Rectangle<float> region;
-    auto addTarget = [&](juce::Component* c, juce::Rectangle<int> boardBounds)
-    {
-        const auto art = toArt(boardBounds);
-        targets.push_back({ c, art });
-        region = region.isEmpty() ? art : region.getUnion(art);
-    };
-    for (auto* c : getChildren())
-    {
-        if (!c->isVisible() || !pedalArea.contains(c->getBounds()) || c == &quickEditor || c == &px1QuickDisplay
-            || dynamic_cast<BossBD2Sim::UI::FootswitchButton*>(c) != nullptr)
-            continue;
-        // Buttons down by the jacks and the footswitch (IR-2 output select, NS-1X loop) stay on the board only.
-        if (toArt(c->getBounds()).getY() > 360.0f)
-            continue;
-        if (auto* bank = dynamic_cast<BossBD2Sim::UI::GraphicEQSliderBank*>(c))
-        {
-            quickPanelPaintComps.push_back(c);
-            for (auto* child : bank->getChildren())
-                addTarget(child, child->getBounds() + c->getPosition());
-            region = region.getUnion(toArt(c->getBounds()));
-        }
-        else if (dynamic_cast<juce::Slider*>(c) != nullptr || dynamic_cast<juce::Button*>(c) != nullptr
-                 || dynamic_cast<juce::ComboBox*>(c) != nullptr)
-        {
-            quickPanelPaintComps.push_back(c);
-            addTarget(c, c->getBounds());
-        }
-    }
-    if (region.isEmpty())
-    {
-        quickEditor.setPanel({}, {});
-        return;
-    }
-    // Room for the printed labels above/below the controls and meters such as the CP-1X LEDs.
-    const bool hasBank = std::any_of(quickPanelPaintComps.begin(), quickPanelPaintComps.end(),
-                                     [](auto* c) { return dynamic_cast<BossBD2Sim::UI::GraphicEQSliderBank*>(c) != nullptr; });
-    const float mx = hasBank ? 8.0f : 22.0f;
-    region = juce::Rectangle<float>::leftTopRightBottom(region.getX() - mx, region.getY() - (hasBank ? 6.0f : 54.0f),
-                                                        region.getRight() + mx, region.getBottom() + (hasBank ? 6.0f : 56.0f))
-                 .getIntersection({ 14.0f, 66.0f, 412.0f, 676.0f });
-    quickEditor.setPanel(region, std::move(targets));
 }
 
 void BossBD2AudioProcessorEditor::paintOverChildren(juce::Graphics& g)
@@ -9085,8 +9018,6 @@ void BossBD2AudioProcessorEditor::resized()
     placeScaled(namPedalFootswitchButton, namX, namY, 184.0f, 526.0f,  72.0f,  72.0f);
 
     audioProcessor.setLastEditorSize(getWidth(), getHeight());
-
-    refreshQuickPanel();
 
     const auto uiT = juce::AffineTransform::scale(uiScale);
     juce::ResizableCornerComponent* corner = nullptr;
