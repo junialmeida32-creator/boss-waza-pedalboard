@@ -207,7 +207,7 @@ public:
         g.drawText(juce::String::fromUTF8(BossBD2Sim::categoryDisplayName(meta->category)), 18, 12, 190, 14, juce::Justification::centredLeft, false);
 
         g.setColour(juce::Colours::white);
-        if (hasDisplay())
+        if (hasDisplay() && !isPanelMode())
         {
             g.setFont(juce::Font(juce::FontOptions(15.0f).withStyle("Bold")));
             g.drawText(meta->shortName, displayArea.getRight() - 120, 8, 120, 18, juce::Justification::centredRight, false);
@@ -222,8 +222,6 @@ public:
             g.drawFittedText(juce::String::fromUTF8(meta->subtitle), 18, 58, 190, 30, juce::Justification::topLeft, 2, 0.85f);
         }
 
-        if (isPanelMode())
-            paintPanelValues(g);
 
         // Knob captions and values
         for (const auto& k : knobs)
@@ -431,41 +429,6 @@ private:
         return best;
     }
 
-    // Name and value of every control, listed beside the panel so values stay readable.
-    void paintPanelValues(juce::Graphics& g) const
-    {
-        const int x0   = displayArea.getRight() + 24;
-        const int colX = getWidth() - 166;
-        const int w    = std::min(280, colX - 16 - x0);
-        if (w < 60 || knobs.empty())
-            return;
-        const int n     = static_cast<int>(knobs.size());
-        const int lineH = juce::jlimit(18, 30, (getHeight() - 44) / std::max(1, n));
-        int y = 34 + std::max(0, (getHeight() - 44 - lineH * n) / 2);
-        for (const auto& k : knobs)
-        {
-            const bool active = hoverTarget != nullptr && k->slider.isEnabled() && isTargetFor(k->slider);
-            g.setColour(active ? juce::Colour(0x22ffffff) : juce::Colours::transparentBlack);
-            g.fillRoundedRectangle(static_cast<float>(x0 - 6), static_cast<float>(y), static_cast<float>(w + 12), static_cast<float>(lineH - 2), 4.0f);
-            g.setColour(juce::Colour(0xff9aa6b8));
-            g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
-            g.drawFittedText(k->label, x0, y, w / 2 + 10, lineH - 2, juce::Justification::centredLeft, 1, 0.7f);
-            g.setColour(juce::Colours::white);
-            g.setFont(juce::Font(juce::FontOptions(std::min(15.0f, static_cast<float>(lineH) * 0.62f)).withStyle("Bold")));
-            g.drawFittedText(formatValue(*k), x0 + w / 2, y, w / 2, lineH - 2, juce::Justification::centredRight, 1, 0.7f);
-            y += lineH;
-        }
-    }
-
-    // Whether the hovered panel control drives this knob's parameter (same value range and value).
-    [[nodiscard]] bool isTargetFor(const juce::Slider& ks) const
-    {
-        if (auto* sl = dynamic_cast<const juce::Slider*>(hoverTarget))
-            return std::abs(sl->getValue() - ks.getValue()) < 1.0e-6
-                && std::abs(sl->getMaximum() - ks.getMaximum()) < 1.0e-6;
-        return false;
-    }
-
     // 0 = bass, 1 = middle, 2 = treble under the point, or -1 when it is not on the EQ graph.
     int eqBandAt(juce::Point<float> pt) const
     {
@@ -499,7 +462,10 @@ private:
             dispH = juce::roundToInt(static_cast<float>(dispW) / aspect);
         }
         const int top = 32 + ((h - 46 - btnRowH) - dispH) / 2;
-        displayArea = { 22, top, dispW, dispH };
+        // Panel mode: name on the left as for knob pedals, the pedal's panel centred after it.
+        const int panelLeft = 230, panelRight = getWidth() - 166 - 16;
+        const int left = isPanelMode() ? panelLeft + juce::jmax(0, (panelRight - panelLeft - dispW) / 2) : 22;
+        displayArea = { left, top, dispW, dispH };
 
         if (!displayBtns.empty())
         {

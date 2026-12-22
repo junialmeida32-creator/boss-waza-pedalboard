@@ -4274,7 +4274,7 @@ void BossBD2AudioProcessorEditor::mouseUp(const juce::MouseEvent& e)
         const auto pt = e.getEventRelativeTo(this).position / uiScale;
         const float jy = static_cast<float>(getModularSlotRect(0).getY()) + 282.0f * boardPedalScale();
         // The editor also listens to its own mouse events, so the same click can arrive twice.
-        if (juce::Rectangle<float>(20.0f, jy - 40.0f, 62.0f, 68.0f).contains(pt) && e.eventTime != lastJackToggleTime)
+        if (juce::Rectangle<float>(14.0f, jy - 44.0f, 68.0f, 76.0f).contains(pt) && e.eventTime != lastJackToggleTime)
         {
             lastJackToggleTime = e.eventTime;
             audioProcessor.setInputMuted(!audioProcessor.isInputMuted());
@@ -7079,46 +7079,101 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
             }
         }
 
-        // Jack housing moulded into a side rail, with a black metal plate: ENTRADA/RETORNO on the
-        // left, ENVIO/SAÍDA on the right. Returns the socket centre.
+        // Jack housing moulded into a side rail, as on the BCB cases in Junior's photos: a raised
+        // block of the case plastic with a recessed black plate, nickel jacks with a hex nut and a
+        // knurled ring, domed black screws and white print with a bracket line. ENTRADA/RETORNO on
+        // the left, ENVIO/SAÍDA on the right. Returns the socket centre.
         const float foamL = foam.getX(), foamR = foam.getRight();
         auto drawJackPlate = [&g, frameGrad, foamL, foamR](bool leftSide, float cy, const char* label, bool lit) -> juce::Point<float>
         {
-            const float hw = 58.0f;
-            const juce::Rectangle<float> housing(leftSide ? foamL - 8.0f : foamR - hw + 8.0f, cy - 30.0f, hw, 60.0f);
-            juce::DropShadow(juce::Colour(0xc0000000), 10, { leftSide ? 3 : -1, 5 }).drawForRectangle(g, housing.toNearestInt());
+            const float hw = 62.0f, hh = 72.0f;
+            const juce::Rectangle<float> housing(leftSide ? foamL - 14.0f : foamR - hw + 14.0f, cy - hh * 0.5f, hw, hh);
+            // Moulded block: soft shadow on the foam, rounded corners only on the foam side.
+            juce::Path block;
+            block.addRoundedRectangle(housing.getX(), housing.getY(), housing.getWidth(), housing.getHeight(), 10.0f, 10.0f,
+                                      !leftSide, leftSide, !leftSide, leftSide);
+            g.setColour(juce::Colour(0xa0000000));
+            g.fillPath(block, juce::AffineTransform::translation(leftSide ? 4.0f : -4.0f, 6.0f));
+            g.setColour(juce::Colour(0x60000000));
+            g.fillPath(block, juce::AffineTransform::translation(leftSide ? 2.0f : -2.0f, 3.0f));
             g.setGradientFill(frameGrad);
-            g.fillRoundedRectangle(housing, 7.0f);
-            g.setColour(juce::Colour(0x40ffffff));
-            g.drawRoundedRectangle(housing.reduced(1.0f), 6.0f, 1.0f);
-            g.setColour(juce::Colour(0x90000000));
-            g.drawRoundedRectangle(housing, 7.0f, 1.0f);
+            g.fillPath(block);
+            juce::ColourGradient bevel(juce::Colour(0x38ffffff), 0.0f, housing.getY(), juce::Colour(0x00ffffff), 0.0f, housing.getY() + 12.0f, false);
+            g.setGradientFill(bevel);
+            g.fillPath(block);
+            g.setColour(juce::Colour(0x70000000));
+            g.strokePath(block, juce::PathStrokeType(1.0f));
 
-            const auto plate = housing.reduced(7.0f, 7.0f).translated(leftSide ? 3.0f : -3.0f, 0.0f);
-            juce::ColourGradient plateGrad(juce::Colour(0xff2a2c2f), 0.0f, plate.getY(), juce::Colour(0xff0f1012), 0.0f, plate.getBottom(), false);
+            // Recessed plate with an inner shadow along its top edge.
+            const auto plate = housing.reduced(8.0f, 7.0f).translated(leftSide ? 4.0f : -4.0f, 0.0f);
+            g.setColour(juce::Colour(0x50ffffff));
+            g.drawRoundedRectangle(plate.expanded(1.0f).translated(0.0f, 0.8f), 5.0f, 1.0f);
+            juce::ColourGradient plateGrad(juce::Colour(0xff1c1d20), 0.0f, plate.getY(), juce::Colour(0xff0a0a0b), 0.0f, plate.getBottom(), false);
             g.setGradientFill(plateGrad);
-            g.fillRoundedRectangle(plate, 3.0f);
-            g.setColour(juce::Colour(0x30ffffff));
-            g.drawLine(plate.getX() + 3.0f, plate.getY() + 0.8f, plate.getRight() - 3.0f, plate.getY() + 0.8f, 1.0f);
-            for (auto sp : { plate.getTopLeft() + juce::Point<float>(4.0f, 4.0f), plate.getBottomRight() - juce::Point<float>(4.0f, 4.0f) })
+            g.fillRoundedRectangle(plate, 4.0f);
+            juce::ColourGradient inner(juce::Colour(0xb0000000), 0.0f, plate.getY(), juce::Colour(0x00000000), 0.0f, plate.getY() + 6.0f, false);
+            g.setGradientFill(inner);
+            g.fillRoundedRectangle(plate, 4.0f);
+
+            // Domed black screws in two corners.
+            for (auto sp : { plate.getTopLeft() + juce::Point<float>(6.0f, 6.0f), plate.getBottomLeft() + juce::Point<float>(6.0f, -6.0f) })
             {
-                g.setColour(juce::Colour(0xff8a8e95));
-                g.fillEllipse(sp.x - 1.8f, sp.y - 1.8f, 3.6f, 3.6f);
-                g.setColour(juce::Colour(0xff2a2c30));
-                g.drawLine(sp.x - 1.2f, sp.y, sp.x + 1.2f, sp.y, 0.7f);
+                juce::ColourGradient dome(juce::Colour(0xff5a5d63), sp.x - 1.2f, sp.y - 1.4f, juce::Colour(0xff050505), sp.x + 2.0f, sp.y + 2.2f, true);
+                g.setGradientFill(dome);
+                g.fillEllipse(sp.x - 3.0f, sp.y - 3.0f, 6.0f, 6.0f);
+                g.setColour(juce::Colour(0x90ffffff));
+                g.fillEllipse(sp.x - 1.6f, sp.y - 1.9f, 1.5f, 1.1f);
             }
-            g.setColour(lit ? juce::Colour(0xffffb347) : juce::Colour(0xffd6dbe2));
-            g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 7.5f, juce::Font::bold)));
-            g.drawFittedText(juce::String::fromUTF8(label), juce::Rectangle<float>(plate.getX() + 2.0f, plate.getY() + 3.0f, plate.getWidth() - 4.0f, 9.0f).toNearestInt(),
-                             juce::Justification::centred, 1, 0.7f);
-            const juce::Point<float> jack(plate.getCentreX(), plate.getCentreY() + 6.0f);
-            juce::ColourGradient nut(juce::Colour(0xffeef0f3), jack.x - 6.0f, jack.y - 7.0f, juce::Colour(0xff656a72), jack.x + 6.0f, jack.y + 7.0f, false);
+
+            // White print with a bracket line under it.
+            const juce::Rectangle<float> textR(plate.getX() + 4.0f, plate.getY() + 4.0f, plate.getWidth() - 8.0f, 9.0f);
+            g.setColour(lit ? juce::Colour(0xffffb347) : juce::Colour(0xffe9ecef));
+            g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 7.6f, juce::Font::bold)).withExtraKerningFactor(0.06f));
+            g.drawFittedText(juce::String::fromUTF8(label), textR.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+            {
+                const float by = textR.getBottom() + 2.5f, bx0 = plate.getX() + 13.0f, bx1 = plate.getRight() - 13.0f;
+                juce::Path br;
+                br.startNewSubPath(bx0, by + 3.0f);
+                br.lineTo(bx0, by);
+                br.lineTo(bx1, by);
+                br.lineTo(bx1, by + 3.0f);
+                g.setColour((lit ? juce::Colour(0xffffb347) : juce::Colour(0xffe9ecef)).withAlpha(0.75f));
+                g.strokePath(br, juce::PathStrokeType(0.8f));
+            }
+
+            // Nickel jack: knurled outer ring, hex nut, bushing and the dark socket.
+            const juce::Point<float> jack(plate.getCentreX(), plate.getCentreY() + 7.0f);
+            g.setColour(juce::Colour(0x90000000));
+            g.fillEllipse(jack.x - 11.0f, jack.y - 9.5f, 22.0f, 22.0f);
+            juce::ColourGradient ring(juce::Colour(0xffd9dce1), jack.x - 8.0f, jack.y - 9.0f, juce::Colour(0xff4b4f56), jack.x + 8.0f, jack.y + 9.0f, false);
+            g.setGradientFill(ring);
+            g.fillEllipse(jack.x - 10.0f, jack.y - 10.0f, 20.0f, 20.0f);
+            g.setColour(juce::Colour(0x80202226));
+            for (int t = 0; t < 36; ++t)
+            {
+                const float a = juce::MathConstants<float>::twoPi * static_cast<float>(t) / 36.0f;
+                g.drawLine(jack.x + std::cos(a) * 8.2f, jack.y + std::sin(a) * 8.2f, jack.x + std::cos(a) * 10.0f, jack.y + std::sin(a) * 10.0f, 0.6f);
+            }
+            juce::Path hex;
+            for (int t = 0; t < 6; ++t)
+            {
+                const float a = juce::MathConstants<float>::pi / 6.0f + juce::MathConstants<float>::twoPi * static_cast<float>(t) / 6.0f;
+                const juce::Point<float> v(jack.x + std::cos(a) * 7.6f, jack.y + std::sin(a) * 7.6f);
+                if (t == 0) hex.startNewSubPath(v); else hex.lineTo(v);
+            }
+            hex.closeSubPath();
+            juce::ColourGradient nut(juce::Colour(0xfff6f7f9), jack.x - 5.0f, jack.y - 6.0f, juce::Colour(0xff7b8089), jack.x + 5.0f, jack.y + 6.0f, false);
+            nut.addColour(0.5, juce::Colour(0xffc3c7ce));
             g.setGradientFill(nut);
-            g.fillEllipse(jack.x - 8.0f, jack.y - 8.0f, 16.0f, 16.0f);
-            g.setColour(juce::Colour(0xff34373c));
-            g.drawEllipse(jack.x - 8.0f, jack.y - 8.0f, 16.0f, 16.0f, 0.8f);
-            g.setColour(juce::Colour(0xff030303));
-            g.fillEllipse(jack.x - 4.2f, jack.y - 4.2f, 8.4f, 8.4f);
+            g.fillPath(hex);
+            g.setColour(juce::Colour(0xff3c3f45));
+            g.strokePath(hex, juce::PathStrokeType(0.6f));
+            juce::ColourGradient bush(juce::Colour(0xff6c7078), jack.x - 3.0f, jack.y - 3.0f, juce::Colour(0xffe3e6ea), jack.x + 3.0f, jack.y + 4.0f, false);
+            g.setGradientFill(bush);
+            g.fillEllipse(jack.x - 5.0f, jack.y - 5.0f, 10.0f, 10.0f);
+            juce::ColourGradient hole(juce::Colour(0xff000000), jack.x, jack.y, juce::Colour(0xff26282c), jack.x + 3.6f, jack.y, true);
+            g.setGradientFill(hole);
+            g.fillEllipse(jack.x - 3.6f, jack.y - 3.6f, 7.2f, 7.2f);
             return jack;
         };
 
@@ -7145,34 +7200,47 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
             // Shadow on whatever it rests on
             g.setColour(juce::Colour(0x80000000));
             g.fillPath(body, xf.translated(1.2f, 2.2f));
-            // Polished metal, lit from the top left
-            juce::ColourGradient metal(juce::Colour(0xfff4f5f7), centre.x - R, centre.y - R,
-                                       juce::Colour(0xff737880), centre.x + R, centre.y + R * 1.4f, false);
-            metal.addColour(0.45, juce::Colour(0xffc9cdd3));
+            // Satin nickel, lit from the top left, like the BOSS right-angle plug in Junior's photo.
+            juce::ColourGradient metal(juce::Colour(0xffeef0f3), centre.x - R, centre.y - R,
+                                       juce::Colour(0xff6c7179), centre.x + R, centre.y + R * 1.4f, false);
+            metal.addColour(0.4, juce::Colour(0xffd3d7dc));
+            metal.addColour(0.75, juce::Colour(0xff9ca1a9));
             g.setGradientFill(metal);
             g.fillPath(body, xf);
-            g.setColour(juce::Colour(0xff4a4e55));
+            g.setColour(juce::Colour(0xff41454b));
             g.strokePath(body, juce::PathStrokeType(0.8f), xf);
-            // Soft highlight on the head
-            g.setColour(juce::Colour(0x70ffffff));
-            g.fillEllipse(centre.x - R * 0.62f, centre.y - R * 0.7f, R * 0.7f, R * 0.45f);
-            // Two screws on the neck
-            for (float sy : { -0.5f, 0.5f })
+            // Rim highlight around the head
+            g.setColour(juce::Colour(0x60ffffff));
+            g.drawEllipse(centre.x - R * 0.86f, centre.y - R * 0.86f, R * 1.72f, R * 1.72f, 0.5f);
+            // Embossed oval badge with a dark inlay where the logo sits
             {
-                const auto sp = juce::Point<float>(0.95f * R, sy * R).transformedBy(xf);
-                g.setColour(juce::Colour(0xff8d9199));
-                g.fillEllipse(sp.x - 0.24f * R, sp.y - 0.24f * R, 0.48f * R, 0.48f * R);
-                g.setColour(juce::Colour(0xff3a3d42));
-                g.drawEllipse(sp.x - 0.24f * R, sp.y - 0.24f * R, 0.48f * R, 0.48f * R, 0.5f);
+                juce::Path badge;
+                badge.addRoundedRectangle(-0.42f * R, -0.62f * R, 0.84f * R, 1.24f * R, 0.4f * R);
+                g.setColour(juce::Colour(0x70ffffff));
+                g.fillPath(badge, xf.translated(-0.35f, -0.45f));
+                g.setColour(juce::Colour(0xff6a6f77));
+                g.fillPath(badge, xf);
+                juce::Path inlay;
+                inlay.addRoundedRectangle(-0.26f * R, -0.44f * R, 0.52f * R, 0.88f * R, 0.24f * R);
+                g.setColour(juce::Colour(0xff2a2d32));
+                g.fillPath(inlay, xf);
+                g.setColour(juce::Colour(0x90d8dbe0));
+                g.strokePath(inlay, juce::PathStrokeType(0.45f), xf);
             }
-            // Engraved ring where the logo sits
-            g.setColour(juce::Colour(0x50363a40));
-            g.drawEllipse(centre.x - R * 0.55f, centre.y - R * 0.55f, R * 1.1f, R * 1.1f, 0.6f);
-            // Black strain relief
-            juce::Path boot;
-            boot.addRoundedRectangle(1.7f * R, -0.36f * R, 0.75f * R, 0.72f * R, 0.2f * R);
-            g.setColour(juce::Colour(0xff121315));
-            g.fillPath(boot, xf);
+            // Ridged black strain relief
+            {
+                juce::Path boot;
+                boot.addRoundedRectangle(1.7f * R, -0.38f * R, 0.8f * R, 0.76f * R, 0.18f * R);
+                g.setColour(juce::Colour(0xff111214));
+                g.fillPath(boot, xf);
+                g.setColour(juce::Colour(0x40ffffff));
+                for (float rx : { 1.9f, 2.1f, 2.3f })
+                {
+                    const auto p0 = juce::Point<float>(rx * R, -0.34f * R).transformedBy(xf);
+                    const auto p1 = juce::Point<float>(rx * R,  0.34f * R).transformedBy(xf);
+                    g.drawLine(p0.x, p0.y, p1.x, p1.y, 0.5f);
+                }
+            }
             return centre + dir * (2.45f * R);
         };
 
@@ -7212,24 +7280,28 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
 
             const bool loop    = (lastFxLoopMode == 1);
             const bool inMuted = audioProcessor.isInputMuted();
-            const auto entrada = drawJackPlate(true,  r0JackY - 6.0f, inMuted ? "ENTRADA: MUDA" : "ENTRADA", inMuted);
+            const auto entrada = drawJackPlate(true,  r0JackY - 6.0f, "ENTRADA", inMuted);
             const auto retorno = drawJackPlate(true,  r1JackY - 6.0f, "RETORNO", loop);
             const auto envio   = drawJackPlate(false, r0JackY - 6.0f, "ENVIO", loop);
             const auto saida   = drawJackPlate(false, r1JackY - 6.0f, "SA\xc3\x8d" "DA", false);
 
             // Input muted: the plug lies unplugged beside the socket, LED red, and a hint on the rail.
             {
-                const juce::Point<float> led(entrada.x + 15.0f, entrada.y - 14.0f);
+                const juce::Point<float> led(entrada.x + 17.0f, entrada.y + 13.0f);
                 const auto ledCol = inMuted ? juce::Colour(0xffff3b30) : juce::Colour(0xff33ff77);
                 juce::ColourGradient glow(ledCol.withAlpha(0.6f), led.x, led.y, ledCol.withAlpha(0.0f), led.x + 7.0f, led.y, true);
                 g.setGradientFill(glow);
                 g.fillEllipse(led.x - 7.0f, led.y - 7.0f, 14.0f, 14.0f);
+                g.setColour(juce::Colour(0xff9aa0a8));
+                g.fillEllipse(led.x - 3.4f, led.y - 3.4f, 6.8f, 6.8f);
                 g.setColour(ledCol);
                 g.fillEllipse(led.x - 2.4f, led.y - 2.4f, 4.8f, 4.8f);
+                g.setColour(juce::Colour(0xb0ffffff));
+                g.fillEllipse(led.x - 1.4f, led.y - 1.6f, 1.4f, 1.0f);
             }
             if (inMuted)
             {
-                drawCable(entrada + juce::Point<float>(18.0f, 24.0f), true, inJack(0), false, false);
+                drawCable(entrada + juce::Point<float>(34.0f, 36.0f), true, inJack(0), false, false);
                 g.setColour(juce::Colour(0xffffb347));
                 g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 9.5f, juce::Font::bold)));
                 g.drawText(juce::String::fromUTF8("ENTRADA MUDA · clique no jack para ligar"),
