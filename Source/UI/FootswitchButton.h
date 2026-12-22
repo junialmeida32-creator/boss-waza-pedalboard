@@ -15,7 +15,7 @@ namespace BossBD2Sim::UI
  * Matches the Boss BD-2w reference photo:
  *  - Matte black textured rubber pad (#1D1F22) with chamfered inner border
  *  - Upper half: the J emblem embossed in the rubber
- *  - Lower half: recessed dark plaque with brush-style "技" and "WAZA CRAFT"
+ *  - Lower half: recessed dark plaque with brush-style "技" and "J CUSTOM"
  *    framed by thin silver-gray horizontal lines above and below
  *  - 2 px press travel and shadow reduction on click
  */
@@ -183,7 +183,7 @@ public:
 
             g.setColour(wazaInk);
             g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", std::max(7.0f, 13.0f * s), juce::Font::bold)));
-            g.drawText("WAZA CRAFT",
+            g.drawText("J CUSTOM",
                        juce::Rectangle<float>(cx - lineW * 0.5f, badgeCy - 9.5f * s, lineW, 19.0f * s).toNearestInt(),
                        juce::Justification::centred,
                        false);

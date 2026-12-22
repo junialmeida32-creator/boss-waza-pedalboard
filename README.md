@@ -1,6 +1,6 @@
 # J (v2.3.3)
 
-Simulador de pedalboard modular de estúdio em **C++20 / JUCE** para **macOS (Apple Silicon `arm64`)** e **Windows (`64-bit x64`)**, com **26 pedais**, **38 presets de fábrica**, **IR-200** e **NAM-1**.
+Simulador de pedalboard modular de estúdio em **C++20 / JUCE** para **macOS (Apple Silicon `arm64`)** e **Windows (`64-bit x64`)**, com **26 pedais**, **38 presets de fábrica**, **J-IR** e **J-NAM**.
 
 ---
 
@@ -27,7 +27,7 @@ Os links acima sempre apontam para a última versão publicada. O app se chamava
 > **Aviso do macOS Gatekeeper:** o app não é notarizado pela Apple. No macOS 14 ou anterior, clique com o botão direito no app/instalador e escolha **Abrir**. No macOS 15 (Sequoia) ou posterior, tente abrir uma vez, depois vá em **Ajustes do Sistema → Privacidade e Segurança** e clique em **Abrir Mesmo Assim**. Alternativa no Terminal: `xattr -cr "/Applications/J.app"`.
 
 ### Windows (64-bit `x64` — Windows 10 / 11)
-- **`J-v2.3.3-Windows-x64.zip`** — Pacote completo com **Standalone (`.exe`)**, **VST3 (`.vst3`)**, capturas de fábrica do **NAM-1** e guia `LEIA-ME`:
+- **`J-v2.3.3-Windows-x64.zip`** — Pacote completo com **Standalone (`.exe`)**, **VST3 (`.vst3`)**, capturas de fábrica do **J-NAM** e guia `LEIA-ME`:
   - **Standalone:** extraia o `.zip` e abra `Standalone\J.exe` *(mantenha a pasta `Resources` ao lado do `.exe`)*.
   - **Plugin VST3 (Reaper, Ableton, Cubase, FL Studio, Studio One):** clique com o botão direito em `Instalar-VST3.bat` → **Executar como administrador** (ou copie `VST3\J.vst3` para `C:\Program Files\Common Files\VST3\`).
 
@@ -37,8 +37,8 @@ Os links acima sempre apontam para a última versão publicada. O app se chamava
 
 ## Destaques
 
-- **26 pedais modelados**: `TU-3W`, `XS-1`, `CP-1X`, `MO-2`, `BP-1W`, `BD-2w`, `OD-1`, `SD-1`, `SD-1W`, `PX-1`, `CE-2w`, `DC-2W`, `RT-2`, `DM-2w`, `RV-6`, `AC-2`, `BC-1X`, `BB-1X`, `OC-2`, `GEB-7`, `CEB-3`, `NS-1X`, `GE-7`, `IR-2`, `IR-200` e `NAM-1` (Neural Amp Modeler).
-- **Board modular de 8 slots** + **Palco Solo** estilo BOSS Effects Pedals (`A | B Compare`, `Undo / Redo`, medidores `IN / OUT` em tempo real, `PRO EDIT` e afinador `TU-3W` ao abrir).
+- **26 pedais modelados**: `J-AF`, `J-TP`, `J-CP`, `J-HM`, `J-BT`, `J-BL`, `J-OD`, `J-SD`, `J-SDC`, `J-VT`, `J-CH`, `J-DM`, `J-RT`, `J-DL`, `J-RV`, `J-VL`, `J-CPB`, `J-DRB`, `J-OT`, `J-EQB`, `J-CHB`, `J-NS`, `J-EQ`, `J-AC`, `J-IR` e `J-NAM` (Neural Amp Modeler).
+- **Board modular de 8 slots** + **Palco Solo** no estilo de pedais de efeito (`A | B Compare`, `Undo / Redo`, medidores `IN / OUT` em tempo real, `PRO EDIT` e afinador `J-AF` ao abrir).
 - **38 presets de fábrica** (guitarra, baixo e violão) com reset completo dos 214 parâmetros, limpeza instantânea de caudas de DSP e botão **`CLEAN`** de 1 clique.
 - **Verificador automático de atualizações** via GitHub Releases integrado ao aplicativo.
 - **Prioridade automática de interface externa** (Yamaha / Steinberg / interfaces USB) com detecção de *hot-plug* no modo Standalone.

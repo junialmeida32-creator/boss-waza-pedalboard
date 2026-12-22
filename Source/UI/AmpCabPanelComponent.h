@@ -758,7 +758,7 @@ public:
         const auto namModelName = audioProcessor.getNamModelName();
         namPresetsBtn.setButtonText(namModelName.isNotEmpty() ? (namModelName + ".nam") : "Escolher .nam...");
         static constexpr const char* kCabShort[7] = {
-            "1x12 Waza", "2x12 JC-120 brilhante", "4x12 Vintage V30",
+            "1x12 J Custom", "2x12 JC-120 brilhante", "4x12 Vintage V30",
             "IR próprio (.wav)", "FRFR para violão", "1x15 baixo vintage", "4x10 baixo moderno"
         };
         const juce::String irTxt = (cachedCabModel == 3 && cachedIrName.isNotEmpty())
@@ -1892,7 +1892,7 @@ private:
     void showCabLibraryMenu(juce::Component& target)
     {
         static constexpr const char* kCabNames[7] = {
-            "1x12 Waza (blues / crunch)",
+            "1x12 J Custom (blues / crunch)",
             "2x12 JC-120 brilhante (limpo anos 80 / chorus)",
             "4x12 Vintage V30 (solo / brown)",
             "IR próprio (.wav)",

@@ -131,52 +131,52 @@ void drawBossGeometricText(juce::Graphics& g,
 void drawBossBD2wTypography(juce::Graphics& g, juce::Colour inkColour, float yOffset)
 {
     BossBD2Sim::UI::HandelFont::drawText(g, "Drive de Blues", 70.0f, 350.0f + yOffset, 33.0f, inkColour, juce::Justification::centred, 300.0f);
-    BossBD2Sim::UI::HandelFont::drawText(g, "BD-2w",        74.0f, 396.0f + yOffset, 21.5f, inkColour, juce::Justification::centredRight, 290.0f);
+    BossBD2Sim::UI::HandelFont::drawText(g, "J-BL",        74.0f, 396.0f + yOffset, 21.5f, inkColour, juce::Justification::centredRight, 290.0f);
 }
 
 void drawBossCE2wTypography(juce::Graphics& g, juce::Colour inkColour, float yOffset)
 {
     BossBD2Sim::UI::HandelFont::drawText(g, "Chorus", 70.0f, 345.0f + yOffset, 43.0f, inkColour, juce::Justification::centred, 300.0f);
-    BossBD2Sim::UI::HandelFont::drawText(g, "CE-2w",  74.0f, 397.0f + yOffset, 21.5f, inkColour, juce::Justification::centredRight, 290.0f);
+    BossBD2Sim::UI::HandelFont::drawText(g, "J-CH",  74.0f, 397.0f + yOffset, 21.5f, inkColour, juce::Justification::centredRight, 290.0f);
 }
 
 void drawBossDM2wTypography(juce::Graphics& g, juce::Colour inkColour, float yOffset)
 {
     BossBD2Sim::UI::HandelFont::drawText(g, "Delay", 70.0f, 345.0f + yOffset, 43.0f, inkColour, juce::Justification::centred, 300.0f);
-    BossBD2Sim::UI::HandelFont::drawText(g, "DM-2w", 74.0f, 397.0f + yOffset, 21.5f, inkColour, juce::Justification::centredRight, 290.0f);
+    BossBD2Sim::UI::HandelFont::drawText(g, "J-DL", 74.0f, 397.0f + yOffset, 21.5f, inkColour, juce::Justification::centredRight, 290.0f);
 }
 
 void drawBossTU3wTypography(juce::Graphics& g, juce::Colour inkColour, float yOffset)
 {
     BossBD2Sim::UI::HandelFont::drawText(g, "Afinador", 76.0f, 345.0f + yOffset, 23.0f, inkColour, juce::Justification::centredLeft, 288.0f);
     BossBD2Sim::UI::HandelFont::drawText(g, juce::String::fromUTF8("Cromático"),     96.0f, 372.0f + yOffset, 24.0f, inkColour, juce::Justification::centredLeft, 268.0f);
-    BossBD2Sim::UI::HandelFont::drawText(g, "TU-3w",     74.0f, 400.0f + yOffset, 19.5f, inkColour, juce::Justification::centredRight, 290.0f);
+    BossBD2Sim::UI::HandelFont::drawText(g, "J-AF",     74.0f, 400.0f + yOffset, 19.5f, inkColour, juce::Justification::centredRight, 290.0f);
 }
 
 void drawBossBP1wTypography(juce::Graphics& g, juce::Colour inkColour, float yOffset)
 {
     BossBD2Sim::UI::HandelFont::drawText(g, "Booster /", 76.0f, 345.0f + yOffset, 23.0f, inkColour, juce::Justification::centredLeft, 288.0f);
     BossBD2Sim::UI::HandelFont::drawText(g, juce::String::fromUTF8("Pré-amp"),   106.0f, 372.0f + yOffset, 24.0f, inkColour, juce::Justification::centredLeft, 258.0f);
-    BossBD2Sim::UI::HandelFont::drawText(g, "BP-1w",     74.0f, 400.0f + yOffset, 19.5f, inkColour, juce::Justification::centredRight, 290.0f);
+    BossBD2Sim::UI::HandelFont::drawText(g, "J-BT",     74.0f, 400.0f + yOffset, 19.5f, inkColour, juce::Justification::centredRight, 290.0f);
 }
 
 void drawBossCP1XTypography(juce::Graphics& g, juce::Colour inkColour, float yOffset)
 {
     BossBD2Sim::UI::HandelFont::drawText(g, "Compressor", 70.0f, 349.0f + yOffset, 34.0f, inkColour, juce::Justification::centred, 300.0f);
-    BossBD2Sim::UI::HandelFont::drawText(g, "CP-1X",      74.0f, 396.0f + yOffset, 21.5f, inkColour, juce::Justification::centredRight, 290.0f);
+    BossBD2Sim::UI::HandelFont::drawText(g, "J-CP",      74.0f, 396.0f + yOffset, 21.5f, inkColour, juce::Justification::centredRight, 290.0f);
 }
 
 void drawBossPX1Typography(juce::Graphics& g, juce::Colour inkColour, float yOffset)
 {
     BossBD2Sim::UI::HandelFont::drawText(g, "Plugout FX", 74.0f, 318.0f + yOffset, 26.0f, inkColour, juce::Justification::centred, 292.0f);
-    BossBD2Sim::UI::HandelFont::drawText(g, "PX-1",       74.0f, 350.0f + yOffset, 17.5f, inkColour, juce::Justification::centredRight, 290.0f);
+    BossBD2Sim::UI::HandelFont::drawText(g, "J-VT",       74.0f, 350.0f + yOffset, 17.5f, inkColour, juce::Justification::centredRight, 290.0f);
 }
 
 void drawBossXS1Typography(juce::Graphics& g, juce::Colour inkColour, float yOffset)
 {
     BossBD2Sim::UI::HandelFont::drawText(g, "Transpositor", 78.0f, 345.0f + yOffset, 23.0f, inkColour, juce::Justification::centredLeft, 286.0f);
     BossBD2Sim::UI::HandelFont::drawText(g, juce::String::fromUTF8("Polifônico"), 98.0f, 372.0f + yOffset, 24.0f, inkColour, juce::Justification::centredLeft, 266.0f);
-    BossBD2Sim::UI::HandelFont::drawText(g, "XS-1",    74.0f, 400.0f + yOffset, 19.0f, inkColour, juce::Justification::centredRight, 290.0f);
+    BossBD2Sim::UI::HandelFont::drawText(g, "J-TP",    74.0f, 400.0f + yOffset, 19.0f, inkColour, juce::Justification::centredRight, 290.0f);
 }
 
 enum class PedalVisualType
@@ -782,7 +782,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         g.drawText("CTL/EXP", 292, 339 + static_cast<int>(yOff), 58, 13, juce::Justification::centredRight, false);
         drawRoundedLeftArrow(g, 354.0f, 371.0f, 345.5f + yOff);
 
-        // Central Boss geometric rounded typography: "Poly" / "Shifter" / "XS-1"
+        // Central Boss geometric rounded typography: "Poly" / "Shifter" / "J-TP"
         drawBossXS1Typography(g, stripCol, yOff);
     }
     else if (theme.type == PedalVisualType::DM2w)
@@ -882,7 +882,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         drawStereoDualIoSilkscreen(g, stripInk, juce::Colour(0xff8c939b), yOff);
 
         drawBossGeometricText(g, "Reverb", 74.0f, 360.0f + yOff, 34.0f, 5.2f, stripInk, juce::Justification::centred, 292.0f);
-        drawBossGeometricText(g, "RV-6",   74.0f, 399.0f + yOff, 19.0f, 3.2f, stripInk, juce::Justification::centredRight, 290.0f);
+        drawBossGeometricText(g, "J-RV",   74.0f, 399.0f + yOff, 19.0f, 3.2f, stripInk, juce::Justification::centredRight, 290.0f);
     }
     else if (theme.type == PedalVisualType::DC2w)
     {
@@ -912,7 +912,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         drawStereoDualIoSilkscreen(g, stripInk, juce::Colour(0xffb28ce8), yOff);
 
         drawBossGeometricText(g, "Dimension C", 74.0f, 362.0f + yOff, 29.0f, 4.6f, stripInk, juce::Justification::centred, 292.0f);
-        drawBossGeometricText(g, "DC-2w",       74.0f, 399.0f + yOff, 19.0f, 3.2f, stripInk, juce::Justification::centredRight, 290.0f);
+        drawBossGeometricText(g, "J-DM",       74.0f, 399.0f + yOff, 19.0f, 3.2f, stripInk, juce::Justification::centredRight, 290.0f);
     }
     else if (theme.type == PedalVisualType::RT2)
     {
@@ -958,7 +958,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
 
         drawBossGeometricText(g, "Caixa",   76.0f,  362.0f + yOff, 21.0f, 4.0f, stripInk);
         drawBossGeometricText(g, "Rotativa", 132.0f, 384.0f + yOff, 21.0f, 4.0f, stripInk, juce::Justification::centredLeft, 232.0f);
-        drawBossGeometricText(g, "RT-2",     74.0f,  408.0f + yOff, 17.5f, 3.1f, stripInk, juce::Justification::centredRight, 290.0f);
+        drawBossGeometricText(g, "J-RT",     74.0f,  408.0f + yOff, 17.5f, 3.1f, stripInk, juce::Justification::centredRight, 290.0f);
 
         g.setColour(stripInk);
         g.setFont(juce::Font(juce::FontOptions(10.2f).withStyle("Bold")));
@@ -1026,7 +1026,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         // Bolder staggered Multi Overtone MO-2 logo
         drawBossGeometricText(g, "Multi",    76.0f,  358.0f + yOff, 22.0f, 4.1f, theme.silkscreen);
         drawBossGeometricText(g, juce::String::fromUTF8("Harmônicos"), 118.0f, 380.0f + yOff, 22.0f, 4.1f, theme.silkscreen, juce::Justification::centredLeft, 246.0f);
-        drawBossGeometricText(g, "MO-2",     74.0f,  404.0f + yOff, 18.0f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
+        drawBossGeometricText(g, "J-HM",     74.0f,  404.0f + yOff, 18.0f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
     }
     else if (theme.type == PedalVisualType::AC2)
     {
@@ -1094,7 +1094,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
 
         drawBossGeometricText(g, "Simulador",  76.0f,  356.0f + yOff, 22.0f, 4.0f, acInk, juce::Justification::centredLeft, 288.0f);
         drawBossGeometricText(g, juce::String::fromUTF8("de Violão"), 110.0f, 379.0f + yOff, 22.0f, 4.0f, acInk, juce::Justification::centredLeft, 254.0f);
-        drawBossGeometricText(g, "AC-2",      74.0f,  403.0f + yOff, 18.0f, 3.2f, acInk, juce::Justification::centredRight, 290.0f);
+        drawBossGeometricText(g, "J-VL",      74.0f,  403.0f + yOff, 18.0f, 3.2f, acInk, juce::Justification::centredRight, 290.0f);
     }
     else if (theme.type == PedalVisualType::BC1X)
     {
@@ -1151,7 +1151,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         drawRoundedLeftArrow(g, 354.0f, 371.0f, 333.0f + yOff);
 
         drawBossGeometricText(g, "Comp. de Baixo", 74.0f, 353.0f + yOff, 30.0f, 4.6f, theme.silkscreen, juce::Justification::centred, 292.0f);
-        drawBossGeometricText(g, "BC-1X",     74.0f, 397.0f + yOff, 19.5f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
+        drawBossGeometricText(g, "J-CPB",     74.0f, 397.0f + yOff, 19.5f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
     }
     else if (theme.type == PedalVisualType::NS1X)
     {
@@ -1226,7 +1226,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
 
         drawBossGeometricText(g, "Supressor",      76.0f,  354.0f + yOff, 22.0f, 3.8f, theme.silkscreen, juce::Justification::centredLeft, 288.0f);
         drawBossGeometricText(g, juce::String::fromUTF8("de Ruído"), 104.0f, 378.0f + yOff, 22.0f, 3.8f, theme.silkscreen, juce::Justification::centredLeft, 260.0f);
-        drawBossGeometricText(g, "NS-1X",      74.0f,  403.0f + yOff, 18.0f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
+        drawBossGeometricText(g, "J-NS",      74.0f,  403.0f + yOff, 18.0f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
     }
     else if (theme.type == PedalVisualType::BB1X)
     {
@@ -1275,7 +1275,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         drawRoundedLeftArrow(g, 354.0f, 371.0f, 333.0f + yOff);
 
         drawBossGeometricText(g, "Drive de Baixo", 74.0f, 355.0f + yOff, 29.0f, 4.4f, theme.silkscreen, juce::Justification::centred, 292.0f);
-        drawBossGeometricText(g, "BB-1X",       74.0f, 398.0f + yOff, 19.5f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
+        drawBossGeometricText(g, "J-DRB",       74.0f, 398.0f + yOff, 19.5f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
     }
     else if (theme.type == PedalVisualType::OC2)
     {
@@ -1300,7 +1300,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         drawRoundedLeftArrow(g, 354.0f, 371.0f, 333.0f + yOff);
 
         drawBossGeometricText(g, "Oitavador", 74.0f, 349.0f + yOff, 37.0f, 5.2f, theme.silkscreen, juce::Justification::centred, 292.0f);
-        drawBossGeometricText(g, "OC-2",   74.0f, 397.0f + yOff, 20.0f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
+        drawBossGeometricText(g, "J-OT",   74.0f, 397.0f + yOff, 20.0f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
     }
     else if (theme.type == PedalVisualType::GEB7)
     {
@@ -1328,7 +1328,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
             g.fillRect(160.0f, ly, 202.0f, 1.8f);
         }
         drawBossGeometricText(g, "Equalizador", 104.0f, 374.0f + yOff, 24.0f, 3.8f, theme.silkscreen, juce::Justification::centredLeft, 260.0f);
-        drawBossGeometricText(g, "GEB-7",     74.0f,  402.0f + yOff, 18.5f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
+        drawBossGeometricText(g, "J-EQB",     74.0f,  402.0f + yOff, 18.5f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
     }
     else if (theme.type == PedalVisualType::GE7)
     {
@@ -1349,7 +1349,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         drawRoundedLeftArrow(g, 354.0f, 371.0f, 333.0f + yOff);
 
         drawBossGeometricText(g, "Equalizador", 74.0f, 351.0f + yOff, 33.0f, 4.8f, theme.silkscreen, juce::Justification::centred, 292.0f);
-        drawBossGeometricText(g, "GE-7",      74.0f, 397.0f + yOff, 19.5f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
+        drawBossGeometricText(g, "J-EQ",      74.0f, 397.0f + yOff, 19.5f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
     }
     else if (theme.type == PedalVisualType::CEB3)
     {
@@ -1403,7 +1403,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
             g.fillRect(160.0f, ly, 202.0f, 1.8f);
         }
         drawBossGeometricText(g, "Chorus", 116.0f, 378.0f + yOff, 24.0f, 3.8f, theme.silkscreen, juce::Justification::centredLeft, 248.0f);
-        drawBossGeometricText(g, "CEB-3",  74.0f,  404.0f + yOff, 18.0f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
+        drawBossGeometricText(g, "J-CHB",  74.0f,  404.0f + yOff, 18.0f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
     }
     else if (theme.type == PedalVisualType::IR2)
     {
@@ -1550,7 +1550,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         g.drawFittedText("CANAL: APERTE", 76, 391 + static_cast<int>(yOff), 98, 11, juce::Justification::centredLeft, 1, 0.5f);
         g.drawFittedText("DESLIGAR: SEGURE",  76, 403 + static_cast<int>(yOff), 98, 11, juce::Justification::centredLeft, 1, 0.5f);
 
-        drawBossGeometricText(g, "IR-2", 74.0f, 396.0f + yOff, 19.5f, 3.3f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
+        drawBossGeometricText(g, "J-AC", 74.0f, 396.0f + yOff, 19.5f, 3.3f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
     }
     else if (theme.type == PedalVisualType::OD1)
     {
@@ -1569,7 +1569,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         drawRoundedLeftArrow(g, 354.0f, 371.0f, 333.0f + yOff);
 
         drawBossGeometricText(g, "OverDrive", 74.0f, 351.0f + yOff, 33.0f, 4.8f, theme.silkscreen, juce::Justification::centred, 292.0f);
-        drawBossGeometricText(g, "OD-1",      74.0f, 397.0f + yOff, 20.0f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
+        drawBossGeometricText(g, "J-OD",      74.0f, 397.0f + yOff, 20.0f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
     }
     else if (theme.type == PedalVisualType::SD1 || theme.type == PedalVisualType::SD1w)
     {
@@ -1603,7 +1603,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
 
         drawBossGeometricText(g, "SUPER",      78.0f,  345.0f + yOff, 22.0f, 3.6f, theme.silkscreen, juce::Justification::centredLeft, 180.0f);
         drawBossGeometricText(g, "Over Drive", 98.0f,  372.0f + yOff, 24.5f, 4.0f, theme.silkscreen, juce::Justification::centredLeft, 266.0f);
-        drawBossGeometricText(g, theme.type == PedalVisualType::SD1w ? "SD-1w" : "SD-1",
+        drawBossGeometricText(g, theme.type == PedalVisualType::SD1w ? "J-SDC" : "J-SD",
                               74.0f, 401.0f + yOff, 19.5f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
     }
     else if (theme.type == PedalVisualType::IR200)
@@ -1634,7 +1634,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         drawRoundedLeftArrow(g, 354.0f, 371.0f, 333.0f + yOff);
 
         drawBossGeometricText(g, "Amp e IR de Caixa", 78.0f,  358.0f + yOff, 19.0f, 3.8f, theme.silkscreen, juce::Justification::centred, 284.0f);
-        drawBossGeometricText(g, "IR-200",       200.0f, 392.0f + yOff, 16.0f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 158.0f);
+        drawBossGeometricText(g, "J-IR",       200.0f, 392.0f + yOff, 16.0f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 158.0f);
     }
 
     return img;
@@ -1741,7 +1741,7 @@ static juce::Image renderIR200ChassisImage()
         g.drawFittedText("AMP E",      168, static_cast<int>(stripTop + 15.0f), 74, 12, juce::Justification::centredRight, 1, 0.5f);
         g.drawFittedText("IR DA CAIXA", 168, static_cast<int>(stripTop + 28.0f), 74, 12, juce::Justification::centredRight, 1, 0.5f);
 
-        drawBossGeometricText(g, "IR-200", 252.0f, stripTop + 16.0f, 25.0f, 4.4f, ink, juce::Justification::centredLeft, 156.0f);
+        drawBossGeometricText(g, "J-IR", 252.0f, stripTop + 16.0f, 25.0f, 4.4f, ink, juce::Justification::centredLeft, 156.0f);
     }
 
     // 9. Clean flat-vector twin silver footswitches on lower deck: ▼ (left) and ▲ (right) + ─── BYPASS ───
@@ -1899,7 +1899,7 @@ static juce::Image renderNamPedalChassisImage()
     g.drawText("NEURAL", 66, 476 + static_cast<int>(yOff), 124, 20, juce::Justification::centredLeft, false);
     g.setColour(cyan);
     g.setFont(juce::Font(juce::FontOptions(17.0f).withStyle("Bold")));
-    g.drawText("NAM-1", 250, 476 + static_cast<int>(yOff), 124, 20, juce::Justification::centredRight, false);
+    g.drawText("J-NAM", 250, 476 + static_cast<int>(yOff), 124, 20, juce::Justification::centredRight, false);
 
     g.setColour(ink.withAlpha(0.65f));
     g.setFont(juce::Font(juce::FontOptions(8.4f).withStyle("Bold")));
@@ -1988,7 +1988,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     styleUtilityButton(libraryToggleBtn, juce::Colour(0xff1e3754), juce::Colour(0xffd2e8ff));
     styleUtilityButton(settingsBtn);
     settingsBtn.getProperties().set("dropdownArrow", true);
-    settingsBtn.setTooltip(juce::String::fromUTF8 ("Oversampling, posição do PX-1, silenciar a entrada, controles avançados e zerar a pedaleira."));
+    settingsBtn.setTooltip(juce::String::fromUTF8 ("Oversampling, posição do J-VT, silenciar a entrada, controles avançados e zerar a pedaleira."));
     settingsBtn.onClick = [this] { showSettingsMenu(); };
     addAndMakeVisible(settingsBtn);
 
@@ -2325,7 +2325,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     proEditSyncBtn.setTooltip(juce::String::fromUTF8 ("Sincroniza delays e modulações com o BPM do projeto."));
     proEditSubdivBtn.setTooltip(juce::String::fromUTF8 ("Define a figura rítmica (1/4, 1/8 etc.) da sincronia de tempo."));
     proEditAmpBtn.setTooltip(juce::String::fromUTF8 ("Atalho direto para a tela de amplificadores e gabinetes."));
-    px1PositionBtn.setTooltip(juce::String::fromUTF8 ("Alterna o PX-1 entre Pré (antes do drive) e Pós (depois)."));
+    px1PositionBtn.setTooltip(juce::String::fromUTF8 ("Alterna o J-VT entre Pré (antes do drive) e Pós (depois)."));
     oversamplingBtn.setTooltip(juce::String::fromUTF8 ("Aumenta a taxa interna (4x = mais fiel e menos aliasing; 1x = menor uso de CPU)."));
     muteLoopbackBtn.setTooltip(juce::String::fromUTF8 ("Silencia a entrada para evitar microfonia."));
     libraryToggleBtn.setTooltip(juce::String::fromUTF8 ("Abre a biblioteca para adicionar ou trocar pedais nos 8 slots."));
@@ -2507,7 +2507,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         menu.addItem(100, "DESLIGADO (sem caixa nem NAM)", true, !cabOn && !namOn);
         menu.addSeparator();
         menu.addSectionHeader("CAIXAS DE GUITARRA");
-        menu.addItem(1, "1x12 Waza aberta (limpo / blues)", true, cabOn && cabIdx == 0);
+        menu.addItem(1, "1x12 J Custom aberta (limpo / blues)", true, cabOn && cabIdx == 0);
         menu.addItem(2, "2x12 JC-120 brilhante (chorus / jazz)", true, cabOn && cabIdx == 1);
         menu.addItem(3, "4x12 Vintage V30 (rock / alto ganho)", true, cabOn && cabIdx == 2);
         menu.addItem(5, juce::String::fromUTF8("FRFR plana (violão / faixa completa)"), true, cabOn && cabIdx == 4);
@@ -3276,13 +3276,13 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         BossBD2Sim::UI::BD2LookAndFeel::setKnobStyle(*s, BossBD2Sim::UI::BD2LookAndFeel::KnobStyle::BossBlackSilverCap);
         addAndMakeVisible(*s);
     }
-    ir200AmpSlider.setTooltip(juce::String::fromUTF8 ("Amp do IR-200: clique para abrir a lista numerada (01–11) ou gire para trocar o amplificador."));
-    ir200CabSlider.setTooltip(juce::String::fromUTF8 ("Caixa do IR-200: clique para abrir a lista numerada (001–154 + WAV próprio) ou gire para trocar a caixa."));
-    ir200IrMixSlider.setTooltip(juce::String::fromUTF8 ("Memória / mistura de IR do IR-200: clique para abrir os 32 presets oficiais (001–032); gire para ajustar a mistura dos IRs A e B."));
+    ir200AmpSlider.setTooltip(juce::String::fromUTF8 ("Amp do J-IR: clique para abrir a lista numerada (01–11) ou gire para trocar o amplificador."));
+    ir200CabSlider.setTooltip(juce::String::fromUTF8 ("Caixa do J-IR: clique para abrir a lista numerada (001–154 + WAV próprio) ou gire para trocar a caixa."));
+    ir200IrMixSlider.setTooltip(juce::String::fromUTF8 ("Memória / mistura de IR do J-IR: clique para abrir os 32 presets oficiais (001–032); gire para ajustar a mistura dos IRs A e B."));
 
     ir200AmbButton.setButtonText("AMB.");
     styleUtilityButton(ir200AmbButton, juce::Colour(0xff14171c), juce::Colour(0xffeef3fa));
-    ir200AmbButton.setTooltip(juce::String::fromUTF8 ("Ambiência do IR-200: alterna entre sala, estúdio e salão."));
+    ir200AmbButton.setTooltip(juce::String::fromUTF8 ("Ambiência do J-IR: alterna entre sala, estúdio e salão."));
     ir200AmbButton.onClick = [this]
     {
         if (auto* p = audioProcessor.getAPVTS().getParameter("ir200_amb_type"))
@@ -3301,7 +3301,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     ir200MenuButton.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
     ir200MenuButton.setColour(juce::TextButton::buttonOnColourId, juce::Colours::transparentBlack);
     ir200MenuButton.setAlpha(0.01f);
-    ir200MenuButton.setTooltip(juce::String::fromUTF8 ("Menu do IR-200: alterna as telas do display (principal, curva de EQ, IR duplo, ambiência)."));
+    ir200MenuButton.setTooltip(juce::String::fromUTF8 ("Menu do J-IR: alterna as telas do display (principal, curva de EQ, IR duplo, ambiência)."));
     ir200MenuButton.onClick = [this]
     {
         ir200LcdPage = (ir200LcdPage + 1) % 4;
@@ -3313,7 +3313,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     ir200ExitButton.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
     ir200ExitButton.setColour(juce::TextButton::buttonOnColourId, juce::Colours::transparentBlack);
     ir200ExitButton.setAlpha(0.01f);
-    ir200ExitButton.setTooltip(juce::String::fromUTF8 ("Sair (IR-200): volta para a tela principal do display."));
+    ir200ExitButton.setTooltip(juce::String::fromUTF8 ("Sair (J-IR): volta para a tela principal do display."));
     ir200ExitButton.onClick = [this]
     {
         ir200LcdPage = 0;
@@ -3323,7 +3323,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
 
     ir200MemSwitch.setChromeMetalStyle(true);
     ir200MemSwitch.setMomentaryMode(true);
-    ir200MemSwitch.setTooltip(juce::String::fromUTF8 ("Memória do IR-200: avança entre os 32 presets oficiais (001–032, guitarra e baixo)."));
+    ir200MemSwitch.setTooltip(juce::String::fromUTF8 ("Memória do J-IR: avança entre os 32 presets oficiais (001–032, guitarra e baixo)."));
     ir200MemSwitch.onMomentaryPressChanged = [this](bool pressed)
     {
         if (!pressed)
@@ -3345,11 +3345,11 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         BossBD2Sim::UI::BD2LookAndFeel::setKnobStyle(*s, BossBD2Sim::UI::BD2LookAndFeel::KnobStyle::BossBlackSilverCap);
         addAndMakeVisible(*s);
     }
-    namPedalInputSlider.setTooltip(juce::String::fromUTF8 ("Entrada do NAM-1: ganho de entrada na rede neural (-18 a +18 dB)."));
-    namPedalOutputSlider.setTooltip(juce::String::fromUTF8 ("Saída do NAM-1: volume de saída do pedal NAM-1 (-18 a +18 dB)."));
-    namPedalBassSlider.setTooltip(juce::String::fromUTF8 ("Graves do NAM-1: graves do EQ pós-captura."));
-    namPedalMidSlider.setTooltip(juce::String::fromUTF8 ("Médios do NAM-1: médios do EQ pós-captura."));
-    namPedalTrebleSlider.setTooltip(juce::String::fromUTF8 ("Agudos do NAM-1: agudos do EQ pós-captura."));
+    namPedalInputSlider.setTooltip(juce::String::fromUTF8 ("Entrada do J-NAM: ganho de entrada na rede neural (-18 a +18 dB)."));
+    namPedalOutputSlider.setTooltip(juce::String::fromUTF8 ("Saída do J-NAM: volume de saída do pedal J-NAM (-18 a +18 dB)."));
+    namPedalBassSlider.setTooltip(juce::String::fromUTF8 ("Graves do J-NAM: graves do EQ pós-captura."));
+    namPedalMidSlider.setTooltip(juce::String::fromUTF8 ("Médios do J-NAM: médios do EQ pós-captura."));
+    namPedalTrebleSlider.setTooltip(juce::String::fromUTF8 ("Agudos do J-NAM: agudos do EQ pós-captura."));
 
     styleUtilityButton(namPedalPrevBtn, juce::Colour(0xff131a26), juce::Colour(0xff8eefff));
     styleUtilityButton(namPedalLoadBtn, juce::Colour(0xff0f2736), juce::Colour(0xff7ef0ff));
@@ -3368,14 +3368,14 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     namPedalEqBtn.setClickingTogglesState(true);
     styleUtilityButton(namPedalGateBtn, juce::Colour(0xff151c27), juce::Colour(0xffcfd8e6));
     styleUtilityButton(namPedalEqBtn,   juce::Colour(0xff151c27), juce::Colour(0xffcfd8e6));
-    namPedalGateBtn.setTooltip(juce::String::fromUTF8 ("Noise gate do NAM-1: liga ou desliga o gate de entrada."));
-    namPedalEqBtn.setTooltip(juce::String::fromUTF8 ("EQ de 3 bandas do NAM-1: liga ou desliga o equalizador depois da captura."));
+    namPedalGateBtn.setTooltip(juce::String::fromUTF8 ("Noise gate do J-NAM: liga ou desliga o gate de entrada."));
+    namPedalEqBtn.setTooltip(juce::String::fromUTF8 ("EQ de 3 bandas do J-NAM: liga ou desliga o equalizador depois da captura."));
     addAndMakeVisible(namPedalGateBtn);
     addAndMakeVisible(namPedalEqBtn);
 
     namPedalFootswitchButton.setShowWazaBadge(false);
     namPedalFootswitchButton.setChromeMetalStyle(true);
-    namPedalFootswitchButton.setTooltip(juce::String::fromUTF8 ("Liga ou desliga o pedal NAM-1 (Neural Amp Modeler)."));
+    namPedalFootswitchButton.setTooltip(juce::String::fromUTF8 ("Liga ou desliga o pedal J-NAM (Neural Amp Modeler)."));
     addAndMakeVisible(namPedalFootswitchButton);
 
     auto& apvts = audioProcessor.getAPVTS();
@@ -4285,7 +4285,7 @@ void BossBD2AudioProcessorEditor::showIr2TypeMenu()
 
     const int currentType = juce::jlimit(0, 10, juce::roundToInt(ir2TypeSlider.getValue()));
     juce::PopupMenu menu;
-    menu.addSectionHeader("IR-2: TIPO DE AMP E CAIXA");
+    menu.addSectionHeader("J-AC: TIPO DE AMP E CAIXA");
     for (int i = 0; i < 11; ++i)
     {
         menu.addItem(juce::PopupMenu::Item(kIr2MenuLabels[static_cast<std::size_t>(i)])
@@ -4326,14 +4326,14 @@ void BossBD2AudioProcessorEditor::showIr200MemoryMenu()
 {
     const auto& memories = BossBD2Sim::DSP::BossIR200::getFactoryMemories();
     juce::PopupMenu menu;
-    menu.addSectionHeader(juce::String::fromUTF8("IR-200: MEMÓRIAS DE GUITARRA (001-028)"));
+    menu.addSectionHeader(juce::String::fromUTF8("J-IR: MEMÓRIAS DE GUITARRA (001-028)"));
     for (int i = 0; i < 28; ++i)
     {
         const auto& m = memories[static_cast<std::size_t>(i)];
         const auto label = juce::String::formatted("%03d  ", m.number) + m.name + juce::String::fromUTF8 ("  —  ") + m.description;
         menu.addItem(i + 1, label, true, ir200MemoryIndex == i);
     }
-    menu.addSectionHeader(juce::String::fromUTF8("IR-200: MEMÓRIAS DE BAIXO (029-032)"));
+    menu.addSectionHeader(juce::String::fromUTF8("J-IR: MEMÓRIAS DE BAIXO (029-032)"));
     for (int i = 28; i < BossBD2Sim::DSP::BossIR200::kNumFactoryMemories; ++i)
     {
         const auto& m = memories[static_cast<std::size_t>(i)];
@@ -4369,10 +4369,10 @@ void BossBD2AudioProcessorEditor::showIr200AmpMenu()
 
     const int currentAmp = juce::jlimit(0, 10, juce::roundToInt(ir200AmpSlider.getValue()));
     juce::PopupMenu menu;
-    menu.addSectionHeader("IR-200: AMPS DE GUITARRA (8)");
+    menu.addSectionHeader("J-IR: AMPS DE GUITARRA (8)");
     for (int i = 0; i < 8; ++i)
         menu.addItem(i + 1, kIr200MenuNames[static_cast<std::size_t>(i)], true, i == currentAmp);
-    menu.addSectionHeader("IR-200: AMPS DE BAIXO (3)");
+    menu.addSectionHeader("J-IR: AMPS DE BAIXO (3)");
     for (int i = 8; i < 11; ++i)
         menu.addItem(i + 1, kIr200MenuNames[static_cast<std::size_t>(i)], true, i == currentAmp);
 
@@ -4471,8 +4471,8 @@ void BossBD2AudioProcessorEditor::showIr200CabMenu()
                            {
                                const bool isSlotB = (choice == 2999);
                                safeThis->ir200FileChooser = std::make_unique<juce::FileChooser>(
-                                   isSlotB ? "Escolha o arquivo WAV de IR para o slot B do IR-200"
-                                           : "Escolha o arquivo WAV de IR para o slot A do IR-200",
+                                   isSlotB ? "Escolha o arquivo WAV de IR para o slot B do J-IR"
+                                           : "Escolha o arquivo WAV de IR para o slot A do J-IR",
                                    juce::File::getSpecialLocation(juce::File::userHomeDirectory),
                                    "*.wav;*.WAV");
                                safeThis->ir200FileChooser->launchAsync(
@@ -4549,7 +4549,7 @@ void BossBD2AudioProcessorEditor::showNamPedalCaptureMenu(juce::Component* targe
     const bool hasModel = audioProcessor.hasNamModel();
 
     juce::PopupMenu menu;
-    menu.addSectionHeader("NAM-1: AMP NEURAL");
+    menu.addSectionHeader("J-NAM: AMP NEURAL");
     menu.addItem(1, "Carregar captura .nam...");
     menu.addItem(2, "Abrir a pasta de capturas NAM...");
     if (hasModel)
@@ -5603,32 +5603,32 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
             lastRoutingMode = r;
 
             static constexpr const char* kSoloLabels[static_cast<int>(PR::NumPedals)] = {
-                "TU-3W Afinador",
-                "XS-1 Transpositor",
-                "CP-1X Compressor",
-                "MO-2 Harmônicos",
-                "BP-1W Booster",
-                "BD-2w Drive",
-                "PX-1 Plugout",
-                "CE-2w Chorus",
-                "DC-2W Dimension",
-                "RT-2 Rotativo",
-                "DM-2w Delay",
-                "RV-6 Reverb",
-                "AC-2 Violão",
-                "BC-1X Comp. de baixo",
-                "BB-1X Drive de baixo",
-                "OC-2 Oitavador",
-                "GEB-7 EQ de baixo",
-                "CEB-3 Chorus de baixo",
-                "NS-1X Supressor",
-                "GE-7 Equalizador",
-                "IR-2 Amp e caixa",
-                "OD-1 OverDrive",
-                "SD-1 Super OD",
-                "SD-1W Waza OD",
-                "IR-200 IR duplo",
-                "NAM-1 Amp neural"
+                "J-AF Afinador",
+                "J-TP Transpositor",
+                "J-CP Compressor",
+                "J-HM Harmônicos",
+                "J-BT Booster",
+                "J-BL Drive",
+                "J-VT Plugout",
+                "J-CH Chorus",
+                "J-DM Dimension",
+                "J-RT Rotativo",
+                "J-DL Delay",
+                "J-RV Reverb",
+                "J-VL Violão",
+                "J-CPB Comp. de baixo",
+                "J-DRB Drive de baixo",
+                "J-OT Oitavador",
+                "J-EQB EQ de baixo",
+                "J-CHB Chorus de baixo",
+                "J-NS Supressor",
+                "J-EQ Equalizador",
+                "J-AC Amp e caixa",
+                "J-OD OverDrive",
+                "J-SD Super OD",
+                "J-SDC Super OD Custom",
+                "J-IR IR duplo",
+                "J-NAM Amp neural"
             };
             pedalSelectBtn.setButtonText(isChain ? "Ver um pedal..."
                                                  : juce::String::fromUTF8(kSoloLabels[juce::jlimit(0, static_cast<int>(PR::NumPedals) - 1, r)]));
@@ -5884,7 +5884,7 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
         if (pos != lastPx1Position)
         {
             lastPx1Position = pos;
-            px1PositionBtn.setButtonText(pos == 0 ? "PX-1: ANTES" : "PX-1: DEPOIS");
+            px1PositionBtn.setButtonText(pos == 0 ? "J-VT: ANTES" : "J-VT: DEPOIS");
             resized();
             repaint();
         }
@@ -9212,13 +9212,13 @@ void BossBD2AudioProcessorEditor::showSettingsMenu()
     osMenu.addItem(12, juce::String::fromUTF8 ("4× (mais fiel, menos aliasing)"), true, osIdx == 2);
 
     juce::PopupMenu pxMenu;
-    pxMenu.addItem(20, "Antes do drive (BD-2W)", true, !px1Post);
-    pxMenu.addItem(21, "Depois do drive (BD-2W)", true, px1Post);
+    pxMenu.addItem(20, "Antes do drive (J-BL)", true, !px1Post);
+    pxMenu.addItem(21, "Depois do drive (J-BL)", true, px1Post);
 
     juce::PopupMenu menu;
     menu.addSectionHeader("AJUSTES");
     menu.addSubMenu(juce::String::fromUTF8 ("Oversampling: ") + juce::String(osIdx == 0 ? 1 : (osIdx == 1 ? 2 : 4)) + juce::String::fromUTF8 ("×"), osMenu);
-    menu.addSubMenu(juce::String::fromUTF8 ("Posição do PX-1: ") + (px1Post ? "depois do drive" : "antes do drive"), pxMenu);
+    menu.addSubMenu(juce::String::fromUTF8 ("Posição do J-VT: ") + (px1Post ? "depois do drive" : "antes do drive"), pxMenu);
     menu.addItem(30, "Silenciar a entrada (evita microfonia)", true, audioProcessor.isInputMuted());
     menu.addItem(40, juce::String::fromUTF8 ("Controles avançados (estéreo, sincronia, amp)"), true, proEditOpen);
     menu.addSeparator();

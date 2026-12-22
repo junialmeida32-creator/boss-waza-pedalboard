@@ -437,8 +437,8 @@ private:
     juce::Rectangle<int> lcdRect, pedalTitleHitRect, presetTitleHitRect;
     juce::Rectangle<int> inMeterRect, outMeterRect, meterStripBounds;
 
-    juce::String pedalModel { "TU-3W" };
-    juce::String pedalSub   { juce::String::fromUTF8 ("TU-3W Afinador cromático") };
+    juce::String pedalModel { "J-AF" };
+    juce::String pedalSub   { juce::String::fromUTF8 ("J-AF Afinador cromático") };
     juce::String presetText { "1: INIT (CLEAN BOARD)" };
 
     float inMeterNorm    = 0.0f;
