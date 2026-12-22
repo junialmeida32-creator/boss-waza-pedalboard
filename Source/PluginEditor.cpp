@@ -9402,7 +9402,7 @@ void BossBD2AudioProcessorEditor::triggerUpdateCheck(bool manualUserTrigger)
                 juce::AlertWindow::showOkCancelBox(
                     juce::MessageBoxIconType::InfoIcon,
                     juce::String::fromUTF8 ("Atualização Disponível"),
-                    juce::String::fromUTF8 ("Uma nova versão do Boss Waza Pedalboard (") + info.latestVersion
+                    juce::String::fromUTF8 ("Uma nova versão do J (") + info.latestVersion
                         + juce::String::fromUTF8 (") está disponível no GitHub.\nVersão atual: v") + info.currentVersion
                         + juce::String::fromUTF8 ("\n\nDeseja abrir a página de download agora?"),
                     "Abrir Download", "Depois", safeThis.getComponent(),
@@ -9420,7 +9420,7 @@ void BossBD2AudioProcessorEditor::triggerUpdateCheck(bool manualUserTrigger)
                 : juce::String::fromUTF8 ("Não foi possível verificar atualizações no GitHub agora. Confira sua conexão com a internet.");
             juce::AlertWindow::showMessageBoxAsync(
                 juce::MessageBoxIconType::InfoIcon,
-                "Boss Waza Pedalboard",
+                "J",
                 msg, "OK", safeThis.getComponent());
         }
     });

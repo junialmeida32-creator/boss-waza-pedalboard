@@ -2,6 +2,34 @@
 #include "PluginEditor.h"
 #include "ResourcePaths.h"
 
+namespace
+{
+// The app was renamed from "Boss Waza Pedalboard" to "J". JUCE's standalone keeps the audio
+// device setup and the last board in "<app name>.settings", and reads it before the plugin is
+// created, so the old file is copied to the new name at program start. Runs only inside the
+// standalone app itself (never inside a DAW) and never overwrites a newer file.
+const bool legacyStandaloneSettingsMigrated = []
+{
+    const auto app = juce::File::getSpecialLocation(juce::File::currentApplicationFile);
+    if (app.getFileNameWithoutExtension() != juce::String(JucePlugin_Name))
+        return false;
+    auto settingsFile = [](const juce::String& name)
+    {
+        juce::PropertiesFile::Options o;
+        o.applicationName     = name;
+        o.filenameSuffix      = ".settings";
+        o.osxLibrarySubFolder = "Application Support";
+       #if JUCE_LINUX || JUCE_BSD
+        o.folderName = "~/.config";
+       #endif
+        return o.getDefaultFile();
+    };
+    const auto oldFile = settingsFile("Boss Waza Pedalboard");
+    const auto newFile = settingsFile(JucePlugin_Name);
+    return oldFile.existsAsFile() && !newFile.exists() && oldFile.copyFileTo(newFile);
+}();
+} // namespace
+
 BossBD2SimAudioProcessor::BossBD2SimAudioProcessor()
     : AudioProcessor(BusesProperties()
                          .withInput("Input", juce::AudioChannelSet::stereo(), true)

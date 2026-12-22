@@ -100,7 +100,7 @@ juce_add_plugin(BossBD2Sim
     PLUGIN_MANUFACTURER_CODE JAAu
     PLUGIN_CODE BD2S
     FORMATS ${BOSS_PLUGIN_FORMATS}
-    PRODUCT_NAME "Boss Waza Pedalboard"
+    PRODUCT_NAME "J"
     COPY_PLUGIN_AFTER_BUILD ${BOSS_COPY_PLUGIN_AFTER_BUILD}
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
@@ -109,7 +109,7 @@ juce_add_plugin(BossBD2Sim
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     AU_MAIN_TYPE kAudioUnitType_Effect
     MICROPHONE_PERMISSION_ENABLED TRUE
-    MICROPHONE_PERMISSION_TEXT "O Boss Waza Pedalboard precisa acessar a entrada de audio para processar sua guitarra."
+    MICROPHONE_PERMISSION_TEXT "O J precisa acessar a entrada de audio para processar sua guitarra."
     ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Resources/AppIcon.png"
     ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/Resources/AppIcon.png"
 )
