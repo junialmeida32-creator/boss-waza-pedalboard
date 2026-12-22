@@ -8,6 +8,29 @@
 namespace BossBD2Sim::UI::HandelFont
 {
 
+// Accented Latin letters (Portuguese) = base glyph + a stroked mark on top.
+enum class Mark { None, Acute, Grave, Circumflex, Tilde, Cedilla };
+
+inline juce::juce_wchar splitAccent(juce::juce_wchar c, Mark& mark) noexcept
+{
+    struct E { juce::juce_wchar c, base; Mark m; };
+    static constexpr E table[] = {
+        { 0xE1, 'a', Mark::Acute }, { 0xE0, 'a', Mark::Grave }, { 0xE2, 'a', Mark::Circumflex }, { 0xE3, 'a', Mark::Tilde },
+        { 0xE9, 'e', Mark::Acute }, { 0xEA, 'e', Mark::Circumflex }, { 0xED, 'i', Mark::Acute },
+        { 0xF3, 'o', Mark::Acute }, { 0xF4, 'o', Mark::Circumflex }, { 0xF5, 'o', Mark::Tilde },
+        { 0xFA, 'u', Mark::Acute }, { 0xE7, 'c', Mark::Cedilla },
+        { 0xC1, 'A', Mark::Acute }, { 0xC0, 'A', Mark::Grave }, { 0xC2, 'A', Mark::Circumflex }, { 0xC3, 'A', Mark::Tilde },
+        { 0xC9, 'E', Mark::Acute }, { 0xCA, 'E', Mark::Circumflex }, { 0xCD, 'I', Mark::Acute },
+        { 0xD3, 'O', Mark::Acute }, { 0xD4, 'O', Mark::Circumflex }, { 0xD5, 'O', Mark::Tilde },
+        { 0xDA, 'U', Mark::Acute }, { 0xC7, 'C', Mark::Cedilla },
+    };
+    for (const auto& e : table)
+        if (e.c == c) { mark = e.m; return e.base; }
+    mark = Mark::None;
+    return c;
+}
+
+
 inline float getGlyphAdvance(juce::juce_wchar c, float capH) noexcept
 {
     switch (c)
@@ -89,7 +112,8 @@ inline float measureWidth(const juce::String& text, float capH) noexcept
     float total     = 0.0f;
     for (int i = 0; i < text.length(); ++i)
     {
-        total += getGlyphAdvance(text[i], capH);
+        Mark mark = Mark::None;
+        total += getGlyphAdvance(splitAccent(text[i], mark), capH);
         if (i + 1 < text.length())
             total += gap;
     }
@@ -861,6 +885,41 @@ inline void drawGlyph(juce::Graphics& g,
     g.strokePath(p, stroke);
 }
 
+inline void drawMark(juce::Graphics& g, Mark mark, bool lower, float x0, float w, float y, float capH, float sw)
+{
+    if (mark == Mark::None)
+        return;
+    const float cx  = x0 + w * 0.5f;
+    // Lowercase letters have a tall x-height (~76% of capH); caps sit at the top of the box.
+    const float top = lower ? (y + capH * 0.24f) : y;
+    const float mw  = std::max(capH * 0.20f, w * 0.30f);
+    const float mb  = top - sw * 0.9f;          // bottom of the mark
+    const float mt  = mb - capH * 0.20f;        // top of the mark
+    const float msw = std::max(1.2f, sw * 0.75f);
+    juce::Path p;
+    switch (mark)
+    {
+        case Mark::Acute:      p.startNewSubPath(cx - mw * 0.35f, mb); p.lineTo(cx + mw * 0.45f, mt); break;
+        case Mark::Grave:      p.startNewSubPath(cx + mw * 0.35f, mb); p.lineTo(cx - mw * 0.45f, mt); break;
+        case Mark::Circumflex: p.startNewSubPath(cx - mw * 0.6f, mb); p.lineTo(cx, mt); p.lineTo(cx + mw * 0.6f, mb); break;
+        case Mark::Tilde:
+            p.startNewSubPath(cx - mw * 0.7f, mb);
+            p.cubicTo(cx - mw * 0.35f, mt - capH * 0.04f, cx + mw * 0.05f, mb + capH * 0.04f, cx + mw * 0.7f, mt);
+            break;
+        case Mark::Cedilla:
+        {
+            const float yb = y + capH;
+            p.startNewSubPath(cx, yb);
+            p.lineTo(cx, yb + capH * 0.10f);
+            p.lineTo(cx + mw * 0.35f, yb + capH * 0.16f);
+            p.lineTo(cx - mw * 0.25f, yb + capH * 0.24f);
+            break;
+        }
+        case Mark::None: break;
+    }
+    g.strokePath(p, juce::PathStrokeType(msw, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+}
+
 inline void drawText(juce::Graphics& g,
                      const juce::String& text,
                      float x,
@@ -892,8 +951,12 @@ inline void drawText(juce::Graphics& g,
 
     for (int i = 0; i < text.length(); ++i)
     {
-        drawGlyph(g, text[i], curX, y, fitCapH, sw);
-        curX += getGlyphAdvance(text[i], fitCapH) + gap;
+        Mark mark = Mark::None;
+        const auto base = splitAccent(text[i], mark);
+        const float adv = getGlyphAdvance(base, fitCapH);
+        drawGlyph(g, base, curX, y, fitCapH, sw);
+        drawMark(g, mark, juce::CharacterFunctions::isLowerCase(base), curX, adv, y, fitCapH, sw);
+        curX += adv + gap;
     }
 }
 

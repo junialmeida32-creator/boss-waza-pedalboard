@@ -12,7 +12,7 @@ BD2LookAndFeel::BD2LookAndFeel()
     setColour(juce::Slider::rotarySliderFillColourId, juce::Colours::white);
     setColour(juce::Slider::rotarySliderOutlineColourId, juce::Colour(0xff141619));
 
-    setColour(juce::PopupMenu::backgroundColourId, juce::Colour(0xff1b1f26));
+    setColour(juce::PopupMenu::backgroundColourId, juce::Colour(0xf21b1f26));
     setColour(juce::PopupMenu::textColourId, juce::Colour(0xffe4e9f0));
     setColour(juce::PopupMenu::headerTextColourId, juce::Colour(0xff7fa8d8));
     setColour(juce::PopupMenu::highlightedBackgroundColourId, juce::Colour(0xff2c5ea8));
@@ -139,7 +139,7 @@ void BD2LookAndFeel::drawPX1BlueKnob(juce::Graphics& g,
                                      bool knurledSmall)
 {
     const float diameter = std::min(bounds.getWidth(), bounds.getHeight()) - 4.0f;
-    if (diameter <= 6.0f)
+    if (diameter <= 2.0f)
         return;
 
     const float radius = diameter * 0.5f;
@@ -250,7 +250,7 @@ void BD2LookAndFeel::drawBossWazaKnob(juce::Graphics& g,
                                       bool silverCap)
 {
     const float diameter = std::min(bounds.getWidth(), bounds.getHeight()) - 3.0f;
-    if (diameter <= 6.0f)
+    if (diameter <= 2.0f)
         return;
 
     const float radius = diameter * 0.5f;
@@ -412,7 +412,7 @@ void BD2LookAndFeel::drawBossFlatSilverKnob(juce::Graphics& g,
 {
     // Tactile spun-silver disc knob with knurled charcoal collar + grounded shadow
     const float diameter = std::min(bounds.getWidth(), bounds.getHeight()) - 3.0f;
-    if (diameter <= 6.0f)
+    if (diameter <= 2.0f)
         return;
 
     const float radius = diameter * 0.5f;
@@ -472,7 +472,7 @@ void BD2LookAndFeel::drawBossFlatBlackRedKnob(juce::Graphics& g,
 {
     // Exact 1:1 Pinterest CE-3 matte charcoal knob with bold red pill pointer
     const float diameter = std::min(bounds.getWidth(), bounds.getHeight()) - 3.0f;
-    if (diameter <= 6.0f)
+    if (diameter <= 2.0f)
         return;
 
     const float radius = diameter * 0.5f;
@@ -512,7 +512,7 @@ void BD2LookAndFeel::drawRT2ConcentricOuter(juce::Graphics& g,
                                             float angle)
 {
     const float diameter = std::min(bounds.getWidth(), bounds.getHeight()) - 4.0f;
-    if (diameter <= 6.0f)
+    if (diameter <= 2.0f)
         return;
 
     const float radius = diameter * 0.5f;
@@ -602,7 +602,7 @@ void BD2LookAndFeel::drawRT2ConcentricInner(juce::Graphics& g,
                                             float angle)
 {
     const float diameter = std::min(bounds.getWidth(), bounds.getHeight()) - 2.0f;
-    if (diameter <= 6.0f)
+    if (diameter <= 2.0f)
         return;
 
     const float radius = diameter * 0.5f;

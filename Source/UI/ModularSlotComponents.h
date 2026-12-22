@@ -83,7 +83,7 @@ public:
 
         g.setColour(hovered || dragHighlight ? juce::Colour(0xffe6f2ff) : juce::Colour(0xffb5c0cf));
         g.setFont(juce::Font(juce::FontOptions(11.0f).withStyle("Bold")));
-        g.drawText("+ Add Pedal", pill.toNearestInt(), juce::Justification::centred, false);
+        g.drawText("+ Adicionar pedal", pill.toNearestInt(), juce::Justification::centred, false);
     }
 
     std::function<void(int)> onClicked;
@@ -107,9 +107,9 @@ public:
         addAndMakeVisible(moveBtn);
         addAndMakeVisible(removeBtn);
 
-        soloBtn.setTooltip("Open in Solo view");
-        moveBtn.setTooltip("Drag to swap slots (or click to move)");
-        removeBtn.setTooltip("Remove from slot");
+        soloBtn.setTooltip("Ver este pedal sozinho");
+        moveBtn.setTooltip("Arraste para trocar de slot (ou clique para mover)");
+        removeBtn.setTooltip("Tirar da pedaleira");
 
         soloBtn.onClick = [this]
         {

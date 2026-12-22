@@ -4,6 +4,7 @@
 #include "UpdateChecker.h"
 #include "UI/AmpCabPanelComponent.h"
 #include "UI/BD2LookAndFeel.h"
+#include "UI/BoardQuickEditor.h"
 #include "UI/BossSoloHeaderBar.h"
 #include "UI/FootswitchButton.h"
 #include "UI/GraphicEQSliderBank.h"
@@ -151,7 +152,7 @@ public:
 
         g.setColour(juce::Colour(0xff84b8ff));
         g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
-        g.drawText("PRO EDIT", 12, 8, 74, 26, juce::Justification::centredLeft, false);
+        g.drawText(juce::String::fromUTF8("AVANÇADO"), 12, 8, 74, 26, juce::Justification::centredLeft, false);
 
         g.setColour(juce::Colour(0xffb4c2d4));
         g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
@@ -186,6 +187,10 @@ public:
     bool isInterestedInDragSource(const SourceDetails& dragSourceDetails) override;
     void itemDragMove(const SourceDetails& dragSourceDetails) override;
     void itemDragExit(const SourceDetails& dragSourceDetails) override;
+    void dragOperationStarted(const SourceDetails&) override { repaint(); }
+    void dragOperationEnded(const SourceDetails&) override { dragGhostId = BossBD2Sim::PedalID::Empty; repaint(); }
+    BossBD2Sim::PedalID dragGhostId = BossBD2Sim::PedalID::Empty;
+    juce::Point<float> dragGhostPos;
     void itemDropped(const SourceDetails& dragSourceDetails) override;
 
 private:
@@ -195,6 +200,9 @@ private:
     void updatePedalLayoutAndVisibility();
     void updateUtilityBarLabels();
     void showPedalSelectorMenu();
+    void showSettingsMenu();
+    [[nodiscard]] int nextSoloRouteIndex(int delta) const;
+    [[nodiscard]] bool isPedalActive(BossBD2Sim::PedalID id) const;
     void showPresetSelectorMenu();
     void showPresetActionsMenu();
     void showSlotMoveMenu(int srcSlotIdx);
@@ -202,7 +210,7 @@ private:
     void applyIr200Memory(int memIndex);
     void showIr200AmpMenu();
     void showIr200CabMenu();
-    void showNamPedalCaptureMenu();
+    void showNamPedalCaptureMenu(juce::Component* target = nullptr);
     void stepNamPedalCapture(int delta);
     void openSavePresetAsDialog();
     void setLibraryDrawerOpen(bool open, int targetSlot = -1, bool closeAfterSelect = false);
@@ -220,23 +228,24 @@ private:
     BossBD2Sim::UI::BD2LookAndFeel lookAndFeel;
 
     // Top header - Row 1 (36 px): Board Overview + AMP + Categorized Pedal Selector + Routing/Engine + Library
-    juce::TextButton routeChainBtn    { "BOARD" };
+    juce::TextButton routeChainBtn    { "PEDALEIRA" };
     juce::TextButton ampViewBtn       { "AMPS" };
     juce::TextButton pedalPrevBtn     { "<" };
-    juce::TextButton pedalSelectBtn   { "Select Pedal..." };
+    juce::TextButton pedalSelectBtn   { "Ver um pedal..." };
     juce::TextButton pedalNextBtn     { ">" };
-    juce::TextButton topBypassBtn     { "ACTIVE" };
-    juce::TextButton namQuickBtn      { "NAM: OFF" };
-    juce::TextButton proEditToggleBtn { "PRO EDIT" };
+    juce::TextButton topBypassBtn     { "LIGADO" };
+    juce::TextButton namQuickBtn      { "NAM" };
+    juce::TextButton proEditToggleBtn { "AVANCADO" };
     ProEditBarComponent proEditBar;
-    juce::TextButton proEditStereoBtn { "STEREO" };
-    juce::TextButton proEditSyncBtn   { "SYNC: OFF" };
+    juce::TextButton proEditStereoBtn { "ESTEREO" };
+    juce::TextButton proEditSyncBtn   { "SINCRONIA" };
     juce::TextButton proEditSubdivBtn { "1/4" };
-    juce::TextButton proEditAmpBtn    { "AMP / CAB" };
+    juce::TextButton proEditAmpBtn    { "AMP / CAIXA" };
     std::unique_ptr<juce::FileChooser> namFileChooser;
     juce::TextButton oversamplingBtn  { "OS: 4x" };
-    juce::TextButton muteLoopbackBtn  { "IN: MUTED" };
-    juce::TextButton libraryToggleBtn { "LIBRARY" };
+    juce::TextButton muteLoopbackBtn  { "ENTRADA: MUDA" };
+    juce::TextButton libraryToggleBtn { "+ PEDAIS" };
+    juce::TextButton settingsBtn      { "AJUSTES" };
 
     // Side navigation arrows in single-pedal mode
     juce::TextButton navPrevPedalBtn { "<" };
@@ -245,17 +254,29 @@ private:
     // Roland Cloud "BOSS Effects Pedals" Solo Control Header Bar
     BossBD2Sim::UI::BossSoloHeaderBar soloHeaderBar;
 
+    // Board view: docked editor for the clicked pedal (see openQuickEditor()).
+    BossBD2Sim::UI::BoardQuickEditor quickEditor;
+    bool quickEditorOpen = false;
+    [[nodiscard]] juce::Rectangle<float> getQuickDisplayArea() const;
+    void openQuickEditor(BossBD2Sim::PedalID id);
+    void closeQuickEditor();
+    // One board size while the editor is open, whatever pedal it shows, so the board never
+    // jumps when switching pedals, opening the library or replacing a pedal.
+    [[nodiscard]] float boardPedalScale() const noexcept { return quickEditorOpen ? 0.25f : 0.38f; }
+    int quickEditorSlot = -1;
+    juce::Time lastJackToggleTime; // board slot of the pedal in the editor; follows a replacement
+
     // Top header - Row 2 (40 px): Presets v2 + Quick AMP/CAB/FX LOOP pills + Trim
     juce::TextButton presetPrevBtn     { "<" };
-    juce::TextButton presetNameBtn     { "Classic Blues" };
+    juce::TextButton presetNameBtn     { "Preset" };
     juce::TextButton presetNextBtn     { ">" };
-    juce::TextButton presetSaveBtn     { "SAVE" };
+    juce::TextButton presetSaveBtn     { "SALVAR" };
     juce::TextButton presetMenuBtn     { "..." };
-    juce::TextButton cleanResetBtn     { "CLEAN" };
-    juce::TextButton updateAvailableBtn { "UPDATE" };
-    juce::TextButton ampTogglePillBtn  { "AMP: OFF" };
-    juce::TextButton cabTogglePillBtn  { "CAB: OFF" };
-    juce::TextButton fxLoopPillBtn     { "FX LOOP: OFF" };
+    juce::TextButton cleanResetBtn     { "ZERAR" };
+    juce::TextButton updateAvailableBtn { "ATUALIZAR" };
+    juce::TextButton ampTogglePillBtn  { "AMP: DESLIGADO" };
+    juce::TextButton cabTogglePillBtn  { "CAIXA: DESLIGADA" };
+    juce::TextButton fxLoopPillBtn     { "LOOP DE EFEITOS: DESLIGADO" };
     juce::Slider inputTrimSlider;
     juce::Slider outputGainSlider;
     juce::TextButton trimDownBtn { "-" };
@@ -356,8 +377,9 @@ private:
     BossBD2Sim::UI::FootswitchButton footswitchButton;
 
     // PX-1 Plugout FX Pedal controls (Top bar PRE/POST + Central 4-screen OLED + 3 Blue Push-Encoders)
-    juce::TextButton px1PositionBtn { "PX-1: POST" };
+    juce::TextButton px1PositionBtn { "PX-1: DEPOIS" };
     BossBD2Sim::UI::PX1DisplayComponent px1Display;
+    BossBD2Sim::UI::PX1DisplayComponent px1QuickDisplay;
     BossBD2Sim::UI::PX1EncoderSlider px1P1Slider;
     BossBD2Sim::UI::PX1EncoderSlider px1P2Slider;
     BossBD2Sim::UI::PX1EncoderSlider px1P3Slider;
@@ -389,7 +411,7 @@ private:
     juce::Slider rt2SlowSlider;
     juce::Slider rt2FastSlider;
     BossBD2Sim::UI::CE2wThreeWaySwitch rt2ModeSwitch;
-    juce::TextButton rt2SpeedBtn { "SLOW" };
+    juce::TextButton rt2SpeedBtn { "LENTO" };
     BossBD2Sim::UI::FootswitchButton rt2FootswitchButton;
 
     // MO-2 Multi Overtone (Modulation Suite) controls
@@ -507,7 +529,7 @@ private:
     juce::Slider namPedalMidSlider;
     juce::Slider namPedalTrebleSlider;
     juce::TextButton namPedalPrevBtn   { "<" };
-    juce::TextButton namPedalLoadBtn   { "LOAD .NAM" };
+    juce::TextButton namPedalLoadBtn   { "CARREGAR .NAM" };
     juce::TextButton namPedalNextBtn   { ">" };
     juce::TextButton namPedalGateBtn   { "GATE" };
     juce::TextButton namPedalEqBtn     { "EQ" };
@@ -826,10 +848,41 @@ private:
     // Modular 2x4 board slot overlays, collapsible Library drawer & AMP/CAB stage panel
     std::array<std::unique_ptr<BossBD2Sim::UI::EmptySlotCard>, BossBD2Sim::kNumModularSlots> emptySlotCards;
     std::array<std::unique_ptr<BossBD2Sim::UI::SlotHoverBar>, BossBD2Sim::kNumModularSlots>  slotHoverBars;
+    // Transparent layer over the board while the library or the pedal selector is open: a
+    // click on the board closes the overlay (and opens that pedal's editor) instead of
+    // reaching the pedal's own switches underneath.
+    struct OverlayClickCatcher final : public juce::Component
+    {
+        OverlayClickCatcher() { setInterceptsMouseClicks(true, false); }
+        std::function<void(juce::Point<float>)> onClick;
+        void mouseUp(const juce::MouseEvent& e) override
+        {
+            if (!e.mouseWasDraggedSinceMouseDown() && onClick != nullptr)
+                onClick(getBoundsInParent().getPosition().toFloat() + e.position);
+        }
+    };
+    OverlayClickCatcher overlayCatcher;
+    void updateOverlayCatcher();
+    void handleOverlayClick(juce::Point<int> logicalPt);
     BossBD2Sim::UI::LibraryDrawerComponent libraryDrawer;
     BossBD2Sim::UI::PedalSelectorComponent pedalSelector;
     BossBD2Sim::UI::AmpCabPanelComponent ampCabPanel;
-    juce::TooltipWindow tooltipWindow { this, 350 };
+    // Tooltip balloon that fades in rather than popping up.
+    struct FadingTooltipWindow final : public juce::TooltipWindow
+    {
+        using juce::TooltipWindow::TooltipWindow;
+        void visibilityChanged() override
+        {
+            juce::TooltipWindow::visibilityChanged();
+            if (!isVisible())
+                return;
+            setAlpha(0.0f);
+            juce::Component::SafePointer<juce::Component> safe(this);
+            for (int i = 1; i <= 6; ++i)
+                ::juce::Timer::callAfterDelay(16 * i, [safe, i] { if (safe != nullptr) safe->setAlpha(static_cast<float>(i) / 6.0f); });
+        }
+    };
+    FadingTooltipWindow tooltipWindow { this, 350 };
 
     std::array<BossBD2Sim::PedalID, BossBD2Sim::kNumModularSlots> lastSlotIds {};
     bool ampViewOpen          = false;
