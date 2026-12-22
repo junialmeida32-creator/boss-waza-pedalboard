@@ -601,6 +601,7 @@ void BossBD2SimAudioProcessor::processChunk(juce::AudioBuffer<float>& buffer)
     for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
         inPeak = std::max(inPeak, buffer.getMagnitude(ch, 0, buffer.getNumSamples()));
     inputLevelLinear.store(inPeak, std::memory_order_relaxed);
+    inputPeakTap.pushBlock(buffer);
 
     if (tu3wPedal != nullptr)
     {
@@ -1001,6 +1002,7 @@ void BossBD2SimAudioProcessor::processChunk(juce::AudioBuffer<float>& buffer)
     for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
         outPeak = std::max(outPeak, buffer.getMagnitude(ch, 0, buffer.getNumSamples()));
     outputLevelLinear.store(outPeak, std::memory_order_relaxed);
+    outputPeakTap.pushBlock(buffer);
 
     if (activeLatency != lastReportedLatency)
     {

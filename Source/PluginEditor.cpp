@@ -3579,6 +3579,8 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     updatePedalLayoutAndVisibility();
     updateUtilityBarLabels();
 
+    // Drop the peaks collected while no window was open, so the meters start from what plays now.
+    juce::ignoreUnused(audioProcessor.takeInputPeak(), audioProcessor.takeOutputPeak());
     startTimerHz(30);
 }
 
@@ -3728,6 +3730,12 @@ void BossBD2AudioProcessorEditor::configureKnob(juce::Slider& slider, double def
     slider.setDoubleClickReturnValue(true, defaultValue);
     slider.setLookAndFeel(&lookAndFeel);
     slider.setMouseCursor(juce::MouseCursor::UpDownResizeCursor);
+}
+
+void BossBD2AudioProcessorEditor::repaintHeaderArea(juce::Rectangle<float> logicalArea)
+{
+    const float s = std::max(0.5f, static_cast<float>(getWidth()) / 980.0f);
+    repaint((logicalArea * s).getSmallestIntegerContainer().expanded(1));
 }
 
 void BossBD2AudioProcessorEditor::updateMuteLoopbackButton(bool force)
@@ -5819,30 +5827,28 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
         if (std::abs(trim - lastTrimDb) > 0.01f)
         {
             lastTrimDb = trim;
-            const float s = std::max(0.5f, static_cast<float>(getWidth()) / 980.0f);
-            repaint(juce::roundToInt(764.0f * s), juce::roundToInt(38.0f * s),
-                    juce::roundToInt(66.0f * s), juce::roundToInt(36.0f * s));
+            repaintHeaderArea(kHeaderTrimPill);
         }
     }
 
     {
-        const float rawIn  = audioProcessor.getInputLevelLinear();
-        const float rawOut = audioProcessor.getOutputLevelLinear();
-        const float newIn  = (rawIn  > footerInLevel)  ? (footerInLevel  * 0.35f + rawIn  * 0.65f) : (footerInLevel  * 0.80f + rawIn  * 0.20f);
-        const float newOut = (rawOut > footerOutLevel) ? (footerOutLevel * 0.35f + rawOut * 0.65f) : (footerOutLevel * 0.80f + rawOut * 0.20f);
+        // Tick both meters every time (no short-circuit): each call also consumes the peak it reads.
+        const bool inMoved  = inputMeter.tick(audioProcessor.takeInputPeak());
+        const bool outMoved = outputMeter.tick(audioProcessor.takeOutputPeak());
+        const bool muted    = audioProcessor.isInputMuted();
         const float outGainDb = (apvts.getRawParameterValue("outputGain") != nullptr)
                                     ? apvts.getRawParameterValue("outputGain")->load(std::memory_order_relaxed)
                                     : 0.0f;
 
-        if (std::abs(newIn - footerInLevel) > 0.002f || std::abs(newOut - footerOutLevel) > 0.002f
-            || std::abs(outGainDb - lastOutputGainDb) > 0.05f)
+        if (inMoved || outMoved || muted != lastMeterMuted)
         {
-            footerInLevel    = (newIn  < 0.0005f) ? 0.0f : newIn;
-            footerOutLevel   = (newOut < 0.0005f) ? 0.0f : newOut;
+            lastMeterMuted = muted;
+            repaintHeaderArea(kHeaderMeterWell);
+        }
+        if (std::abs(outGainDb - lastOutputGainDb) > 0.05f)
+        {
             lastOutputGainDb = outGainDb;
-            const float s    = std::max(0.5f, static_cast<float>(getWidth()) / 980.0f);
-            repaint(juce::roundToInt(406.0f * s), juce::roundToInt(36.0f * s),
-                    juce::roundToInt(300.0f * s), juce::roundToInt(40.0f * s));
+            repaintHeaderArea(kHeaderOutPill);
         }
     }
 
@@ -8288,16 +8294,16 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
         g.drawRoundedRectangle(presetWell, 6.0f, 1.0f);
 
         // Row 2 Center: Sleek Recessed Logic Pro IN/OUT Meter Well (x = 462..600)
-        const juce::Rectangle<float> meterWell(338.0f, 44.0f, 262.0f, 26.0f);
+        const auto meterWell = kHeaderMeterWell;
         g.setColour(juce::Colour(0xff101318));
         g.fillRoundedRectangle(meterWell, 6.0f);
         g.setColour(juce::Colour(0xff2b313d));
         g.drawRoundedRectangle(meterWell, 6.0f, 1.0f);
 
-        auto drawHeaderMeter = [&](const char* label, float y, float linearPeak)
+        auto drawHeaderMeter = [&](const char* label, float y, const BossBD2Sim::UI::MeterBallistics& meter, bool muted)
         {
-            const float db   = (linearPeak > 0.0001f) ? juce::Decibels::gainToDecibels(linearPeak, -60.0f) : -60.0f;
-            const float norm = juce::jlimit(0.0f, 1.0f, (db + 54.0f) / 54.0f);
+            const float db   = meter.getDb();
+            const float norm = meter.getBarFraction();
 
             g.setColour(juce::Colour(0xff7f8a9c));
             g.setFont(juce::Font(juce::FontOptions(8.0f).withStyle("Bold")));
@@ -8324,16 +8330,16 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                                        barY + 1.0f, std::max(1.4f, segW - 1.2f), barH - 2.0f, 1.0f);
             }
 
-            const juce::String dbStr = (db <= -59.5f) ? "-inf" : (juce::String(db, 1));
+            const juce::String dbStr = muted ? "MUDO" : meter.isSilent() ? "-inf" : juce::String(db, 1);
             g.setColour(db > -1.0f ? juce::Colour(0xffff6961) : juce::Colour(0xff9aa6b8));
             g.setFont(juce::Font(juce::FontOptions(8.6f).withStyle("Bold")));
             g.drawText(dbStr, 548, juce::roundToInt(y), 48, 11, juce::Justification::centredRight, false);
         };
-        drawHeaderMeter("ENT",  45.0f, footerInLevel);
-        drawHeaderMeter("SA\xC3\x8D", 58.0f, footerOutLevel);
+        drawHeaderMeter("ENT",  45.0f, inputMeter, audioProcessor.isInputMuted());
+        drawHeaderMeter("SA\xC3\x8D", 58.0f, outputMeter, false);
 
         // Row 2 Right: Compact OUT Gain Pill (x = 610..722)
-        const juce::Rectangle<float> outPill(610.0f, 44.0f, 112.0f, 26.0f);
+        const auto outPill = kHeaderOutPill;
         g.setColour(juce::Colour(0xff141820));
         g.fillRoundedRectangle(outPill, 6.0f);
         g.setColour(std::abs(lastOutputGainDb) > 0.05f ? juce::Colour(0xff2c6ef2) : juce::Colour(0xff2d3440));
@@ -8346,7 +8352,7 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
         g.drawText(ogStr, 642, 44, 76, 26, juce::Justification::centredLeft, false);
 
         // Row 2 Right: Compact Trim Pill (x = 732..876)
-        const juce::Rectangle<float> trimPill(732.0f, 44.0f, 144.0f, 26.0f);
+        const auto trimPill = kHeaderTrimPill;
         g.setColour(juce::Colour(0xff141820));
         g.fillRoundedRectangle(trimPill, 6.0f);
         g.setColour(juce::Colour(0xff2d3440));

@@ -128,6 +128,7 @@ target_sources(BossBD2Sim
         Source/UI/PtBR.h
         Source/UI/CaseTextures.h
         Source/UI/JLogo.h
+        Source/UI/LevelMeter.h
         Source/UI/AmpCabPanelComponent.h
         Source/UI/FootswitchButton.h
         Source/UI/GraphicEQSliderBank.h

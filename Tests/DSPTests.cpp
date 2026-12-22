@@ -24,6 +24,7 @@
 #include "DSP/PedalID.h"
 #include "DSP/PedalboardChain.h"
 #include "Presets/PresetManager.h"
+#include "UI/LevelMeter.h"
 
 #include <cmath>
 #include <cstdint>
@@ -4448,6 +4449,71 @@ static int testNamSampleRateConversion()
     return 1;
 }
 
+static bool testHeaderLevelMeter()
+{
+    using BossBD2Sim::UI::MeterBallistics;
+    using BossBD2Sim::UI::PeakTap;
+    auto fail = [](const char* what) { std::cerr << "[FAIL] HeaderLevelMeter: " << what << "\n"; return false; };
+
+    auto pluck = [](juce::AudioBuffer<float>& b, int channel, float db)
+    {
+        b.clear();
+        b.setSample(channel, b.getNumSamples() / 2, -juce::Decibels::decibelsToGain(db));
+    };
+
+    // A guitar on only one side of the interface, at levels from hot to very quiet, must read true
+    // (the previous meter ignored anything below about -50 dBFS).
+    juce::AudioBuffer<float> block(2, 128);
+    for (int channel = 0; channel < 2; ++channel)
+    {
+        for (const float db : { -6.0f, -30.0f, -50.0f, -55.0f, -65.0f })
+        {
+            PeakTap tap;
+            MeterBallistics meter;
+            pluck(block, channel, db);
+            tap.pushBlock(block);
+            block.clear();
+            for (int i = 0; i < 12; ++i) // the pluck is over before the screen refreshes
+                tap.pushBlock(block);
+            if (!meter.tick(tap.take()))
+                return fail("a new signal did not ask for a redraw");
+            if (std::abs(meter.getDb() - db) > 0.1f)
+                return fail("wrong reading for a one-channel signal");
+            if (db > MeterBallistics::kBarBottomDb && meter.getBarFraction() <= 0.0f)
+                return fail("bar empty with a signal present");
+        }
+    }
+
+    // Input muted: the processor clears the buffer before the tap, so the meter stays silent.
+    PeakTap tap;
+    MeterBallistics meter;
+    block.clear();
+    tap.pushBlock(block);
+    if (meter.tick(tap.take()) || !meter.isSilent())
+        return fail("silence must read as silence");
+
+    // One refresh without audio (large buffers) holds the reading; stopped audio falls to silence.
+    pluck(block, 0, -20.0f);
+    tap.pushBlock(block);
+    meter.tick(tap.take());
+    meter.tick(tap.take());
+    if (std::abs(meter.getDb() + 20.0f) > 0.1f)
+        return fail("meter flickered when a refresh had no new audio");
+    bool lastRedraw = false;
+    int ticksToSilence = 0;
+    while (!meter.isSilent() && ticksToSilence < 300)
+    {
+        lastRedraw = meter.tick(tap.take());
+        ++ticksToSilence;
+    }
+    if (!meter.isSilent() || !lastRedraw)
+        return fail("meter must fall to silence and redraw once there");
+
+    std::cout << "[PASS] HeaderLevelMeter (one-channel input read from -6 to -65 dBFS; falls to silence in "
+              << ticksToSilence << " ticks)\n";
+    return true;
+}
+
 int main()
 {
     const juce::ScopedJuceInitialiser_GUI juceInit;
@@ -4480,6 +4546,7 @@ int main()
     allPassed &= testBossOverdriveTriplet();
     allPassed &= testBossIR200DualIRAndBass();
 
+    allPassed &= testHeaderLevelMeter();
     allPassed &= testHostRatesAndBlockSizes();
     allPassed &= (testNamSampleRateConversion() == 1);
 
