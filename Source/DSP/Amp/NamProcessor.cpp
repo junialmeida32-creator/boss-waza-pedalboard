@@ -3,8 +3,10 @@
 #include <NAM/dsp.h>
 #include <NAM/get_dsp.h>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
+#include <juce_dsp/juce_dsp.h>
 #include <filesystem>
 
 namespace BossBD2Sim::DSP
@@ -68,6 +70,79 @@ void NamProcessor::configureModel(LoadedModel& model) const
                               ? static_cast<int>(std::ceil(static_cast<double>(maxBlock) * ratio)) + 16
                               : maxBlock;
     model.dsp->Reset(model.processRate, model.modelChunkCap);
+}
+
+float NamProcessor::measureLoudnessGain(LoadedModel& model)
+{
+    // Plucked strings (Karplus-Strong): eight single notes, then two strummed chords, peaking at -12 dBFS.
+    const double sr = model.processRate;
+    const int total = static_cast<int>(sr * 2.6);
+    std::vector<float> in(static_cast<std::size_t>(total), 0.0f), out(static_cast<std::size_t>(total), 0.0f);
+
+    juce::Random random(7); // fixed seed: the same capture always gets the same gain
+    auto pluck = [&](double startSec, double lengthSec, double hz, float level)
+    {
+        const int period = std::max(8, static_cast<int>(sr / hz));
+        std::vector<float> string(static_cast<std::size_t>(period));
+        float smooth = 0.0f;
+        for (auto& s : string)
+        {
+            smooth += 0.45f * (random.nextFloat() * 2.0f - 1.0f - smooth);
+            s = smooth * level;
+        }
+        const int start = static_cast<int>(startSec * sr);
+        const int end   = std::min(total, start + static_cast<int>(lengthSec * sr));
+        float previous  = 0.0f;
+        for (int i = start, p = 0; i < end; ++i, p = (p + 1) % period)
+        {
+            auto& s       = string[static_cast<std::size_t>(p)];
+            const float x = s;
+            s             = 0.4985f * (x + previous);
+            previous      = x;
+            in[static_cast<std::size_t>(i)] += x;
+        }
+    };
+    constexpr std::array<double, 8> kNotes {{ 110.0, 146.8, 196.0, 220.0, 261.6, 329.6, 392.0, 440.0 }};
+    for (std::size_t n = 0; n < kNotes.size(); ++n)
+        pluck(0.2 * static_cast<double>(n), 0.2, kNotes[n], 1.0f);
+    for (const double hz : { 82.4, 123.5, 164.8, 207.7, 246.9 })
+        pluck(1.6, 0.5, hz, 0.55f);
+    for (const double hz : { 98.0, 146.8, 196.0, 246.9, 293.7 })
+        pluck(2.1, 0.5, hz, 0.55f);
+
+    float peak = 0.0f;
+    for (const float s : in)
+        peak = std::max(peak, std::abs(s));
+    for (auto& s : in)
+        s *= 0.25f / std::max(1.0e-6f, peak);
+
+    for (int off = 0; off < total;)
+    {
+        const int len = std::min(model.modelChunkCap, total - off);
+        float* inPtr  = in.data() + off;
+        float* outPtr = out.data() + off;
+        model.dsp->process(&inPtr, &outPtr, len);
+        off += len;
+    }
+
+    // Energy as the ear weighs it (ITU-R BS.1770: treble shelf, then a low cut).
+    auto energy = [sr](const std::vector<float>& v)
+    {
+        auto shelf  = juce::dsp::IIR::Coefficients<double>::makeHighShelf(sr, 1500.0, 0.707, 1.585);
+        auto lowCut = juce::dsp::IIR::Coefficients<double>::makeHighPass(sr, 38.0, 0.5);
+        juce::dsp::IIR::Filter<double> f1(shelf), f2(lowCut);
+        double sum = 0.0;
+        for (const float s : v)
+        {
+            const double y = f2.processSample(f1.processSample(static_cast<double>(s)));
+            sum += y * y;
+        }
+        return sum;
+    };
+    const double eIn = energy(in), eOut = energy(out);
+    if (!(eOut > 1.0e-9) || !std::isfinite(eOut))
+        return 1.0f;
+    return juce::jlimit(0.03f, 16.0f, static_cast<float>(std::sqrt(eIn / eOut)));
 }
 
 void NamProcessor::resetResampler(const LoadedModel& model) noexcept
@@ -285,6 +360,8 @@ bool NamProcessor::loadModel(const juce::File& namFile)
         auto* next = new LoadedModel();
         next->dsp  = std::move(dsp);
         configureModel(*next); // Reset() at the right processing rate (prewarms by default)
+        next->loudnessGain = measureLoudnessGain(*next);
+        configureModel(*next); // clear the test phrase from the network's memory
         next->dsp->prewarm();
         expectedSampleRate.store(next->dsp->GetExpectedSampleRate(), std::memory_order_relaxed);
 
@@ -412,7 +489,7 @@ void NamProcessor::process(juce::AudioBuffer<float>& buffer)
                 wet = midFilter.process(wet);
                 wet = trebleFilter.process(wet);
             }
-            wet *= outGainSm.getNextValue();
+            wet *= outGainSm.getNextValue() * activeModel->loudnessGain;
             peakOut = std::max(peakOut, std::abs(wet));
 
             const float m    = mixSm.getNextValue();

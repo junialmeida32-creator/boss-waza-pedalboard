@@ -128,6 +128,7 @@ target_sources(BossBD2Sim
         Source/UI/PtBR.h
         Source/UI/CaseTextures.h
         Source/UI/JLogo.h
+        Source/UI/LevelMeter.h
         Source/UI/AmpCabPanelComponent.h
         Source/UI/FootswitchButton.h
         Source/UI/GraphicEQSliderBank.h
@@ -153,6 +154,9 @@ target_sources(BossBD2Sim
         Source/DSP/ModularPedalboard.cpp
         Source/DSP/ModularPedalboard.h
         Source/DSP/PedalID.h
+        Source/DSP/LoudnessTrim.h
+        Source/DSP/LoudnessTables.h
+        Source/DSP/OutputLimiter.h
         Source/DSP/BossAC2.cpp
         Source/DSP/BossAC2.h
         Source/DSP/BossBassDynamics.cpp

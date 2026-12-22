@@ -1,4 +1,5 @@
 #include "BossPX1.h"
+#include "LoudnessTables.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -80,6 +81,8 @@ void BossPX1::prepare(double sampleRate, int maxBlockSize, int numChannels)
 
 void BossPX1::reset()
 {
+    for (auto& trim : loudnessTrims)
+        trim.reset();
     dryBuffer.clear();
     crossfadeBuffer.clear();
     for (int m = 0; m < static_cast<int>(Model::kNumModels); ++m)
@@ -211,6 +214,38 @@ void BossPX1::processModelBlock(Model modelToRun, juce::AudioBuffer<float>& buff
         case Model::DS1Distortion: processDS1(buffer); break;
         case Model::kNumModels:
         default:                   break;
+    }
+
+    // Level the loud models; the modulation and octave models already match their input.
+    const LoudnessCurve* curve = nullptr;
+    float knob                 = 0.5f;
+    if (modelToRun == Model::OD1OverDrive)
+    {
+        curve = &LoudnessTables::kPx1Od1[0];
+        knob  = p2Smooth.getTargetValue();
+    }
+    else if (modelToRun == Model::DS1Distortion)
+    {
+        curve = &LoudnessTables::kPx1Ds1[0];
+        knob  = p3Smooth.getTargetValue();
+    }
+    else if (modelToRun == Model::TW1TWah)
+    {
+        curve = &LoudnessTables::kPx1Wah[0];
+    }
+
+    if (curve != nullptr)
+    {
+        auto& trim            = loudnessTrims[static_cast<std::size_t>(modelToRun)];
+        const int numSamples  = buffer.getNumSamples();
+        const int numChannels = std::min(buffer.getNumChannels(), currentNumChannels);
+        trim.beginBlock(*curve, knob, numSamples);
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float g = trim.next();
+            for (int ch = 0; ch < numChannels; ++ch)
+                buffer.setSample(ch, i, buffer.getSample(ch, i) * g);
+        }
     }
 }
 

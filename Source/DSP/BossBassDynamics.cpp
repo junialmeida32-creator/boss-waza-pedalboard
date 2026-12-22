@@ -1,4 +1,5 @@
 #include "BossBassDynamics.h"
+#include "LoudnessTables.h"
 
 #include <algorithm>
 #include <cmath>
@@ -172,6 +173,8 @@ void BossBC1X::process(juce::AudioBuffer<float>& buffer)
     constexpr std::array<float, kNumBands> bandRatioScale     { 0.78f, 1.0f, 1.15f };
     constexpr float kneeWidthDb = 6.5f;
 
+    constexpr float kMakeUp = 1.45f; // about what the default setting takes away
+
     float maxBlockGrDb = 0.0f;
 
     for (int i = 0; i < numSamples; ++i)
@@ -230,7 +233,7 @@ void BossBC1X::process(juce::AudioBuffer<float>& buffer)
             bandGain[b]       = bandGainSmooth[b];
         }
 
-        const float outGain = levelGainSmooth.getNextValue();
+        const float outGain = levelGainSmooth.getNextValue() * kMakeUp;
         const float wetMix  = wetMixSmooth.getNextValue();
 
         const float wetL = (lowL * bandGain[0] + midL * bandGain[1] + highL * bandGain[2]) * outGain;
@@ -299,6 +302,7 @@ void BossBB1X::prepare(double sampleRate, int maxBlockSize, int numChannels)
 
 void BossBB1X::reset()
 {
+    loudnessTrim.reset();
     for (std::size_t ch = 0; ch < 2; ++ch)
     {
         subCrossoverLP[ch].reset();
@@ -414,8 +418,12 @@ void BossBB1X::process(juce::AudioBuffer<float>& buffer)
         wasBypassed = false;
     }
 
+    // The table is for the driven path alone, so weight it by BLEND. It scales the finished mix because the
+    // two paths are partly out of phase: changing their ratio would change the tone.
+    loudnessTrim.beginBlockDb(loudnessCurveDb(LoudnessTables::kBb1x[0], targetDrive) * targetBlend, numSamples);
     for (int i = 0; i < numSamples; ++i)
     {
+        const float trim     = loudnessTrim.next();
         const float lvlVal   = levelSm.getNextValue();
         const float blendVal = blendSm.getNextValue();
         const float lowVal   = lowSm.getNextValue();
@@ -453,7 +461,7 @@ void BossBB1X::process(juce::AudioBuffer<float>& buffer)
             drivenFull = highShelfEq[c].process(lowShelfEq[c].process(drivenFull));
 
             // 5. Phase-coherent parallel BLEND between direct bass and driven/EQ signal
-            const float blended = ((1.0f - blendVal) * dry + blendVal * drivenFull) * outGain;
+            const float blended = ((1.0f - blendVal) * dry + blendVal * drivenFull) * outGain * trim;
 
             buffer.setSample(ch, i, dry + wetMix * (blended - dry));
         }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "BossAcousticAmps.h"
+#include "../LoudnessTrim.h"
 #include "BossKatanaAmp.h"
 #include "BossKatanaBassAmp.h"
 #include "CabProcessor.h"
@@ -165,6 +166,7 @@ private:
     bool skipNamInPreamp = false;
 
     juce::AudioBuffer<float> dryScratch;
+    LoudnessTrim loudnessTrim;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> preMix, powerMix;
 };
 

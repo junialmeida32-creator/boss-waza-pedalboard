@@ -1,6 +1,7 @@
 #pragma once
 
 #include "IPedalEffect.h"
+#include "LoudnessTrim.h"
 #include <array>
 
 namespace BossBD2Sim::DSP
@@ -71,6 +72,7 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> driveSmooth;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> toneSmooth;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> mixSmooth;
+    LoudnessTrim loudnessTrim;
 
     std::array<OnePole, 2> inHpf;
     std::array<OnePole, 2> fbHpf;
