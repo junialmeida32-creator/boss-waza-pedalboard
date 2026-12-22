@@ -1719,7 +1719,7 @@ static juce::Image renderIR200ChassisImage()
                    juce::Justification::centred, false);
     }
 
-    // 8. Official BOSS 200-Series Horizontal Branding Strip: Solid Geometric BOSS + AMP & IR CABINET + Handel IR-200
+    // 8. 200-series horizontal branding strip: J emblem + AMP E IR DA CAIXA + IR-200
     {
         const float stripTop = 348.0f + yOff;
         const float stripH   = 58.0f;
@@ -1732,85 +1732,8 @@ static juce::Image renderIR200ChassisImage()
         g.fillRect(12.0f, stripTop, 416.0f, 1.4f);
         g.fillRect(12.0f, stripTop + stripH - 1.4f, 416.0f, 1.4f);
 
-        // (a) Authentic solid-filled wide geometric BOSS wordmark on left (exact 200-series hardware logo)
-        {
-            const float lx0 = 32.0f;
-            const float ly  = stripTop + 14.0f;
-            const float lh  = 30.0f;
-            const float lw  = 27.5f;
-            const float gap = 3.8f;
-            const float t   = lh * 0.27f;
-            const float cr  = lh * 0.19f;
-            const float ir  = lh * 0.06f;
-
-            // Letter 'B'
-            {
-                const float lx = lx0;
-                const float midY = ly + lh * 0.50f;
-                juce::Path outer;
-                outer.startNewSubPath(lx, ly);
-                outer.lineTo(lx + lw - cr, ly);
-                outer.quadraticTo(lx + lw, ly, lx + lw, ly + cr);
-                outer.lineTo(lx + lw, midY - cr * 0.55f);
-                outer.quadraticTo(lx + lw, midY, lx + lw - cr * 0.35f, midY);
-                outer.quadraticTo(lx + lw, midY, lx + lw, midY + cr * 0.55f);
-                outer.lineTo(lx + lw, ly + lh - cr);
-                outer.quadraticTo(lx + lw, ly + lh, lx + lw - cr, ly + lh);
-                outer.lineTo(lx, ly + lh);
-                outer.closeSubPath();
-                g.setColour(ink);
-                g.fillPath(outer);
-
-                g.setColour(stripBg);
-                const float cX = lx + t;
-                const float cW = lw - t * 2.05f;
-                const float cH = (lh - t * 2.7f) * 0.5f;
-                g.fillRoundedRectangle(cX, ly + t * 0.88f, cW, cH, ir);
-                g.fillRoundedRectangle(cX, midY + t * 0.44f, cW, cH, ir);
-            }
-
-            // Letter 'O'
-            {
-                const float lx = lx0 + lw + gap;
-                g.setColour(ink);
-                g.fillRoundedRectangle(lx, ly, lw, lh, cr);
-                g.setColour(stripBg);
-                g.fillRoundedRectangle(lx + t, ly + t * 0.92f, lw - t * 2.0f, lh - t * 1.84f, ir);
-            }
-
-            // Solid wide geometric 'S' helper
-            auto drawSolidBossS = [&](float lx)
-            {
-                const float bTopY = ly + t * 0.88f;
-                const float mTopY = ly + lh * 0.50f - t * 0.44f;
-                const float mBotY = ly + lh * 0.50f + t * 0.44f;
-                const float bBotY = ly + lh - t * 0.88f;
-                const float crS   = cr * 0.92f;
-
-                juce::Path sp;
-                sp.startNewSubPath(lx + lw, ly);
-                sp.lineTo(lx + lw, bTopY);
-                sp.lineTo(lx + t, bTopY);
-                sp.lineTo(lx + t, mTopY);
-                sp.lineTo(lx + lw - crS, mTopY);
-                sp.quadraticTo(lx + lw, mTopY, lx + lw, mTopY + crS);
-                sp.lineTo(lx + lw, ly + lh - crS);
-                sp.quadraticTo(lx + lw, ly + lh, lx + lw - crS, ly + lh);
-                sp.lineTo(lx, ly + lh);
-                sp.lineTo(lx, bBotY);
-                sp.lineTo(lx + lw - t, bBotY);
-                sp.lineTo(lx + lw - t, mBotY);
-                sp.lineTo(lx + crS, mBotY);
-                sp.quadraticTo(lx, mBotY, lx, mBotY - crS);
-                sp.lineTo(lx, ly + crS);
-                sp.quadraticTo(lx, ly, lx + crS, ly);
-                sp.closeSubPath();
-                g.setColour(ink);
-                g.fillPath(sp);
-            };
-            drawSolidBossS(lx0 + (lw + gap) * 2.0f);
-            drawSolidBossS(lx0 + (lw + gap) * 3.0f);
-        }
+        // (a) The app's J emblem, printed solid on the strip
+        BossBD2Sim::UI::JLogo::drawEmblem(g, { 34.0f, stripTop + 10.0f, 38.0f, 38.0f }, ink, false, 2.0f);
 
         // (b) Crisp two-line AMP & / IR CABINET descriptor + bold Handel Gothic IR-200
         g.setColour(ink.withAlpha(0.92f));
@@ -3927,8 +3850,9 @@ const juce::Image& BossBD2AudioProcessorEditor::getPedalPreviewWithKnobs(BossBD2
         const float padH = (id == BossBD2Sim::PedalID::PX1) ? 194.0f : 238.0f;
         g.setColour(juce::Colour(0xff454648));
         g.fillRoundedRectangle(74.0f, padY, 292.0f, padH, 8.5f);
-        g.setColour(juce::Colour(0xff2b2c2e));
-        g.drawRoundedRectangle(106.0f, padY + padH * 0.22f, 228.0f, padH * 0.24f, 4.0f, 2.0f);
+        const float d = std::min(padH * 0.34f, 292.0f * 0.40f);
+        BossBD2Sim::UI::JLogo::drawEmblem(g, juce::Rectangle<float>(d, d).withCentre({ 220.0f, padY + padH * 0.34f }),
+                                          juce::Colour(0xff2b2c2e), true, 2.0f);
     }
     auto drawPxKnob = [&](float x, float y, float size, bool smallKnurled, float angle = 0.0f)
     {
@@ -8627,7 +8551,7 @@ void BossBD2AudioProcessorEditor::paintOverChildren(juce::Graphics& g)
         g.setColour(juce::Colour(0xffffffff).withAlpha(0.14f * alpha));
         g.drawRoundedRectangle(r.reduced(2.0f), 8.5f, 0.8f);
 
-        const juce::String titleLine = juce::String::fromUTF8("BOSS WAZA PEDALBOARD \xe2\x80\x94 v") + juce::String(JucePlugin_VersionString);
+        const juce::String titleLine = juce::String::fromUTF8("J \xe2\x80\x94 v") + juce::String(JucePlugin_VersionString);
 #ifdef BOSS_BUILD_CODENAME
         const juce::String subLine   = juce::String::fromUTF8(BOSS_BUILD_CODENAME);
 #else

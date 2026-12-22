@@ -5,6 +5,7 @@
 #include "BD2LookAndFeel.h"
 #include "BossHandelFont.h"
 #include "GraphicEQSliderBank.h"
+#include "JLogo.h"
 #include "PX1Components.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -541,6 +542,7 @@ private:
         }
         y += capH * 1.45f;
         HandelFont::drawText(g, meta->shortName, 22.0f, y, 17.0f, ink, juce::Justification::centredRight, nameW);
+        JLogo::drawEmblem(g, { 22.0f, static_cast<float>(getHeight()) - 72.0f, 26.0f, 26.0f }, ink.withAlpha(0.8f), false, 1.2f);
         g.setColour(ink.withAlpha(0.7f));
         g.setFont(juce::Font(juce::FontOptions(11.0f)));
         g.drawFittedText(juce::String::fromUTF8(meta->subtitle), 22, getHeight() - 40, 200, 28, juce::Justification::bottomLeft, 2, 0.85f);

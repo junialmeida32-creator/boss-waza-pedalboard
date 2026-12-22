@@ -1,5 +1,7 @@
 #pragma once
 
+#include "JLogo.h"
+
 #include "../PluginProcessor.h"
 #include "../ResourcePaths.h"
 #include "BD2LookAndFeel.h"
@@ -2758,7 +2760,7 @@ private:
             g.drawLine(pt.x, pt.y - 3.0f, pt.x, pt.y + 3.0f, 1.2f);
         }
 
-        // Center Metallic BOSS Badge + 刀 Katana Artist Shield Emblem (y = 228..354)
+        // Center metallic J badge + 刀 Katana Artist Shield Emblem (y = 228..354)
         {
             const float cx = 490.0f + ox;
             const juce::Rectangle<float> bossPlate(cx - 72.0f, 228.0f + oy, 144.0f, 44.0f);
@@ -2769,12 +2771,7 @@ private:
             g.setColour(juce::Colour(0xffcfd7e3));
             g.drawRoundedRectangle(bossPlate, 5.0f, 1.6f);
 
-            juce::ColourGradient bossTextG(
-                juce::Colour(0xfff5f8fc), cx, bossPlate.getY() + 6.0f,
-                juce::Colour(0xff8e98a8), cx, bossPlate.getBottom() - 6.0f, false);
-            g.setGradientFill(bossTextG);
-            g.setFont(juce::Font(juce::FontOptions(30.0f).withStyle("Bold")));
-            g.drawText("BOSS", bossPlate.toNearestInt(), juce::Justification::centred, false);
+            JLogo::drawEmblem(g, bossPlate.reduced(4.0f), juce::Colour(0xffe8edf4), false, 1.6f);
 
             // Katana 刀 Hexagonal Shield Crest right below BOSS
             const float sy = 282.0f + oy;

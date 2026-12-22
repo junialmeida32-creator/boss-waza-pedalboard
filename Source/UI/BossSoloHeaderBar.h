@@ -3,15 +3,16 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "BossHandelFont.h"
+#include "JLogo.h"
 #include <cmath>
 #include <functional>
 
 namespace BossBD2Sim::UI
 {
 
-// Official Roland Cloud "BOSS Effects Pedals" Top Control Bar for the Solo Stage Column
+// Top control bar for the solo stage column
 // Seamlessly integrated into the dark #151821 -> #11141a vertical Solo frame (416 px wide):
-// - Top-left: [b] BOSS Effects Pedals
+// - Top-left: J emblem + "Pedais de efeito"
 // - Left: Black OLED pedal model + preset display with ▲/▼ steppers
 // - Bottom-left: IN / OUT dark flat rotary knobs with live mint-green horizontal level meters
 // - Right: 5-row integrated dark-slate tactile stack: ≡ Menu, ↱ Copy A↔B, A | B Compare, ↶ | ↷ Undo/Redo, PRO EDIT
@@ -195,7 +196,7 @@ public:
         g.setColour(juce::Colour(0xff232a38));
         g.drawHorizontalLine(getHeight() - 1, 6.0f, bounds.getWidth() - 6.0f);
 
-        // 2. Top-left "[b] BOSS Effects Pedals" brand signature
+        // 2. Top-left brand signature
         drawBrandHeader(g, 10.0f, 6.0f, 13.5f);
 
         // 3. Recessed Black OLED Display (Model + Subtitle + Preset)
@@ -418,17 +419,11 @@ private:
 
     static void drawBrandHeader(juce::Graphics& g, float x, float y, float h)
     {
-        const float boxW = h * 0.96f;
-        const juce::Rectangle<float> box(x, y + 1.0f, boxW, h - 2.0f);
-        g.setColour(juce::Colour(0xffdde3ee));
-        g.drawRoundedRectangle(box, 1.5f, 1.2f);
-        g.drawRoundedRectangle(box.reduced(2.4f), 1.0f, 1.0f);
-
-        HandelFont::drawText(g, "BOSS", x + boxW + 4.5f, y + 1.0f, h - 2.0f,
-                             juce::Colour(0xffedf2fa), juce::Justification::centredLeft, 54.0f);
-
-        HandelFont::drawText(g, "Effects Pedals", x + boxW + 60.0f, y + 2.5f, h - 4.5f,
-                             juce::Colour(0xffb5c0d2), juce::Justification::centredLeft, 120.0f);
+        JLogo::drawEmblem(g, { x, y, h, h }, juce::Colour(0xffedf2fa), false, 1.2f);
+        HandelFont::drawText(g, "J", x + h + 5.0f, y + 1.0f, h - 2.0f,
+                             juce::Colour(0xffedf2fa), juce::Justification::centredLeft, 20.0f);
+        HandelFont::drawText(g, "Pedais de efeito", x + h + 22.0f, y + 2.5f, h - 4.5f,
+                             juce::Colour(0xffb5c0d2), juce::Justification::centredLeft, 140.0f);
     }
 
     FlatDarkKnobLnf knobLnf;
