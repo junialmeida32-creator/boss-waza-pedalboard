@@ -139,7 +139,7 @@ void BD2LookAndFeel::drawPX1BlueKnob(juce::Graphics& g,
                                      bool knurledSmall)
 {
     const float diameter = std::min(bounds.getWidth(), bounds.getHeight()) - 4.0f;
-    if (diameter <= 6.0f)
+    if (diameter <= 2.0f)
         return;
 
     const float radius = diameter * 0.5f;
@@ -250,7 +250,7 @@ void BD2LookAndFeel::drawBossWazaKnob(juce::Graphics& g,
                                       bool silverCap)
 {
     const float diameter = std::min(bounds.getWidth(), bounds.getHeight()) - 3.0f;
-    if (diameter <= 6.0f)
+    if (diameter <= 2.0f)
         return;
 
     const float radius = diameter * 0.5f;
@@ -412,7 +412,7 @@ void BD2LookAndFeel::drawBossFlatSilverKnob(juce::Graphics& g,
 {
     // Tactile spun-silver disc knob with knurled charcoal collar + grounded shadow
     const float diameter = std::min(bounds.getWidth(), bounds.getHeight()) - 3.0f;
-    if (diameter <= 6.0f)
+    if (diameter <= 2.0f)
         return;
 
     const float radius = diameter * 0.5f;
@@ -472,7 +472,7 @@ void BD2LookAndFeel::drawBossFlatBlackRedKnob(juce::Graphics& g,
 {
     // Exact 1:1 Pinterest CE-3 matte charcoal knob with bold red pill pointer
     const float diameter = std::min(bounds.getWidth(), bounds.getHeight()) - 3.0f;
-    if (diameter <= 6.0f)
+    if (diameter <= 2.0f)
         return;
 
     const float radius = diameter * 0.5f;
@@ -512,7 +512,7 @@ void BD2LookAndFeel::drawRT2ConcentricOuter(juce::Graphics& g,
                                             float angle)
 {
     const float diameter = std::min(bounds.getWidth(), bounds.getHeight()) - 4.0f;
-    if (diameter <= 6.0f)
+    if (diameter <= 2.0f)
         return;
 
     const float radius = diameter * 0.5f;
@@ -602,7 +602,7 @@ void BD2LookAndFeel::drawRT2ConcentricInner(juce::Graphics& g,
                                             float angle)
 {
     const float diameter = std::min(bounds.getWidth(), bounds.getHeight()) - 2.0f;
-    if (diameter <= 6.0f)
+    if (diameter <= 2.0f)
         return;
 
     const float radius = diameter * 0.5f;

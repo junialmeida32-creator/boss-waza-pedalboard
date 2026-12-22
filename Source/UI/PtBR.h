@@ -61,7 +61,7 @@ inline juce::String presetName (const juce::String& en)
         { "Studio Clean Comp (IR-2 Twin)", "Limpo de estúdio com compressor (J-AC Twin)" },
         { "Boutique Edge", "Boutique no limite" },
         { "Classic Blues (BD-2w + IR-2)", "Blues clássico (J-BL + J-AC)" },
-        { "Waza Lead Stack (SD-1W + IR-200)", "Solo J Custom com stack (J-SDC + J-IR)" },
+        { "Waza Lead Stack (SD-1W + IR-200)", "Solo JP Custom com stack (J-SDC + J-IR)" },
         { "Vintage '77 OD-1 Crunch (IR-2)", "Crunch J-OD vintage de 77 (J-AC)" },
         { "80s Dimension Clean (IR-200)", "Limpo Dimension anos 80 (J-IR)" },
         { "Classic CE-1 Chorus (IR-2)", "Chorus CE-1 clássico (J-AC)" },

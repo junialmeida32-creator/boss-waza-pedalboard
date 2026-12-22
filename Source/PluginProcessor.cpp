@@ -4,7 +4,7 @@
 
 namespace
 {
-// The app was renamed from "Boss Waza Pedalboard" to "J". JUCE's standalone keeps the audio
+// The app was renamed from "Boss Waza Pedalboard" to "J" and then "JP". JUCE's standalone keeps the audio
 // device setup and the last board in "<app name>.settings", and reads it before the plugin is
 // created, so the old file is copied to the new name at program start. Runs only inside the
 // standalone app itself (never inside a DAW) and never overwrites a newer file.
@@ -24,9 +24,17 @@ const bool legacyStandaloneSettingsMigrated = []
        #endif
         return o.getDefaultFile();
     };
-    const auto oldFile = settingsFile("Boss Waza Pedalboard");
+    // Newest earlier name first: "J" (short-lived), then the original name.
     const auto newFile = settingsFile(JucePlugin_Name);
-    return oldFile.existsAsFile() && !newFile.exists() && oldFile.copyFileTo(newFile);
+    if (newFile.exists())
+        return false;
+    for (const char* oldName : { "J", "Boss Waza Pedalboard" })
+    {
+        const auto oldFile = settingsFile(oldName);
+        if (oldFile != newFile && oldFile.existsAsFile())
+            return oldFile.copyFileTo(newFile);
+    }
+    return false;
 }();
 } // namespace
 

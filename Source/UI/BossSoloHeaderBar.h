@@ -420,9 +420,9 @@ private:
     static void drawBrandHeader(juce::Graphics& g, float x, float y, float h)
     {
         JLogo::drawEmblem(g, { x, y, h, h }, juce::Colour(0xffedf2fa), false, 1.2f);
-        HandelFont::drawText(g, "J", x + h + 5.0f, y + 1.0f, h - 2.0f,
-                             juce::Colour(0xffedf2fa), juce::Justification::centredLeft, 20.0f);
-        HandelFont::drawText(g, "Pedais de efeito", x + h + 22.0f, y + 2.5f, h - 4.5f,
+        HandelFont::drawText(g, "JP", x + h + 5.0f, y + 1.0f, h - 2.0f,
+                             juce::Colour(0xffedf2fa), juce::Justification::centredLeft, 30.0f);
+        HandelFont::drawText(g, "Pedais de efeito", x + h + 32.0f, y + 2.5f, h - 4.5f,
                              juce::Colour(0xffb5c0d2), juce::Justification::centredLeft, 140.0f);
     }
 

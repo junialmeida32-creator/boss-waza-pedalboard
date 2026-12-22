@@ -1698,15 +1698,8 @@ static juce::Image renderIR200ChassisImage()
         g.setColour(juce::Colour(0x44ffffff));
         g.drawRoundedRectangle(btnRect.reduced(0.5f), 3.0f, 0.8f);
     }
-    g.setColour(ink.withAlpha(0.82f));
-    g.fillRect(305.0f, 212.0f + yOff, 1.0f, 6.0f);
-    g.fillRect(365.0f, 212.0f + yOff, 1.0f, 6.0f);
-    g.fillRect(305.0f, 217.0f + yOff, 12.0f, 1.0f);
-    g.fillRect(354.0f, 217.0f + yOff, 12.0f, 1.0f);
-    g.setColour(ink);
-    g.setFont(juce::Font(juce::FontOptions(7.2f).withStyle("Bold")));
-    g.drawFittedText("GRAVAR",       304, 213 + static_cast<int>(yOff), 64, 9, juce::Justification::centred, 1, 0.5f);
-    g.drawFittedText("(TRAVAR: SEGURE)",304, 223 + static_cast<int>(yOff), 64, 9, juce::Justification::centred, 1, 0.5f);
+    // (The tiny GRAVAR / TRAVAR bracket under MENU/SAIR was dropped: at board size it turned
+    // into a smudge next to the ambience button.)
 
     // 7. Third Row: 5 knobs (GAIN, LEVEL, BASS, MIDDLE, TREBLE) with crisp white labels ABOVE each knob
     g.setFont(juce::Font(juce::FontOptions(9.6f).withStyle("Bold")));
@@ -2011,6 +2004,11 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
             if (action == 0)      ir200MenuButton.triggerClick();
             else if (action == 1) ir200ExitButton.triggerClick();
             else if (action == 2) ir200AmbButton.triggerClick();
+            else if (action == 3 || action == 4)
+            {
+                const int n = BossBD2Sim::DSP::BossIR200::kNumFactoryMemories;
+                applyIr200Memory((ir200MemoryIndex + (action == 4 ? 1 : n - 1)) % n);
+            }
         }
         else if (id == P::NAM)
         {
@@ -2511,7 +2509,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         menu.addItem(100, "DESLIGADO (sem caixa nem NAM)", true, !cabOn && !namOn);
         menu.addSeparator();
         menu.addSectionHeader("CAIXAS DE GUITARRA");
-        menu.addItem(1, "1x12 J Custom aberta (limpo / blues)", true, cabOn && cabIdx == 0);
+        menu.addItem(1, "1x12 JP Custom aberta (limpo / blues)", true, cabOn && cabIdx == 0);
         menu.addItem(2, "2x12 JC-120 brilhante (chorus / jazz)", true, cabOn && cabIdx == 1);
         menu.addItem(3, "4x12 Vintage V30 (rock / alto ganho)", true, cabOn && cabIdx == 2);
         menu.addItem(5, juce::String::fromUTF8("FRFR plana (violão / faixa completa)"), true, cabOn && cabIdx == 4);
@@ -4406,11 +4404,11 @@ void BossBD2AudioProcessorEditor::showIr200AmpMenu()
         "03  Fender Twin Reverb",
         "04  VOX AC-30",
         "05  Fender Bassman 4x10\"",
-        "06  BOSS X-Hi Gain (MDP)",
+        "06  X-Hi Gain (MDP)",
         "07  Marshall 1959 Plexi",
         "08  Bogner Uberschall",
         "09  Clean Natural Bass",
-        "10  BOSS X-Drive Bass (MDP)",
+        "10  X-Drive Bass (MDP)",
         "11  Ampeg SVT Bass"
     }};
 
@@ -6485,7 +6483,7 @@ void BossBD2AudioProcessorEditor::timerCallback()
         const int aIdx = juce::jlimit(0, 10, juce::roundToInt(ir200AmpSlider.getValue()));
         rIr200 = juce::String::formatted("AMP %02d: ", aIdx + 1) + juce::String(std::array<const char*, 11>{{
             "Limpo natural", "Roland JC-120", "Fender Twin", "VOX AC-30", "Fender Bassman",
-            "BOSS X-Hi Gain", "Marshall 1959", "Bogner Uberschall", "Baixo natural", "X-Drive Bass", "Ampeg SVT"
+            "X-Hi Gain", "Marshall 1959", "Bogner Uberschall", "Baixo natural", "X-Drive Bass", "Ampeg SVT"
         }}[static_cast<std::size_t>(aIdx)]);
     }
     else if (ir200CabSlider.isMouseOverOrDragging())
@@ -8621,7 +8619,7 @@ void BossBD2AudioProcessorEditor::paintOverChildren(juce::Graphics& g)
         g.setColour(juce::Colour(0xffffffff).withAlpha(0.14f * alpha));
         g.drawRoundedRectangle(r.reduced(2.0f), 8.5f, 0.8f);
 
-        const juce::String titleLine = juce::String::fromUTF8("J \xe2\x80\x94 v") + juce::String(JucePlugin_VersionString);
+        const juce::String titleLine = juce::String::fromUTF8("JP \xe2\x80\x94 v") + juce::String(JucePlugin_VersionString);
 #ifdef BOSS_BUILD_CODENAME
         const juce::String subLine   = juce::String::fromUTF8(BOSS_BUILD_CODENAME);
 #else
@@ -9417,7 +9415,7 @@ void BossBD2AudioProcessorEditor::triggerUpdateCheck(bool manualUserTrigger)
                 juce::AlertWindow::showOkCancelBox(
                     juce::MessageBoxIconType::InfoIcon,
                     juce::String::fromUTF8 ("Atualização Disponível"),
-                    juce::String::fromUTF8 ("Uma nova versão do J (") + info.latestVersion
+                    juce::String::fromUTF8 ("Uma nova versão do JP (") + info.latestVersion
                         + juce::String::fromUTF8 (") está disponível no GitHub.\nVersão atual: v") + info.currentVersion
                         + juce::String::fromUTF8 ("\n\nDeseja abrir a página de download agora?"),
                     "Abrir Download", "Depois", safeThis.getComponent(),
@@ -9435,7 +9433,7 @@ void BossBD2AudioProcessorEditor::triggerUpdateCheck(bool manualUserTrigger)
                 : juce::String::fromUTF8 ("Não foi possível verificar atualizações no GitHub agora. Confira sua conexão com a internet.");
             juce::AlertWindow::showMessageBoxAsync(
                 juce::MessageBoxIconType::InfoIcon,
-                "J",
+                "JP",
                 msg, "OK", safeThis.getComponent());
         }
     });
