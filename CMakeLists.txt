@@ -165,6 +165,10 @@ target_sources(BossBD2Sim
         Source/DSP/ExtraPedalSpecs.h
         Source/DSP/ExtraPedals.cpp
         Source/DSP/ExtraPedals.h
+        Source/DSP/ExtraPedalParts.h
+        Source/DSP/TimeModPedals.cpp
+        Source/DSP/EX4.cpp
+        Source/DSP/FxCatalog.h
         Source/DSP/BossRC5.cpp
         Source/DSP/BossRC5.h
         Source/DSP/SpliceShifter.h
@@ -227,7 +231,7 @@ target_compile_definitions(BossBD2Sim
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0
         JUCE_DISPLAY_SPLASH_SCREEN=0
-        BOSS_BUILD_CODENAME="Pedaleira completa - 40 pedais - IR-200 - NAM-1"
+        BOSS_BUILD_CODENAME="Pedaleira completa - 46 pedais - IR-200 - NAM-1"
 )
 
 if(MSVC)
@@ -287,6 +291,8 @@ add_executable(BossBD2Tests
     Source/DSP/ExtraPedalSpecs.h
     Source/DSP/ExtraPedals.cpp
     Source/DSP/ExtraPedals.h
+    Source/DSP/TimeModPedals.cpp
+    Source/DSP/EX4.cpp
     Source/DSP/BossRC5.cpp
     Source/DSP/BossRC5.h
     Source/DSP/SpliceShifter.h

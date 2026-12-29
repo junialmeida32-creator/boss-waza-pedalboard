@@ -1,5 +1,6 @@
 #pragma once
 
+#include "FxCatalog.h"
 #include "PedalID.h"
 
 #include <array>
@@ -35,19 +36,20 @@ struct ExtraParamSpec
     const char* choices = nullptr; // '|' separated, for Choice
     float min = 0.0f;
     float max = 1.0f;
-    const char* unit = "%";        // "%", "ST", "cent", "BPM", "notch", "midhz" (how the value is shown)
+    const char* unit = "%";        // "%", "ST", "cent", "BPM", "notch", "midhz", "dlytime" (how the value is shown)
 };
 
 enum class ExtraBody : int
 {
     Compact, // rubber pad
     Treadle, // expression pedal in place of the pad
-    Looper   // compact with a screen
+    Looper,  // compact with a screen
+    Multi    // the four-block EX-4, with a view of its own
 };
 
 enum class ExtraKnob : int { BlackSilver, FlatSilver, FlatBlackRed };
 
-inline constexpr int kMaxExtraParams = 10;
+inline constexpr int kMaxExtraParams = 36;
 
 /** Plate colour that means "mirror-chrome control plate" (the X series). */
 inline constexpr std::uint32_t kChromePlate = 0xffd4d7dcu;
@@ -71,6 +73,15 @@ struct ExtraPedalSpec
 };
 
 inline constexpr int kNumExtraPedals = static_cast<int>(PedalID::Count) - kFirstExtraPedalId;
+
+// One block of the EX-4. Knob labels depend on the chosen effect (FxCatalog.h).
+#define BOSS_EX4_KNOB(n, k, d) \
+    { "ex4_b" n "_p" k, "EX-4 FX" n " Knob " k, "KNOB " k, "Ajuste do efeito deste bloco.", ExtraParamKind::Knob, d, 0.0f, 0.0f, 0.0f }
+#define BOSS_EX4_BLOCK(n, type, a, b, c, d, e, f) \
+    { "ex4_b" n "_on", "EX-4 FX" n " On", "BLOCO " n, "Liga ou desliga este bloco.", ExtraParamKind::Choice, 1.0f, 0.0f, 0.0f, 0.0f, "Off|On" }, \
+    { "ex4_b" n "_type", "EX-4 FX" n " Type", "EFEITO " n, "Escolhe o efeito deste bloco.", ExtraParamKind::Choice, type, 0.0f, 0.0f, 0.0f, kFxHostChoices }, \
+    BOSS_EX4_KNOB(n, "1", a), BOSS_EX4_KNOB(n, "2", b), BOSS_EX4_KNOB(n, "3", c), \
+    BOSS_EX4_KNOB(n, "4", d), BOSS_EX4_KNOB(n, "5", e), BOSS_EX4_KNOB(n, "6", f)
 
 inline constexpr std::array<ExtraPedalSpec, kNumExtraPedals> kExtraPedals {{
     // ---------------------------------------------------------------- XS-100 Poly Shifter
@@ -193,8 +204,66 @@ inline constexpr std::array<ExtraPedalSpec, kNumExtraPedals> kExtraPedals {{
         { "rc5_stop",    "RC-5 Stop", "PARAR", "Para o loop. Com ele parado, segure 2 segundos para apagar.", ExtraParamKind::Button, 0.0f, 0.0f, 0.0f, 0.0f },
         { "rc5_undo",    "RC-5 Undo", "DESFAZER", "Tira a última camada gravada. Aperte de novo para trazê-la de volta.", ExtraParamKind::Button, 0.0f, 0.0f, 0.0f, 0.0f },
         { "rc5_clear",   "RC-5 Clear", "APAGAR", "Apaga o loop inteiro.", ExtraParamKind::Button, 0.0f, 0.0f, 0.0f, 0.0f }
+    }} },
+    // ---------------------------------------------------------------- BF-3 Flanger
+    { PedalID::BF3, "bf3_bypass", "BF-3", "Flanger", "", "Flanger", 0xff8577b8u, 0u, 0xff17181bu,
+      ExtraBody::Compact, ExtraKnob::BlackSilver, true, 5, {{
+        { "bf3_rate", "BF-3 Rate", "VELOCIDADE", "Rapidez do vaivém do efeito.", ExtraParamKind::Knob, 0.35f, 84.0f, 114.0f, 58.0f },
+        { "bf3_depth", "BF-3 Depth", "PROFUNDIDADE", "O quanto o efeito varre de grave a agudo.", ExtraParamKind::Knob, 0.6f, 191.0f, 114.0f, 58.0f },
+        { "bf3_manual", "BF-3 Manual", "MANUAL", "Região onde o flanger trabalha: à esquerda mais grave, à direita mais aguda.", ExtraParamKind::Knob, 0.4f, 298.0f, 114.0f, 58.0f },
+        { "bf3_res", "BF-3 Resonance", "RESSONÂNCIA", "Realimentação. Mais à direita dá o som de avião a jato.", ExtraParamKind::Knob, 0.5f, 137.0f, 208.0f, 58.0f },
+        { "bf3_mode", "BF-3 Mode", "MODO", "Padrão, Ultra com duas passagens, ou Gate e pan, que pica o som de um lado para o outro.", ExtraParamKind::Choice, 0.0f, 245.0f, 208.0f, 58.0f, "Standard|Ultra|Gate/Pan" }
+    }} },
+    // ---------------------------------------------------------------- PH-3 Phase Shifter
+    { PedalID::PH3, "ph3_bypass", "PH-3", "Phaser", "", "Phaser", 0xff4d9b56u, 0u, 0xff17181bu,
+      ExtraBody::Compact, ExtraKnob::BlackSilver, false, 4, {{
+        { "ph3_rate", "PH-3 Rate", "VELOCIDADE", "Rapidez do giro do phaser.", ExtraParamKind::Knob, 0.4f, 67.0f, 138.0f, 68.0f },
+        { "ph3_depth", "PH-3 Depth", "PROFUND.", "O quanto o phaser varre.", ExtraParamKind::Knob, 0.7f, 144.0f, 138.0f, 68.0f },
+        { "ph3_res", "PH-3 Resonance", "RESSON.", "Acentua os picos do efeito, mais vocal e cortante.", ExtraParamKind::Knob, 0.4f, 221.0f, 138.0f, 68.0f },
+        { "ph3_stage", "PH-3 Stage", "ESTÁGIOS", "4 é o clássico; 8, 10 e 12 são mais densos. Descida e Subida giram sem fim numa direção; Degraus pula de um ponto a outro.", ExtraParamKind::Choice, 0.0f, 298.0f, 138.0f, 68.0f, "4|8|10|12|Fall|Rise|Step" }
+    }} },
+    // ---------------------------------------------------------------- FZ-2 Hyper Fuzz
+    { PedalID::FZ2, "fz2_bypass", "FZ-2", "Hiper Fuzz", "", "Hiper Fuzz", 0xff26282bu, 0u, 0xffe6c64au,
+      ExtraBody::Compact, ExtraKnob::BlackSilver, false, 5, {{
+        { "fz2_level", "FZ-2 Level", "VOLUME", "Volume de saída.", ExtraParamKind::Knob, 0.5f, 84.0f, 114.0f, 58.0f },
+        { "fz2_bass", "FZ-2 Bass", "GRAVES", "Reforça ou corta os graves.", ExtraParamKind::Knob, 0.5f, 191.0f, 114.0f, 58.0f },
+        { "fz2_treble", "FZ-2 Treble", "AGUDOS", "Reforça ou corta os agudos.", ExtraParamKind::Knob, 0.5f, 298.0f, 114.0f, 58.0f },
+        { "fz2_gain", "FZ-2 Gain", "GANHO", "Quantidade de fuzz. No modo Reforço, quanto o sinal limpo aumenta, até 25 dB.", ExtraParamKind::Knob, 0.5f, 137.0f, 208.0f, 58.0f },
+        { "fz2_mode", "FZ-2 Mode", "MODO", "Fuzz I: cheio, com oitava acima. Fuzz II: sem médios, uma parede de som. Reforço: limpo, para empurrar um amp.", ExtraParamKind::Choice, 0.0f, 245.0f, 208.0f, 58.0f, "Fuzz I|Fuzz II|Boost" }
+    }} },
+    // ---------------------------------------------------------------- DD-8 Digital Delay
+    { PedalID::DD8, "dd8_bypass", "DD-8", "Delay Digital", "", "Delay Digital", 0xffe4e6e8u, 0u, 0xff1d3f7au,
+      ExtraBody::Compact, ExtraKnob::BlackSilver, true, 4, {{
+        { "dd8_level", "DD-8 E.Level", "VOLUME", "Volume das repetições.", ExtraParamKind::Knob, 0.5f, 67.0f, 138.0f, 68.0f },
+        { "dd8_feedback", "DD-8 Feedback", "REPETIÇÕES", "Quantas vezes o eco se repete. No máximo ele não acaba.", ExtraParamKind::Knob, 0.35f, 144.0f, 138.0f, 68.0f },
+        { "dd8_time", "DD-8 Time", "TEMPO", "Tempo entre as repetições, de 20 ms a 2 segundos.", ExtraParamKind::Knob, 0.6f, 221.0f, 138.0f, 68.0f, nullptr, 0.0f, 1.0f, "dlytime" },
+        { "dd8_mode", "DD-8 Mode", "MODO", "Oito sons de delay, do digital limpo ao reverso e ao shimmer.", ExtraParamKind::Choice, 0.0f, 298.0f, 138.0f, 68.0f, "Standard|Analog|Tape|Warm|Reverse|+Reverb|Shimmer|Modulate" }
+    }} },
+    // ---------------------------------------------------------------- RE-2 Space Echo
+    { PedalID::RE2, "re2_bypass", "RE-2", "Eco de Fita", "", "Eco de Fita", 0xff24282au, 0xff2f7a58u, 0xfff2f5f8u,
+      ExtraBody::Compact, ExtraKnob::BlackSilver, true, 7, {{
+        { "re2_rate", "RE-2 Repeat Rate", "VELOCIDADE", "Velocidade do motor da fita. Mais à direita, ecos mais curtos.", ExtraParamKind::Knob, 0.5f, 70.0f, 112.0f, 56.0f },
+        { "re2_wow", "RE-2 Wow Flutter", "OSCILAÇÃO", "Quanto a fita treme, como uma máquina gasta.", ExtraParamKind::Knob, 0.3f, 147.0f, 112.0f, 56.0f },
+        { "re2_intensity", "RE-2 Intensity", "REPETIÇÕES", "Quantas vezes o eco volta. No máximo ele se realimenta sozinho.", ExtraParamKind::Knob, 0.45f, 224.0f, 112.0f, 56.0f },
+        { "re2_tone", "RE-2 Tone", "TOM", "Ecos mais graves ou mais agudos.", ExtraParamKind::Knob, 0.5f, 301.0f, 112.0f, 56.0f },
+        { "re2_echo", "RE-2 Echo", "ECO", "Volume dos ecos.", ExtraParamKind::Knob, 0.5f, 108.0f, 208.0f, 56.0f },
+        { "re2_reverb", "RE-2 Reverb", "REVERB", "Volume do reverb de mola, nos modos 5 a 11.", ExtraParamKind::Knob, 0.4f, 191.0f, 208.0f, 56.0f },
+        { "re2_mode", "RE-2 Mode", "MODO", "Escolhe quais das três cabeças tocam. De 1 a 4 só eco; de 5 a 11 com reverb de mola.", ExtraParamKind::Choice, 0.0f, 274.0f, 208.0f, 56.0f, "1|2|3|4|5|6|7|8|9|10|11" }
+    }} },
+    // ---------------------------------------------------------------- EX-4 Effects Expander
+    { PedalID::EX4, "ex4_bypass", "EX-4", "Pedaleira", "de 4 Blocos", "Pedaleira de 4 Blocos", 0xff1f2226u, 0u, 0xfff2f5f8u,
+      ExtraBody::Multi, ExtraKnob::BlackSilver, true, 34, {{
+        { "ex4_level", "EX-4 Level", "VOLUME", "Volume de saída da pedaleira.", ExtraParamKind::Knob, 0.5f, 0.0f, 0.0f, 0.0f },
+        { "ex4_structure", "EX-4 Structure", "LIGAÇÃO", "Como os quatro blocos se ligam: em fila ou com dois caminhos lado a lado.", ExtraParamKind::Choice, 0.0f, 0.0f, 0.0f, 0.0f, "Series|1-2 / 3-4|1 (2 / 3) 4|1-2 (3 / 4)" },
+        BOSS_EX4_BLOCK("1", 0.0f, 0.50f, 0.50f, 0.50f, 0.50f, 0.50f, 0.50f),
+        BOSS_EX4_BLOCK("2", 17.0f, 0.50f, 0.50f, 0.50f, 0.50f, 0.00f, 0.50f),
+        BOSS_EX4_BLOCK("3", 50.0f, 0.40f, 0.50f, 0.00f, 0.50f, 0.50f, 0.50f),
+        BOSS_EX4_BLOCK("4", 61.0f, 0.60f, 0.35f, 0.50f, 0.00f, 0.50f, 0.50f)
     }} }
 }};
+
+#undef BOSS_EX4_BLOCK
+#undef BOSS_EX4_KNOB
 
 inline constexpr const ExtraPedalSpec* getExtraPedalSpec(PedalID id) noexcept
 {

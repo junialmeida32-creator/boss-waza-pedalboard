@@ -36,6 +36,11 @@ public:
     }
     [[nodiscard]] bool isBypassed() const noexcept { return bypassed; }
 
+    /** Off and done fading. */
+    [[nodiscard]] bool isSilent() const noexcept { return bypassed && !mix.isSmoothing(); }
+
+    [[nodiscard]] const std::array<float, kMaxExtraParams>& values() const noexcept { return target; }
+
     /** Told once per block whether the pedal is on the board (or on its own screen). */
     virtual void setMounted(bool) noexcept {}
 
