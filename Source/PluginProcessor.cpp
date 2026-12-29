@@ -475,17 +475,20 @@ double BossBD2SimAudioProcessor::getTailLengthSeconds() const
 
 int BossBD2SimAudioProcessor::getNumPrograms()
 {
-    return presetManager.getNumFactoryPresets();
+    // Songs stay out of the host list: hosts store the program as a fraction of this count, so growing it
+    // would make old sessions recall a different preset.
+    return BossBD2Sim::Presets::PresetManager::kNumCoreFactoryPresets;
 }
 
 int BossBD2SimAudioProcessor::getCurrentProgram()
 {
-    return presetManager.getCurrentFactoryProgramIndex();
+    return presetManager.getCurrentHostProgramIndex();
 }
 
 void BossBD2SimAudioProcessor::setCurrentProgram(int index)
 {
-    presetManager.loadFactoryPreset(index, true);
+    if (index >= 0 && index < getNumPrograms())
+        presetManager.loadFactoryPreset(index, true);
 }
 
 const juce::String BossBD2SimAudioProcessor::getProgramName(int index)

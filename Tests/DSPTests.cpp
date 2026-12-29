@@ -1833,9 +1833,10 @@ bool testPresetManagerV2()
     chain.prepare(kSampleRate, kBlockSize, 2);
 
     const int numFactory = pm.getNumFactoryPresets();
-    if (numFactory != 38)
+    const int numSongs   = static_cast<int>(BossBD2Sim::Presets::getSongPresets().size());
+    if (numSongs < 100 || numFactory != BossBD2Sim::Presets::PresetManager::kNumCoreFactoryPresets + numSongs)
     {
-        std::cerr << "[FAIL] PresetManagerV2: expected 38 factory presets, got " << numFactory << "\n";
+        std::cerr << "[FAIL] PresetManagerV2: unexpected number of factory presets, got " << numFactory << "\n";
         return false;
     }
 
@@ -3990,9 +3991,9 @@ bool testStudioUtilitiesSprint33()
         auto& apvts = proc.apvts;
         BossBD2Sim::Presets::PresetManager pm(apvts, tempDir);
 
-        if (pm.getNumFactoryPresets() != 38)
+        if (pm.getNumFactoryPresets() <= BossBD2Sim::Presets::PresetManager::kNumCoreFactoryPresets)
         {
-            std::cerr << "[FAIL] StudioUtilitiesSprint33: expected 38 factory presets\n";
+            std::cerr << "[FAIL] StudioUtilitiesSprint33: song presets missing from the factory list\n";
             return false;
         }
         if (!pm.loadFactoryPreset(30, true)
@@ -4671,6 +4672,70 @@ static bool testHeaderLevelMeter()
     return true;
 }
 
+bool testSongPresets()
+{
+    using BossBD2Sim::Presets::PresetManager;
+    const auto fail = [](const juce::String& what)
+    {
+        std::cerr << "[FAIL] SongPresets: " << what << "\n";
+        return false;
+    };
+
+    const juce::File tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory).getNonexistentChildFile("jp_songs", "");
+    DummyAPVTSProcessor proc;
+    PresetManager pm(proc.apvts, tempDir);
+
+    juce::StringArray names, finishedArtists;
+    juce::String artist;
+    const auto& songs = BossBD2Sim::Presets::getSongPresets();
+    for (std::size_t i = 0; i < songs.size(); ++i)
+    {
+        const auto& song        = songs[i];
+        const int factoryIndex  = PresetManager::kNumCoreFactoryPresets + static_cast<int>(i);
+        const auto& name        = pm.getFactoryPresets()[static_cast<std::size_t>(factoryIndex)].name;
+        const auto songArtist   = juce::String::fromUTF8(song.artist);
+
+        // Sessions find a factory preset by name; the menu builds one submenu per run of the same artist
+        if (names.contains(name))
+            return fail("repeated name " + name);
+        names.add(name);
+        if (songArtist != artist)
+        {
+            if (finishedArtists.contains(songArtist))
+                return fail("songs of the same artist are not together: " + songArtist);
+            finishedArtists.add(artist);
+            artist = songArtist;
+        }
+        if (std::abs(song.outputGainDb) > 12.0f)
+            return fail("output gain out of range in " + name);
+
+        if (!pm.loadFactoryPreset(factoryIndex, true) || pm.getCurrentSong() != &song)
+            return fail("could not load " + name);
+        if (pm.countActivePedals() < 1)
+            return fail("no active pedal in " + name);
+
+        for (const auto& [id, value] : song.values)
+        {
+            const auto* raw = proc.apvts.getRawParameterValue(id);
+            if (raw == nullptr || std::abs(raw->load() - value) > 0.051f)
+                return fail(juce::String(id) + " was not applied in " + name);
+        }
+        if (pm.getCurrentHostProgramIndex() >= PresetManager::kNumCoreFactoryPresets)
+            return fail("a song leaked into the host program list");
+    }
+
+    // A saved session comes back as the same song
+    const auto state = pm.createStateXml();
+    const auto* last = pm.getCurrentSong();
+    pm.loadInitPreset(true);
+    if (pm.getCurrentSong() != nullptr || !pm.applyXmlState(*state) || pm.getCurrentSong() != last || pm.isDirty())
+        return fail("session round trip lost the song");
+
+    tempDir.deleteRecursively();
+    std::cout << "[PASS] SongPresets: " << songs.size() << " songs\n";
+    return true;
+}
+
 int main()
 {
     const juce::ScopedJuceInitialiser_GUI juceInit;
@@ -4692,6 +4757,7 @@ int main()
     allPassed &= testRT2RotaryEnsembleAndModChain();
     allPassed &= testMO2MultiOvertoneAndModChain();
     allPassed &= testPresetManagerV2();
+    allPassed &= testSongPresets();
     allPassed &= testModularBoardSprint21();
     allPassed &= testBossRV6Reverb();
     allPassed &= testAmpCabAndFxLoopSprint23();

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../DSP/PedalID.h"
+#include "SongPresets.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <array>
@@ -33,7 +34,15 @@ public:
 
     void refreshUserPresets();
 
+    /** Built-in presets that are not songs. Song presets follow them in the factory list. */
+    static constexpr int kNumCoreFactoryPresets = 38;
+    static constexpr const char* kSongCategory  = "Famous Songs";
+
     int getNumFactoryPresets() const noexcept;
+
+    /** The song behind a factory preset, or nullptr when that preset is not a song. */
+    static const SongPreset* getSongForFactoryIndex(int factoryIndex);
+    const SongPreset* getCurrentSong() const;
     const std::vector<PresetInfo>& getFactoryPresets() const noexcept { return factoryPresets; }
     const std::vector<PresetInfo>& getUserPresets() const noexcept { return userPresets; }
     std::vector<PresetInfo> getAllPresets() const;
@@ -67,6 +76,8 @@ public:
     void removePedalFromSlot(int slotIndex);
 
     int getCurrentFactoryProgramIndex() const noexcept { return currentFactoryIndex; }
+    /** Last non-song factory preset: the only ones the host sees as programs. */
+    int getCurrentHostProgramIndex() const noexcept { return hostProgramIndex; }
     int getCurrentCombinedIndex() const;
     const juce::String& getCurrentPresetName() const noexcept { return currentPresetName; }
     const juce::String& getCurrentPresetCategory() const noexcept { return currentPresetCategory; }
@@ -104,6 +115,7 @@ private:
     std::vector<PresetInfo> userPresets;
 
     int currentFactoryIndex = 0;
+    int hostProgramIndex    = 0;
     bool currentIsFactory   = true;
     juce::String currentPresetName { "Init (Clean Board)" };
     juce::String currentPresetCategory { "Clean & Dynamics" };

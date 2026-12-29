@@ -5406,6 +5406,33 @@ void BossBD2AudioProcessorEditor::showPresetSelectorMenu()
         }
     }
 
+    // Famous songs: one submenu per guitarist
+    {
+        const auto& songs      = BossBD2Sim::Presets::getSongPresets();
+        constexpr int firstId  = 2000 + BossBD2Sim::Presets::PresetManager::kNumCoreFactoryPresets;
+        const auto* current    = pm.getCurrentSong();
+        juce::PopupMenu songsMenu;
+
+        for (std::size_t i = 0; i < songs.size();)
+        {
+            const juce::String artist = juce::String::fromUTF8(songs[i].artist);
+            juce::PopupMenu artistMenu;
+            bool artistIsCurrent = false;
+            for (; i < songs.size() && juce::String::fromUTF8(songs[i].artist) == artist; ++i)
+            {
+                const bool isCurrent = current == &songs[i];
+                artistIsCurrent      = artistIsCurrent || isCurrent;
+                artistMenu.addItem(firstId + static_cast<int>(i),
+                                   juce::String::fromUTF8(songs[i].song) + "  (" + juce::String::fromUTF8(songs[i].band) + ")",
+                                   true, isCurrent);
+            }
+            songsMenu.addSubMenu(artist, artistMenu, true, nullptr, artistIsCurrent);
+        }
+
+        menu.addSectionHeader(juce::String::fromUTF8("MÚSICAS FAMOSAS"));
+        menu.addSubMenu("Escolher por guitarrista", songsMenu, true, nullptr, current != nullptr);
+    }
+
     static constexpr const char* kFactorySections[9][2] = {
         { "Studio Utilities",      "UTILIDADES DE ESTÚDIO" },
         { "Bass Rigs",              "TIMBRES DE BAIXO" },
@@ -5472,6 +5499,11 @@ void BossBD2AudioProcessorEditor::showPresetActionsMenu()
     menu.addSeparator();
     menu.addItem(4, "Apagar este preset", canDelete);
     menu.addItem(5, "Abrir a pasta de presets");
+    if (pm.getCurrentSong() != nullptr)
+    {
+        menu.addSeparator();
+        menu.addItem(6, juce::String::fromUTF8("O que foi usado nesta música"));
+    }
 
     juce::Component::SafePointer<BossBD2AudioProcessorEditor> safeThis(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(presetMenuBtn),
@@ -5507,10 +5539,37 @@ void BossBD2AudioProcessorEditor::showPresetActionsMenu()
                                    dir.revealToUser();
                                    break;
                                }
+                               case 6:
+                                   safeThis->showCurrentSongInfo();
+                                   break;
                                default:
                                    break;
                            }
                        });
+}
+
+void BossBD2AudioProcessorEditor::showCurrentSongInfo()
+{
+    const auto* song = audioProcessor.getPresetManager().getCurrentSong();
+    if (song == nullptr)
+        return;
+
+    const auto text = [](const char* s) { return juce::String::fromUTF8(s); };
+    juce::String body;
+    body << text(song->artist) << ", " << text(song->band) << "\n\n"
+         << text(song->gear) << "\n\n"
+         << text("Como tocar: ") << text(song->tip) << "\n\n"
+         << (song->source != nullptr
+                 ? text("Fonte: ") + text(song->source) + "."
+                 : text("Aproximação: montado pelo som conhecido do guitarrista, sem ficha confirmada da gravação."));
+
+    juce::AlertWindow::showAsync(juce::MessageBoxOptions()
+                                     .withIconType(juce::MessageBoxIconType::NoIcon)
+                                     .withTitle(text(song->song))
+                                     .withMessage(body)
+                                     .withButton("Fechar")
+                                     .withAssociatedComponent(this),
+                                 nullptr);
 }
 
 void BossBD2AudioProcessorEditor::openSavePresetAsDialog()
