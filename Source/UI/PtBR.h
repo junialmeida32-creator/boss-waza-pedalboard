@@ -39,6 +39,10 @@ inline juce::String choice (const juce::String& en)
         { "Off (All Front)", "Desligado (tudo na frente)" },
         { "Row 2 (Send/Return)", "Fileira 2 (envio/retorno)" },
         { "Empty", "Vazio" },
+        { "Rich", "Encorpado" },              { "On", "Ligado" },
+        { "Metronome", "Metrônomo" },         { "Baiao", "Baião" },
+        { "Waltz 3/4", "Valsa 3/4" },         { "Ballad 6/8", "Balada 6/8" },
+        { "Blues Shuffle", "Blues shuffle" },
     };
     for (const auto& [from, to] : table)
         if (en == from)
@@ -46,9 +50,9 @@ inline juce::String choice (const juce::String& en)
 
     // "1 ST" / "2 OCT" style intervals
     if (en.endsWith (" ST"))
-        return en.upToLastOccurrenceOf (" ST", false, false) + " semitom" + (en.startsWith ("1 ") ? "" : "s");
+        return en.upToLastOccurrenceOf (" ST", false, false) + " semitom" + (en.trimCharactersAtStart ("+-").startsWith ("1 ") ? "" : "s");
     if (en.endsWith (" OCT"))
-        return en.upToLastOccurrenceOf (" OCT", false, false) + juce::String::fromUTF8 (" oitava") + (en.startsWith ("1 ") ? "" : "s");
+        return en.upToLastOccurrenceOf (" OCT", false, false) + juce::String::fromUTF8 (" oitava") + (en.trimCharactersAtStart ("+-").startsWith ("1 ") ? "" : "s");
     return en;
 }
 

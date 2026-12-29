@@ -128,6 +128,7 @@ target_sources(BossBD2Sim
         Source/UI/BD2LookAndFeel.cpp
         Source/UI/BD2LookAndFeel.h
         Source/UI/BoardQuickEditor.h
+        Source/UI/ExtraPedalUI.h
         Source/UI/PtBR.h
         Source/UI/CaseTextures.h
         Source/UI/JLogo.h

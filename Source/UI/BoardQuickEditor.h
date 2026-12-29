@@ -3,6 +3,7 @@
 #include "ControlHelp.h"
 
 #include "../DSP/PedalID.h"
+#include "ExtraPedalUI.h"
 #include "PtBR.h"
 #include "BD2LookAndFeel.h"
 #include "BossHandelFont.h"
@@ -81,6 +82,7 @@ public:
             case P::PX1:   return { 82.0f, 378.0f, 276.0f, 94.0f };
             case P::IR200: return { 31.0f, 115.0f, 242.0f, 88.0f };
             case P::NAM:   return { 58.0f, 105.0f, 324.0f, 98.0f };
+            case P::RC5:   return { kLooperLcd[0] - 5.0f, kLooperLcd[1] - 5.0f, kLooperLcd[2] + 10.0f, kLooperLcd[3] + 10.0f };
             default:       return {};
         }
     }
@@ -427,7 +429,7 @@ private:
             case P::RV6:  return { juce::Colour(0xff8d949c), "Reverb", KS::BossFlatBlackRed };
             case P::AC2:  return { juce::Colour(0xffe6a422), "Simulador de Violão", KS::BossFlatSilver };
             case P::BC1X: return { juce::Colour(0xff178e5f), "Comp. de Baixo", KS::BossFlatSilver, 14 };
-            case P::BB1X: return { juce::Colour(0xffbfc3c9), "Drive de Baixo", KS::BossBlackSilverCap };
+            case P::BB1X: return { juce::Colour(0xff2d3036), "Drive de Baixo", KS::BossBlackSilverCap };
             case P::OC2:  return { juce::Colour(0xff7a4d31), "Oitavador", KS::BossBlackSilverCap };
             case P::GEB7: return { juce::Colour(0xff9aa0a8), "Equalizador de Baixo", KS::BossBlackSilverCap };
             case P::CEB3: return { juce::Colour(0xff5e85a8), "Chorus de Baixo", KS::BossFlatSilver };
@@ -437,8 +439,13 @@ private:
             case P::OD1:  return { juce::Colour(0xfff2ce36), "OverDrive", KS::BossBlackSilverCap };
             case P::SD1:  return { juce::Colour(0xfff2ce36), "Super OverDrive", KS::BossBlackSilverCap };
             case P::SD1W: return { juce::Colour(0xfff2ce36), "Super OverDrive", KS::BossBlackSilverCap };
-            default:      return {};
+            default:      break;
         }
+        if (const auto* x = BossBD2Sim::getExtraPedalSpec(id))
+            return { juce::Colour(x->body), x->fullName,
+                     x->knob == BossBD2Sim::ExtraKnob::FlatSilver ? KS::BossFlatSilver
+                     : x->knob == BossBD2Sim::ExtraKnob::FlatBlackRed ? KS::BossFlatBlackRed : KS::BossBlackSilverCap };
+        return {};
     }
     void refreshFaceModeButtons()
     {
@@ -774,6 +781,12 @@ private:
                      { "GATE", "Liga ou desliga o noise gate de entrada.", "nam_gate_enabled" },
                      { "EQ", "Liga ou desliga o equalizador depois da captura.", "nam_eq_enabled" } };
 
+        else if (pedal == P::RC5)
+            defs = { { "GRAVAR / TOCAR", "Grava, toca e sobrepõe, como pisar no pedal.", nullptr },
+                     { "PARAR", "Para o loop.", nullptr },
+                     { "DESFAZER", "Tira a última camada, ou traz de volta.", nullptr },
+                     { "APAGAR", "Apaga o loop inteiro.", nullptr } };
+
         for (int i = 0; i < static_cast<int>(defs.size()); ++i)
         {
             const auto& d = defs[static_cast<std::size_t>(i)];
@@ -904,10 +917,14 @@ private:
             case P::IR200: return { { "ir200_gain", "GANHO" }, { "ir200_bass", "GRAVES" }, { "ir200_middle", "MÉDIOS" }, { "ir200_treble", "AGUDOS" },
                                     { "ir200_ambience", "AMBIÊNCIA" }, { "ir200_ir_mix", "MISTURA IR" }, { "ir200_level", "VOLUME" }, { "ir200_amp_type", "AMP" } };
             case P::NAM:   return { { "nam_input_db", "ENTRADA" }, { "nam_bass", "GRAVES" }, { "nam_mid", "MÉDIOS" }, { "nam_treble", "AGUDOS" }, { "nam_output_db", "SAÍDA" } };
-            case P::Empty:
-            case P::Count:
-            default:       return {};
+            default:       break;
         }
+        std::vector<Spec> specs;
+        if (const auto* x = BossBD2Sim::getExtraPedalSpec(id))
+            for (int i = 0; i < x->numParams; ++i)
+                if (const auto& q = x->params[static_cast<std::size_t>(i)]; q.kind != BossBD2Sim::ExtraParamKind::Button)
+                    specs.push_back({ q.id, q.label });
+        return specs;
     }
 
     static juce::String formatValue(const KnobControl& k)
@@ -922,6 +939,8 @@ private:
             const float db = (v - 0.5f) * 30.0f;
             return (db > 0.05f ? "+" : "") + juce::String(db, 1) + " dB";
         }
+        if (const auto text = extraValueText(k.param->getParameterID(), v); text.isNotEmpty())
+            return text;
         // 0..1 knobs read like the pedal's own 0..10 scale; others use the parameter's text (dB, Hz).
         if (juce::approximatelyEqual (range.start, 0.0f) && juce::approximatelyEqual (range.end, 1.0f))
             return juce::String(v * 10.0f, 1);

@@ -175,6 +175,7 @@ public:
 
     /** Message thread: loads a .wav into the User IR cabinet and stores its path in the preset metadata. */
     bool loadUserCabIR(const juce::File& file);
+    [[nodiscard]] BossBD2Sim::DSP::BossRC5& getLooper() noexcept { return modularBoard.getLooper(); }
     [[nodiscard]] juce::String getUserCabIRName() const { return modularBoard.getUserIRName(); }
 
     /** Message thread: loads a .nam neural capture file into the NAM stage. */

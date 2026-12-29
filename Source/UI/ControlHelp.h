@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../DSP/ExtraPedalSpecs.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 
 // Hover help for the pedals' own controls. Each entry names the control the way it is printed
@@ -166,6 +167,12 @@ inline juce::String tipFor(const juce::String& paramId)
         return juce::String(paramId.startsWith("geb7") ? "J-EQB" : "J-EQ") + juce::String::fromUTF8(" \xc2\xb7 ") + band
                + "\n" + juce::String::fromUTF8("Para cima reforça, para baixo corta essa faixa (até 15 dB).");
     }
+
+    // Table-driven pedals carry their own help.
+    const BossBD2Sim::ExtraPedalSpec* owner = nullptr;
+    if (const auto* q = BossBD2Sim::findExtraParam(paramId.toRawUTF8(), &owner))
+        return juce::String(BossBD2Sim::getPedalMetadata(owner->id)->shortName) + juce::String::fromUTF8(" \xc2\xb7 ")
+               + juce::String::fromUTF8(q->label) + "\n" + juce::String::fromUTF8(q->help);
 
     // Footswitches of every pedal.
     if (paramId.endsWithIgnoreCase("bypass") || paramId == "nam_enabled")

@@ -257,6 +257,13 @@ private:
 
     // Board view: docked editor for the clicked pedal (see openQuickEditor()).
     BossBD2Sim::UI::BoardQuickEditor quickEditor;
+    // Table-driven pedals: one view each, same order as kExtraPedals.
+    std::array<std::unique_ptr<BossBD2Sim::UI::ExtraPedalView>, BossBD2Sim::kNumExtraPedals> extraViews;
+    mutable std::array<juce::Image, BossBD2Sim::kNumExtraPedals> extraChassisCache; // drawn on first use
+    std::array<bool, BossBD2Sim::kNumExtraPedals> lastExtraActive {};
+    BossBD2Sim::UI::LooperScreen looperScreen;
+    [[nodiscard]] BossBD2Sim::UI::LooperScreen readLooperScreen() const;
+    void updateExtraPedals();
     bool quickEditorOpen = false;
     [[nodiscard]] juce::Rectangle<float> getQuickDisplayArea() const;
     void openQuickEditor(BossBD2Sim::PedalID id);
