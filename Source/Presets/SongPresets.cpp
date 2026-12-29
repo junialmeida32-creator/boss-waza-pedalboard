@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>
+#include <utility>
 
 namespace BossBD2Sim::Presets
 {
@@ -153,6 +154,46 @@ Pedal amp(Amp model, float gain, float bass, float mid, float treble, float ambi
                                        { "ir2_middle", mid }, { "ir2_treble", treble }, { "ir2_ambience", ambience } } };
 }
 
+// ---- Bass pedals and amps ----------------------------------------------------------------------
+
+Pedal bassCompRaw(float release, float ratio, float threshold)
+{
+    return { PID::BC1X, "bc1x_bypass", { { "bc1x_level", 0.55f }, { "bc1x_release", release }, { "bc1x_ratio", ratio }, { "bc1x_threshold", threshold } } };
+}
+
+/** Short release for slap and staccato, long for held notes. */
+Pedal bassComp(float amount, float release = 0.40f) { return bassCompRaw(release, 0.25f + 0.4f * amount, amount); }
+
+/** The lows below 130 Hz always stay clean; blend mixes the driven path with the direct bass. */
+Pedal bassDrive(float drive, float blend, float low, float high)
+{
+    return { PID::BB1X, "bb1x_bypass", { { "bb1x_level", 0.55f }, { "bb1x_drive", drive }, { "bb1x_blend", blend }, { "bb1x_low", low }, { "bb1x_high", high } } };
+}
+
+/** Bass graphic EQ in dB: 50, 120, 400, 500, 800, 4.5k and 10k. */
+Pedal bassEq(float b50, float b120, float b400, float b500, float b800, float b4500, float b10000)
+{
+    const auto k = [](float db) { return unit(0.5f + db / 30.0f); };
+    return { PID::GEB7, "geb7_bypass", { { "geb7_b50", k(b50) }, { "geb7_b120", k(b120) }, { "geb7_b400", k(b400) }, { "geb7_b500", k(b500) },
+                                         { "geb7_b800", k(b800) }, { "geb7_b4500", k(b4500) }, { "geb7_b10000", k(b10000) }, { "geb7_level", 0.5f } } };
+}
+
+Pedal bassChorusRaw(float rate, float depth, float level, float lowFilter)
+{
+    return { PID::CEB3, "ceb3_bypass", { { "ceb3_rate", rate }, { "ceb3_depth", depth }, { "ceb3_e_level", level }, { "ceb3_low_filter", lowFilter } } };
+}
+
+Pedal bassChorus(float hz, float depth, float level) { return bassChorusRaw(lfoKnob(hz, 0.18f, 5.82f, 1.5f), depth, level, 0.45f); }
+
+enum BassAmp { NaturalBass = 8, XDriveBass = 9, ConcertBass = 10 };
+enum BassCab { Cab18 = 106, Cab15 = 118, Cab10 = 130, Cab8x10 = 133, CabMarshall = 151 };
+
+Pedal bassAmp(BassAmp model, BassCab cab, float gain, float bass, float mid, float treble, float ambience = 0.10f)
+{
+    return { PID::IR200, "ir200_bypass", { { "ir200_amp_type", static_cast<float>(model) }, { "ir200_cab_a", static_cast<float>(cab) }, { "ir200_cab_b", static_cast<float>(cab) },
+                                           { "ir200_gain", gain }, { "ir200_bass", bass }, { "ir200_middle", mid }, { "ir200_treble", treble }, { "ir200_ambience", ambience } } };
+}
+
 /** Lays the pedals out left to right, with the tuner first when there is a free slot. */
 Values rig(std::initializer_list<Pedal> pedals)
 {
@@ -191,13 +232,70 @@ constexpr const char* kMrTones  = "MusicRadar, 25 maiores timbres de guitarra";
 constexpr const char* kGilmour  = "Gilmourish.com, ajustes de The Wall";
 constexpr const char* kGround   = "GroundGuitar, análise do disco";
 
+constexpr const char* kBonStingray  = "bonedo.de, melhores linhas de Music Man StingRay";
+constexpr const char* kBonEdwards   = "bonedo.de, workshop sobre Bernard Edwards";
+constexpr const char* kBonMarcus    = "bonedo.de, workshop de som de Run for Cover";
+constexpr const char* kBonPino      = "bonedo.de, carreira e equipamento de Pino Palladino";
+constexpr const char* kBonSting     = "bonedo.de, baixo isolado de Message in a Bottle e workshop do The Police";
+constexpr const char* kBonWaters    = "bonedo.de, workshop sobre Roger Waters";
+constexpr const char* kEqCliffW     = "Equipboard, equipamento de Cliff Williams";
+constexpr const char* kGnKerr       = "Gearnews, como soar como o Royal Blood";
+constexpr const char* kGwClayton    = "Guitar World, Adam Clayton sobre o som do U2";
+constexpr const char* kGwDirnt      = "Guitar World, Mike Dirnt sobre Longview";
+constexpr const char* kGwDuff       = "Guitar World, Duff McKagan sobre o som do Appetite for Destruction";
+constexpr const char* kGwFieldy     = "Guitar World, entrevista com Fieldy (equipamento geral, não desta música)";
+constexpr const char* kGwGeddy      = "Guitar World e Music Bliss, o som de Geddy Lee por fase";
+constexpr const char* kGwJamerson   = "Guitar World, som e estilo de James Jamerson";
+constexpr const char* kGwJpj        = "Guitar World, os baixos de John Paul Jones (o amp é aproximação)";
+constexpr const char* kGwLevin      = "Guitar World, Tony Levin sobre Don't Give Up";
+constexpr const char* kGwLouis      = "Guitar World, Louis Johnson sobre Stomp!";
+constexpr const char* kGwMoney      = "Guitar World, baixo isolado de Money";
+constexpr const char* kGwMuse       = "Guitar World, 10 maiores linhas de Chris Wolstenholme";
+constexpr const char* kGwTimmy      = "Guitar World, o som de Tim Commerford";
+constexpr const char* kGwVoodoo     = "Guitar World, Pino Palladino sobre Voodoo";
+constexpr const char* kMixClaypool  = "Mixdown, equipamento de Les Claypool";
+constexpr const char* kMixHoppus    = "Mixdown, equipamento de Mark Hoppus";
+constexpr const char* kMixJaco      = "Mixdown, equipamento de Jaco Pastorius";
+constexpr const char* kMrBass10     = "MusicRadar, 10 timbres clássicos de baixo";
+constexpr const char* kMrDeacon     = "MusicRadar, equipamento de John Deacon";
+constexpr const char* kMrGeezer     = "MusicRadar, entrevista com Geezer Butler";
+constexpr const char* kMrMacca      = "MusicRadar, 12 melhores baixos de McCartney nos Beatles";
+constexpr const char* kMrPenny      = "MusicRadar, 10 timbres clássicos de baixo";
+constexpr const char* kMsKrist      = "Musicstrive, o som de Krist Novoselic (ajustes publicados)";
+constexpr const char* kPeSabotage   = "Pedals and Effects, análise de Sabotage";
+constexpr const char* kPgBootsy     = "Premier Guitar, entrevista com Bootsy Collins";
+constexpr const char* kPgChanc      = "Premier Guitar, Rig Rundown de Justin Chancellor";
+constexpr const char* kPgHook       = "Premier Guitar, equipamento de Peter Hook (não é da gravação)";
+constexpr const char* kPgKaye       = "Premier Guitar, perfil de Carol Kaye";
+constexpr const char* kProPepper    = "Produce Like a Pro, o baixo do Sgt. Pepper";
+constexpr const char* kRoom34       = "Room 34, comparação dos baixos do Moving Pictures";
+constexpr const char* kSosChycki    = "Sound on Sound, o engenheiro Richard Chycki";
+constexpr const char* kTmBass       = "Thomann, sons de baixo por estilo (ajustes publicados)";
+constexpr const char* kWhichFlea    = "WhichBass, equipamento de Flea por música";
+constexpr const char* kWhoTabs      = "TheWho.net, equipamento de Entwistle de 1971 a 1974";
+constexpr const char* kWikiCliff    = "Wikipedia, Cliff Burton";
+constexpr const char* kWikiOx       = "Wikipedia, John Entwistle";
+constexpr const char* kWikiThink    = "Wikipedia, Think for Yourself";
+
 } // namespace
 
 const std::vector<SongPreset>& getSongPresets()
 {
-    static const std::vector<SongPreset> songs {
+    static const std::vector<SongPreset> songs = []
+    {
+        std::vector<SongPreset> all {
 #include "SongPresetList.inc"
-    };
+        };
+        std::vector<SongPreset> bass {
+#include "BassSongPresetList.inc"
+        };
+        for (auto& song : bass)
+        {
+            song.bass = true;
+            all.push_back(std::move(song));
+        }
+        return all;
+    }();
     return songs;
 }
 

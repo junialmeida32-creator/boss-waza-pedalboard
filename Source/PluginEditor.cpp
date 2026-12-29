@@ -5625,16 +5625,17 @@ void BossBD2AudioProcessorEditor::showPresetSelectorMenu()
         }
     }
 
-    // Famous songs: one submenu per guitarist
+    // Famous songs: one submenu per guitarist and one per bassist
     {
         const auto& songs      = BossBD2Sim::Presets::getSongPresets();
         constexpr int firstId  = 2000 + BossBD2Sim::Presets::PresetManager::kNumCoreFactoryPresets;
         const auto* current    = pm.getCurrentSong();
-        juce::PopupMenu songsMenu;
+        juce::PopupMenu songsMenu, bassSongsMenu;
 
         for (std::size_t i = 0; i < songs.size();)
         {
             const juce::String artist = juce::String::fromUTF8(songs[i].artist);
+            auto& listMenu            = songs[i].bass ? bassSongsMenu : songsMenu;
             juce::PopupMenu artistMenu;
             bool artistIsCurrent = false;
             for (; i < songs.size() && juce::String::fromUTF8(songs[i].artist) == artist; ++i)
@@ -5645,11 +5646,12 @@ void BossBD2AudioProcessorEditor::showPresetSelectorMenu()
                                    juce::String::fromUTF8(songs[i].song) + "  (" + juce::String::fromUTF8(songs[i].band) + ")",
                                    true, isCurrent);
             }
-            songsMenu.addSubMenu(artist, artistMenu, true, nullptr, artistIsCurrent);
+            listMenu.addSubMenu(artist, artistMenu, true, nullptr, artistIsCurrent);
         }
 
         menu.addSectionHeader(juce::String::fromUTF8("MÚSICAS FAMOSAS"));
-        menu.addSubMenu("Escolher por guitarrista", songsMenu, true, nullptr, current != nullptr);
+        menu.addSubMenu("Escolher por guitarrista", songsMenu, true, nullptr, current != nullptr && !current->bass);
+        menu.addSubMenu("Escolher por baixista", bassSongsMenu, true, nullptr, current != nullptr && current->bass);
     }
 
     static constexpr const char* kFactorySections[9][2] = {
@@ -5780,7 +5782,7 @@ void BossBD2AudioProcessorEditor::showCurrentSongInfo()
          << text("Como tocar: ") << text(song->tip) << "\n\n"
          << (song->source != nullptr
                  ? text("Fonte: ") + text(song->source) + "."
-                 : text("Aproximação: montado pelo som conhecido do guitarrista, sem ficha confirmada da gravação."));
+                 : text("Aproximação: montado pelo som conhecido do músico, sem ficha confirmada da gravação."));
 
     juce::AlertWindow::showAsync(juce::MessageBoxOptions()
                                      .withIconType(juce::MessageBoxIconType::NoIcon)

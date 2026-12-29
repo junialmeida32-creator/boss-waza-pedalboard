@@ -125,6 +125,7 @@ target_sources(BossBD2Sim
         Source/Presets/SongPresets.cpp
         Source/Presets/SongPresets.h
         Source/Presets/SongPresetList.inc
+        Source/Presets/BassSongPresetList.inc
         Source/UI/BD2LookAndFeel.cpp
         Source/UI/BD2LookAndFeel.h
         Source/UI/BoardQuickEditor.h
