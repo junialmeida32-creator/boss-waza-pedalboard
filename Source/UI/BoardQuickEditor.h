@@ -82,7 +82,7 @@ public:
             case P::PX1:   return { 82.0f, 378.0f, 276.0f, 94.0f };
             case P::IR200: return { 31.0f, 115.0f, 242.0f, 88.0f };
             case P::NAM:   return { 58.0f, 105.0f, 324.0f, 98.0f };
-            case P::RC5:   return { kLooperLcd[0] - 5.0f, kLooperLcd[1] - 5.0f, kLooperLcd[2] + 10.0f, kLooperLcd[3] + 10.0f };
+            case P::RC5:   return { kLooperLcd[0] - 1.0f, kLooperLcd[1] - 1.0f, kLooperLcd[2] + 2.0f, kLooperLcd[3] + 2.0f };
             default:       return {};
         }
     }

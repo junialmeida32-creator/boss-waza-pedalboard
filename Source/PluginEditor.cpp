@@ -1187,7 +1187,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         g.setFont(juce::Font(juce::FontOptions(10.2f).withStyle("Bold")));
         g.drawFittedText("AMORTECER",      70,  102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.5f);
         g.drawFittedText("LIMIAR", 143, 102 + static_cast<int>(yOff), 78, 14, juce::Justification::centred, 1, 0.5f);
-        g.drawFittedText("DECAIMENTO",     234, 102 + static_cast<int>(yOff), 50, 14, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("DECAIMENTO",     226, 102 + static_cast<int>(yOff), 62, 14, juce::Justification::centred, 1, 0.5f);
 
         for (float kx : { 104.5f, 181.5f, 258.5f })
         {
@@ -1206,7 +1206,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
             const float my = 154.0f + yOff;
             g.setFont(juce::Font(juce::FontOptions(7.6f).withStyle("Bold")));
             g.drawText("GATE",      300, 86 + static_cast<int>(yOff), 64, 10, juce::Justification::centred, false);
-            g.drawFittedText(juce::String::fromUTF8("REDUÇÃO"), 268, 102 + static_cast<int>(yOff), 56, 10, juce::Justification::centredLeft, 1, 0.5f);
+            g.drawFittedText(juce::String::fromUTF8("REDUÇÃO"), 280, 88 + static_cast<int>(yOff), 56, 10, juce::Justification::centredLeft, 1, 0.5f);
             g.drawFittedText("MUDO",      344, 102 + static_cast<int>(yOff), 30, 10, juce::Justification::centredRight, 1, 0.5f);
 
             // Thin stair-step pointer lines to 3 positions
