@@ -10,6 +10,8 @@
 #include "BossIR200.h"
 #include "BossOverdrive.h"
 #include "BossOC2.h"
+#include "BossRC5.h"
+#include "ExtraPedals.h"
 #include "BossBP1w.h"
 #include "BossCE2w.h"
 #include "BossCP1X.h"
@@ -106,6 +108,9 @@ public:
     [[nodiscard]] const BossIR2*   getIR2()   const noexcept { return ir2Pedal; }
     [[nodiscard]] const BossIR200* getIR200() const noexcept { return ir200Pedal; }
 
+    [[nodiscard]] ExtraPedal* getExtraPedal(int tableIndex) noexcept { return extraPedals[static_cast<std::size_t>(tableIndex)]; }
+    [[nodiscard]] BossRC5& getLooper() noexcept { return *looper; }
+
 private:
     enum class FadePhase
     {
@@ -122,6 +127,9 @@ private:
                                  const std::array<PedalID, kNumModularSlots>& newSlots) noexcept;
 
     std::array<std::unique_ptr<IPedalEffect>, kNumPedalModels> pool;
+
+    std::array<ExtraPedal*, kNumExtraPedals> extraPedals {}; // same order as kExtraPedals
+    BossRC5* looper = nullptr;
 
     BossTU3w* tu3wPedal = nullptr;
     BossXS1*  xs1Pedal  = nullptr;

@@ -22,6 +22,7 @@
 #include "DSP/BossDM2w.h"
 #include "DSP/ModularPedalboard.h"
 #include "DSP/OutputLimiter.h"
+#include "DSP/ExtraPedalSpecs.h"
 #include "DSP/PedalID.h"
 #include "Presets/PresetManager.h"
 
@@ -59,8 +60,7 @@ enum class PedalRoute : int
     SD1w      = 23,
     IR200     = 24,
     NAM       = 25,
-    AllChain  = 26,
-    NumPedals = 26
+    AllChain  = kRouteAllChain // pedals added later have routes after this one, see PedalID.h
 };
 } // namespace BossBD2Sim
 
@@ -263,6 +263,13 @@ private:
     std::atomic<float>* bypassParam           = nullptr;
     std::atomic<float>* wazaModeParam         = nullptr;
     std::atomic<float>* oversamplingModeParam = nullptr;
+
+    struct ExtraPedalParams
+    {
+        std::array<std::atomic<float>*, BossBD2Sim::kMaxExtraParams> values {};
+        std::atomic<float>* bypass = nullptr;
+    };
+    std::array<ExtraPedalParams, BossBD2Sim::kNumExtraPedals> extraParams {};
 
     std::atomic<float>* pedalRoutingParam = nullptr;
     std::atomic<float>* ce2wRateParam     = nullptr;

@@ -44,6 +44,14 @@ ModularPedalboard::ModularPedalboard()
     od1Pedal  = create.template operator()<BossOD1>(PedalID::OD1);
     sd1Pedal  = create.template operator()<BossSD1>(PedalID::SD1);
     sd1wPedal = create.template operator()<BossSD1w>(PedalID::SD1W);
+    for (std::size_t i = 0; i < extraPedals.size(); ++i)
+    {
+        const auto id = kExtraPedals[i].id;
+        auto engine   = createExtraPedal(id);
+        extraPedals[i] = engine.get();
+        pool[static_cast<std::size_t>(static_cast<int>(id) - 1)] = std::move(engine);
+    }
+    looper = dynamic_cast<BossRC5*>(getPedal(PedalID::RC5));
     if (ns1xPedal != nullptr)
         ns1xPedal->setExternalKey(&keyInputBuffer);
 }

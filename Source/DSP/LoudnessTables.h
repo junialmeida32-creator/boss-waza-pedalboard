@@ -106,4 +106,27 @@ inline constexpr std::array<LoudnessCurve, 12> kAmpStage {{
     {{ -1.5f, -6.2f, -9.9f, -12.5f, -14.2f }}
 }};
 
+// Table-driven drives: J-DS, J-DT turbo I and II, J-MP, J-MZ, J-ODD, J-ODX, J-DSX (by drive knob)
+inline constexpr std::array<LoudnessCurve, 8> kExtraDrive {{
+    {{ -3.87f, -5.31f, -5.84f, -5.99f, -6.05f }},
+    {{ -6.92f, -8.16f, -8.58f, -8.69f, -8.72f }},
+    {{ -11.99f, -12.71f, -12.82f, -12.84f, -12.85f }},
+    {{ -8.23f, -8.46f, -8.47f, -8.46f, -8.46f }},
+    {{ -8.77f, -10.37f, -10.82f, -10.91f, -10.93f }},
+    {{ -5.94f, -7.88f, -8.98f, -9.49f, -9.69f }},
+    {{ -4.34f, -8.94f, -11.05f, -12.03f, -12.59f }},
+    {{ -9.81f, -11.29f, -11.81f, -11.99f, -12.06f }}
+}};
+
+// J-CS by sustain knob
+inline constexpr std::array<LoudnessCurve, 1> kCs3 {{
+    {{ 0.00f, 1.09f, 5.44f, 11.21f, 17.24f }}
+}};
+
+// J-WH Vintage and Encorpado, by pedal position
+inline constexpr std::array<LoudnessCurve, 2> kPw3 {{
+    {{ -2.47f, -2.69f, -3.94f, -4.37f, -4.12f }},
+    {{ 2.23f, -0.87f, -2.46f, -2.80f, -2.44f }}
+}};
+
 } // namespace BossBD2Sim::DSP::LoudnessTables

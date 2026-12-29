@@ -1679,12 +1679,19 @@ bool testPresetManagerV2()
     auto& apvts = proc.apvts;
     PresetManager pm(apvts, tempDir);
 
-    // 1. Verify exact 214-parameter count + full round-trip XML serialization
+    // 1. Verify exact parameter count + full round-trip XML serialization
     std::vector<juce::String> allIds = PresetManager::getAllMusicalParameterIds();
     allIds.emplace_back("pedalRouting");
-    if (allIds.size() != 214)
+    std::size_t expectedIds = 214; // the first 26 pedals, amp, routing and globals
+    for (const auto& spec : BossBD2Sim::kExtraPedals)
     {
-        std::cerr << "[FAIL] PresetManagerV2: expected 214 parameters, got " << allIds.size() << "\n";
+        ++expectedIds; // bypass
+        for (int i = 0; i < spec.numParams; ++i)
+            expectedIds += spec.params[static_cast<std::size_t>(i)].kind != BossBD2Sim::ExtraParamKind::Button ? 1u : 0u;
+    }
+    if (allIds.size() != expectedIds)
+    {
+        std::cerr << "[FAIL] PresetManagerV2: expected " << expectedIds << " parameters, got " << allIds.size() << "\n";
         return false;
     }
 
@@ -4286,6 +4293,8 @@ static void unbypassAllPedals(BossBD2Sim::DSP::ModularPedalboard& b)
     b.getNS1X()->setBypassed(false);  b.getGE7()->setBypassed(false);  b.getIR2()->setBypassed(false);
     b.getIR200()->setBypassed(false); b.getOD1()->setBypassed(false);  b.getSD1()->setBypassed(false);
     b.getSD1w()->setBypassed(false);
+    for (int e = 0; e < BossBD2Sim::kNumExtraPedals; ++e)
+        b.getExtraPedal(e)->setBypassed(false);
 }
 
 static bool testHostRatesAndBlockSizes()
@@ -4297,12 +4306,14 @@ static bool testHostRatesAndBlockSizes()
     constexpr int kBlockPattern[] = { 1, 7, 64, 333, 512, 2, 511, 128 };
     constexpr int kPrepared       = 512;
 
-    // Three boards that together mount all 25 slot pedals.
-    const std::array<std::array<PedalID, kNumModularSlots>, 4> boards {{
+    // Boards that together mount every slot pedal.
+    const std::array<std::array<PedalID, kNumModularSlots>, 6> boards {{
         {{ PedalID::TU3W, PedalID::XS1, PedalID::CP1X, PedalID::MO2, PedalID::BP1W, PedalID::BD2W, PedalID::PX1, PedalID::CE2W }},
         {{ PedalID::DC2W, PedalID::RT2, PedalID::DM2W, PedalID::RV6, PedalID::AC2, PedalID::BC1X, PedalID::BB1X, PedalID::OC2 }},
         {{ PedalID::GEB7, PedalID::CEB3, PedalID::NS1X, PedalID::GE7, PedalID::IR2, PedalID::OD1, PedalID::SD1, PedalID::SD1W }},
         {{ PedalID::IR200, PedalID::Empty, PedalID::Empty, PedalID::Empty, PedalID::Empty, PedalID::Empty, PedalID::Empty, PedalID::Empty }},
+        {{ PedalID::XS100, PedalID::PW3, PedalID::DS1, PedalID::DS2, PedalID::HM2, PedalID::MT2, PedalID::OD3, PedalID::OD1X }},
+        {{ PedalID::DS1X, PedalID::CS3, PedalID::TR2, PedalID::AC3, PedalID::AD2, PedalID::RC5, PedalID::Empty, PedalID::Empty }},
     }};
 
     for (const double sr : kRates)
@@ -4354,7 +4365,259 @@ static bool testHostRatesAndBlockSizes()
             }
         }
     }
-    std::cout << "[PASS] HostRatesAndBlockSizes (25 pedals x 4 rates x 8 irregular block sizes)\n";
+    std::cout << "[PASS] HostRatesAndBlockSizes (39 pedals x 4 rates x 8 irregular block sizes)\n";
+    return true;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Table-driven pedals: routes and slots, clean bypass, matched loudness, pitch and wah sweep.
+// ---------------------------------------------------------------------------------------------
+static juce::AudioBuffer<float> runExtra(BossBD2Sim::DSP::ExtraPedal& pedal, const juce::AudioBuffer<float>& in, int block = 256)
+{
+    juce::AudioBuffer<float> out(in);
+    for (int pos = 0; pos < in.getNumSamples(); pos += block)
+    {
+        const int n = std::min(block, in.getNumSamples() - pos);
+        juce::AudioBuffer<float> part(out.getArrayOfWritePointers(), out.getNumChannels(), pos, n);
+        pedal.process(part);
+    }
+    return out;
+}
+
+static juce::AudioBuffer<float> sineBuffer(double hz, float amp, double seconds)
+{
+    juce::AudioBuffer<float> b(2, static_cast<int>(seconds * kSampleRate));
+    for (int i = 0; i < b.getNumSamples(); ++i)
+    {
+        const float x = amp * static_cast<float>(std::sin(2.0 * std::numbers::pi * hz * i / kSampleRate));
+        b.setSample(0, i, x);
+        b.setSample(1, i, x);
+    }
+    return b;
+}
+
+static double toneLevel(const juce::AudioBuffer<float>& b, double hz, int from)
+{
+    double re = 0.0, im = 0.0;
+    for (int i = from; i < b.getNumSamples(); ++i)
+    {
+        const double a = 2.0 * std::numbers::pi * hz * i / kSampleRate;
+        re += b.getSample(0, i) * std::cos(a);
+        im += b.getSample(0, i) * std::sin(a);
+    }
+    return 2.0 * std::sqrt(re * re + im * im) / (b.getNumSamples() - from);
+}
+
+static bool testExtraPedals()
+{
+    using namespace BossBD2Sim;
+    using namespace BossBD2Sim::DSP;
+    auto fail = [](const juce::String& what)
+    {
+        std::cerr << "[FAIL] ExtraPedals: " << what << "\n";
+        return false;
+    };
+
+    // The saved value 26 is still the whole board, and every pedal has a route of its own.
+    if (routeIndexToPedalID(kRouteAllChain) != PedalID::Empty || pedalIdToRouteIndex(PedalID::NAM) != 25)
+        return fail("route 26 must stay the whole board");
+    for (int id = 1; id < static_cast<int>(PedalID::Count); ++id)
+        if (routeIndexToPedalID(pedalIdToRouteIndex(static_cast<PedalID>(id))) != static_cast<PedalID>(id)
+            || getPedalMetadata(static_cast<PedalID>(id)) == nullptr)
+            return fail("route or catalog entry of pedal " + juce::String(id));
+
+    DummyAPVTSProcessor proc;
+    auto* route = dynamic_cast<juce::AudioParameterChoice*>(proc.apvts.getParameter("pedalRouting"));
+    auto* slot  = dynamic_cast<juce::AudioParameterChoice*>(proc.apvts.getParameter("slot_0_id"));
+    if (route->choices[kRouteAllChain] != "All (Chain)" || route->choices.size() != kNumRoutes
+        || slot->choices.size() != static_cast<int>(PedalID::Count))
+        return fail("routing and slot lists");
+    for (std::size_t e = 0; e < kExtraPedals.size(); ++e)
+    {
+        const auto& spec = kExtraPedals[e];
+        const int id     = static_cast<int>(spec.id);
+        if (id != kFirstExtraPedalId + static_cast<int>(e) || slot->choices[id] != spec.hostPrefix
+            || route->choices[id] != juce::String(spec.hostPrefix) + " Only"
+            || juce::String(getPedalMetadata(spec.id)->bypassParamId) != spec.bypassId)
+            return fail(juce::String(spec.hostPrefix) + " is out of order in a table");
+        for (int i = 0; i < spec.numParams; ++i)
+        {
+            const auto& q = spec.params[static_cast<std::size_t>(i)];
+            if (std::abs(proc.apvts.getRawParameterValue(q.id)->load() - q.def) > 0.001f)
+                return fail(juce::String(q.id) + " does not start at its default");
+        }
+    }
+
+    const auto in = sineBuffer(220.0, 0.25f, 0.4);
+    for (const auto& spec : kExtraPedals)
+    {
+        auto pedal = createExtraPedal(spec.id);
+        pedal->setBypassed(true);
+        pedal->prepare(kSampleRate, 256, 2);
+        const auto out = runExtra(*pedal, in);
+        const int lat  = pedal->getLatencySamples();
+        for (int i = lat; i < in.getNumSamples(); ++i)
+            if (std::abs(out.getSample(0, i) - in.getSample(0, i - lat)) > 1.0e-6f)
+                return fail(juce::String(spec.hostPrefix) + " changes the sound while off");
+    }
+
+    // Wah: the heel lets the low tone through, the toe the high one.
+    for (const float mode : { 0.0f, 1.0f })
+    {
+        auto band = [&](float pos, double hz)
+        {
+            auto wah = createExtraPedal(PedalID::PW3);
+            wah->setParam(0, pos);
+            wah->setParam(1, mode);
+            wah->setBypassed(false);
+            wah->prepare(kSampleRate, 256, 2);
+            return toneLevel(runExtra(*wah, sineBuffer(hz, 0.05f, 0.3)), hz, 4800);
+        };
+        if (band(0.0f, 420.0) < 3.0 * band(0.0f, 2000.0) || band(1.0f, 2000.0) < 3.0 * band(1.0f, 420.0) * (mode > 0.5f ? 0.5 : 1.0))
+            return fail("the wah pedal does not sweep");
+    }
+
+    // XS-100: the toe reaches the chosen range, the heel is the untouched sound.
+    {
+        auto shifted = [&](float pos, float range)
+        {
+            auto xs = createExtraPedal(PedalID::XS100);
+            xs->setParam(0, pos);
+            xs->setParam(1, range);
+            xs->setBypassed(false);
+            xs->prepare(kSampleRate, 256, 2);
+            return runExtra(*xs, sineBuffer(220.0, 0.25f, 0.6));
+        };
+        const auto heel = shifted(0.0f, 10.0f), up = shifted(1.0f, 10.0f), down = shifted(1.0f, 3.0f);
+        if (toneLevel(heel, 220.0, 9600) < 0.24 || toneLevel(up, 440.0, 9600) < 5.0 * toneLevel(up, 220.0, 9600)
+            || toneLevel(down, 110.0, 9600) < 5.0 * toneLevel(down, 220.0, 9600))
+            return fail("XS-100 pitch (heel " + juce::String(toneLevel(heel, 220.0, 9600)) + ", up "
+                        + juce::String(toneLevel(up, 440.0, 9600)) + ", down " + juce::String(toneLevel(down, 110.0, 9600)) + ")");
+    }
+
+    std::cout << "[PASS] ExtraPedals (" << kNumExtraPedals << " pedals: routes, defaults, bypass, wah and shifter)\n";
+    return true;
+}
+
+static bool testLooper()
+{
+    using namespace BossBD2Sim;
+    using namespace BossBD2Sim::DSP;
+    using State = BossRC5::State;
+    constexpr int kB = 480;
+
+    BossRC5 rc;
+    const auto& spec = *getExtraPedalSpec(PedalID::RC5);
+    for (int i = 0; i < spec.numParams; ++i)
+        rc.setParam(i, spec.params[static_cast<std::size_t>(i)].def);
+    rc.setBypassed(false);
+    rc.prepare(kSampleRate, kB, 2);
+
+    auto fail = [](const juce::String& what)
+    {
+        std::cerr << "[FAIL] Looper: " << what << "\n";
+        return false;
+    };
+    juce::AudioBuffer<float> out;
+    auto play = [&](double hz, float amp, double seconds)
+    {
+        out = runExtra(rc, hz > 0.0 ? sineBuffer(hz, amp, seconds) : sineBuffer(100.0, 0.0f, seconds), kB);
+    };
+    auto tap = [&](BossRC5::Button b)
+    {
+        rc.setButton(b, true); // shorter than a block, like a mouse click
+        rc.setButton(b, false);
+    };
+    auto heard = [&](double hz) { return toneLevel(out, hz, 0); };
+
+    // Record one second of 300 Hz, then hear it again (exact: 300 cycles).
+    tap(BossRC5::Switch);
+    play(300.0, 0.2f, 1.0);
+    if (rc.getState() != State::Recording)
+        return fail("does not record");
+    tap(BossRC5::Switch);
+    play(0.0, 0.0f, 1.0);
+    if (rc.getState() != State::Playing || std::abs(rc.getLoopSeconds() - 1.0f) > 0.001f || std::abs(heard(300.0) - 0.2) > 0.01)
+        return fail("does not play back at the same level: " + juce::String(heard(300.0)));
+    play(0.0, 0.0f, 1.0);
+    float jump = 0.0f;
+    for (int i = 1; i < out.getNumSamples(); ++i)
+        jump = std::max(jump, std::abs(out.getSample(0, i) - out.getSample(0, i - 1)));
+    if (jump > 0.012f) // 0.2 at 300 Hz moves 0.0079 per sample
+        return fail("clicks at the loop point: " + juce::String(jump));
+
+    // Two layers; undo takes only the last one away, and again brings it back.
+    auto dub = [&](double hz)
+    {
+        tap(BossRC5::Switch);
+        play(hz, 0.2f, 1.0);
+        tap(BossRC5::Switch);
+        play(0.0, 0.0f, 1.0);
+    };
+    dub(500.0);
+    dub(700.0);
+    if (std::abs(heard(300.0) - 0.2) > 0.01 || std::abs(heard(500.0) - 0.2) > 0.01 || std::abs(heard(700.0) - 0.2) > 0.01)
+        return fail("overdub");
+    tap(BossRC5::Undo);
+    play(0.0, 0.0f, 0.1);
+    play(0.0, 0.0f, 1.0);
+    if (!rc.isUndone() || heard(700.0) > 0.005 || std::abs(heard(500.0) - 0.2) > 0.01)
+        return fail("undo");
+    tap(BossRC5::Undo);
+    play(0.0, 0.0f, 0.1);
+    play(0.0, 0.0f, 1.0);
+    if (std::abs(heard(700.0) - 0.2) > 0.01)
+        return fail("redo");
+
+    // Holding the switch while it plays also undoes, without keeping what came in meanwhile.
+    rc.setButton(BossRC5::Switch, true);
+    play(900.0, 0.2f, 2.1);
+    rc.setButton(BossRC5::Switch, false);
+    play(0.0, 0.0f, 0.9);
+    play(0.0, 0.0f, 1.0);
+    if (rc.getState() != State::Playing || heard(700.0) > 0.005 || heard(900.0) > 0.005 || std::abs(heard(500.0) - 0.2) > 0.01)
+        return fail("undo by holding the switch");
+
+    // Two quick taps stop it; what came in between them is not kept.
+    tap(BossRC5::Switch);
+    play(900.0, 0.2f, 0.2);
+    tap(BossRC5::Switch);
+    play(0.0, 0.0f, 0.5);
+    if (rc.getState() != State::Stopped || out.getMagnitude(4800, 4800) > 1.0e-6f)
+        return fail("double tap does not stop");
+    rc.reset(); // a transport reset keeps the phrase
+    tap(BossRC5::Switch);
+    play(0.0, 0.0f, 1.0);
+    if (std::abs(heard(300.0) - 0.2) > 0.01 || heard(900.0) > 0.005)
+        return fail("phrase lost after stopping");
+
+    // Off (or off the board): silent, stopped, phrase kept. Then clear.
+    rc.setBypassed(true);
+    play(0.0, 0.0f, 0.1);
+    play(0.0, 0.0f, 0.1);
+    if (rc.getState() != State::Stopped || out.getMagnitude(0, out.getNumSamples()) > 1.0e-6f)
+        return fail("keeps running while off");
+    rc.setBypassed(false);
+    tap(BossRC5::Clear);
+    play(0.0, 0.0f, 0.1);
+    if (rc.getState() != State::Empty || rc.getLoopSeconds() > 0.0f)
+        return fail("clear");
+
+    // With the drums on, the phrase closes on the bar: 120 BPM, 4/4 = 2 s, early and late.
+    rc.setParam(4, 1.0f);
+    for (const double seconds : { 1.9, 2.1 })
+    {
+        tap(BossRC5::Switch);
+        play(300.0, 0.2f, seconds);
+        tap(BossRC5::Switch);
+        play(0.0, 0.0f, 0.5);
+        if (rc.getState() != State::Playing || std::abs(rc.getLoopSeconds() - 2.0f) > 0.0001f)
+            return fail("bar length " + juce::String(rc.getLoopSeconds()));
+        tap(BossRC5::Clear);
+        play(0.0, 0.0f, 0.7);
+    }
+
+    std::cout << "[PASS] Looper (record, overdub, undo and redo, hold, double tap, clear, bar length)\n";
     return true;
 }
 
@@ -4773,6 +5036,8 @@ int main()
     allPassed &= testOutputLimiter();
     allPassed &= testHeaderLevelMeter();
     allPassed &= testHostRatesAndBlockSizes();
+    allPassed &= testExtraPedals();
+    allPassed &= testLooper();
     allPassed &= (testNamSampleRateConversion() == 1);
 
     return allPassed ? 0 : 1;
