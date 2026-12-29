@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ControlHelp.h"
+
 #include <array>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -41,6 +43,8 @@ public:
 
             attachments[i] = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
                 apvts, paramIds[i], s);
+            s.setTooltip(ControlHelp::tipFor(paramIds[i]));
+            s.getProperties().set("paramId", juce::String(paramIds[i]));
         }
     }
 
