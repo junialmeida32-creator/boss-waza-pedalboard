@@ -22,7 +22,9 @@
 #include "DSP/BossDM2w.h"
 #include "DSP/ModularPedalboard.h"
 #include "DSP/OutputLimiter.h"
+#include "DSP/ExtraPedalSpecs.h"
 #include "DSP/PedalID.h"
+#include "Presets/LoopMemories.h"
 #include "Presets/PresetManager.h"
 
 #include <array>
@@ -59,8 +61,7 @@ enum class PedalRoute : int
     SD1w      = 23,
     IR200     = 24,
     NAM       = 25,
-    AllChain  = 26,
-    NumPedals = 26
+    AllChain  = kRouteAllChain // pedals added later have routes after this one, see PedalID.h
 };
 } // namespace BossBD2Sim
 
@@ -175,6 +176,8 @@ public:
 
     /** Message thread: loads a .wav into the User IR cabinet and stores its path in the preset metadata. */
     bool loadUserCabIR(const juce::File& file);
+    [[nodiscard]] BossBD2Sim::DSP::BossRC5& getLooper() noexcept { return modularBoard.getLooper(); }
+    [[nodiscard]] BossBD2Sim::Presets::LoopMemories& getLoopMemories() noexcept { return loopMemories; }
     [[nodiscard]] juce::String getUserCabIRName() const { return modularBoard.getUserIRName(); }
 
     /** Message thread: loads a .nam neural capture file into the NAM stage. */
@@ -190,6 +193,7 @@ private:
     juce::AudioProcessorValueTreeState apvts;
     BossBD2Sim::Presets::PresetManager presetManager;
     BossBD2Sim::DSP::ModularPedalboard modularBoard;
+    BossBD2Sim::Presets::LoopMemories loopMemories;
     BossBD2Sim::DSP::BossTU3w* tu3wPedal = nullptr;
     BossBD2Sim::DSP::BossXS1*  xs1Pedal  = nullptr;
     BossBD2Sim::DSP::BossCP1X* cp1xPedal = nullptr;
@@ -263,6 +267,13 @@ private:
     std::atomic<float>* bypassParam           = nullptr;
     std::atomic<float>* wazaModeParam         = nullptr;
     std::atomic<float>* oversamplingModeParam = nullptr;
+
+    struct ExtraPedalParams
+    {
+        std::array<std::atomic<float>*, BossBD2Sim::kMaxExtraParams> values {};
+        std::atomic<float>* bypass = nullptr;
+    };
+    std::array<ExtraPedalParams, BossBD2Sim::kNumExtraPedals> extraParams {};
 
     std::atomic<float>* pedalRoutingParam = nullptr;
     std::atomic<float>* ce2wRateParam     = nullptr;

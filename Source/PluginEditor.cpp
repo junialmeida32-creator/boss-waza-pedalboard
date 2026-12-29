@@ -1,6 +1,7 @@
 #include "PluginEditor.h"
 #include "ResourcePaths.h"
 #include "StandaloneMuteBridge.h"
+#include "UI/ControlHelp.h"
 #include "UI/BossHandelFont.h"
 #include "UI/CaseTextures.h"
 
@@ -205,7 +206,8 @@ enum class PedalVisualType
     OD1,
     SD1,
     SD1w,
-    IR200
+    IR200,
+    Extra // drawn from ExtraPedalSpec
 };
 
 struct ChassisTheme
@@ -217,14 +219,16 @@ struct ChassisTheme
     juce::Colour upperBot;
     juce::Colour silkscreen;
     PedalVisualType type;
+    const BossBD2Sim::ExtraPedalSpec* extra = nullptr;
 };
 
 juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
 {
     constexpr int w       = 440;
     constexpr int h       = 764;
-    constexpr float scale = 3.0f;
-    constexpr float yOff  = 22.0f;
+    // The table-driven pedals are many: 2x is still sharper than the largest size on screen.
+    const float scale    = theme.extra != nullptr ? 2.0f : 3.0f;
+    constexpr float yOff = 22.0f;
 
     juce::Image img(juce::Image::ARGB, static_cast<int>(w * scale), static_cast<int>(h * scale), true);
     juce::Graphics g(img);
@@ -306,7 +310,11 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
     };
 
     // 5. Iconic flat-vector trapezoidal ridged thumbscrew at bottom center (inside card bottom!)
-    auto drawThumbscrew = [&](bool /*silver*/)
+    // The X series has a bright one, to go with its chrome plate.
+    const bool chromeSeries = theme.type == PedalVisualType::CP1X || theme.type == PedalVisualType::BC1X
+                              || theme.type == PedalVisualType::NS1X || theme.type == PedalVisualType::BB1X
+                              || (theme.extra != nullptr && theme.extra->plate == BossBD2Sim::kChromePlate);
+    auto drawThumbscrew = [&](bool)
     {
         const float topY = 684.0f + yOff;
         const float botY = 708.0f + yOff;
@@ -317,11 +325,20 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         trap.lineTo(200.0f, botY);
         trap.closeSubPath();
 
-        g.setColour(juce::Colour(0xff484a4e));
+        if (chromeSeries)
+        {
+            juce::ColourGradient steel(juce::Colour(0xfff6f8fa), 195.0f, topY, juce::Colour(0xffb4bac1), 245.0f, botY, false);
+            steel.addColour(0.45, juce::Colour(0xffd9dde2));
+            g.setGradientFill(steel);
+        }
+        else
+        {
+            g.setColour(juce::Colour(0xff484a4e));
+        }
         g.fillPath(trap);
 
         // Clean parallel vertical knurl ridges
-        g.setColour(juce::Colour(0xff2c2e32));
+        g.setColour(chromeSeries ? juce::Colour(0xff8b929a) : juce::Colour(0xff2c2e32));
         for (int r = 0; r < 8; ++r)
         {
             const float t  = (static_cast<float>(r) + 0.5f) / 8.0f;
@@ -329,7 +346,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
             const float xB = 203.0f + t * 34.0f;
             g.drawLine(xT, topY + 2.5f, xB, botY - 2.5f, 1.8f);
         }
-        g.setColour(juce::Colour(0xff2a2c30));
+        g.setColour(chromeSeries ? juce::Colour(0xff767d85) : juce::Colour(0xff2a2c30));
         g.strokePath(trap, juce::PathStrokeType(1.1f));
     };
 
@@ -379,6 +396,13 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         drawSideJack(388.0f, 326.0f + yOff, false, true);
         drawThumbscrew(false);
     }
+    else if (theme.extra != nullptr && theme.extra->stereoOut)
+    {
+        drawSideJack(52.0f,  322.0f + yOff, true, true);
+        drawSideJack(52.0f,  356.0f + yOff, true, true);
+        drawSideJack(388.0f, 328.0f + yOff, false, true);
+        drawThumbscrew(false);
+    }
     else
     {
         drawSideJack(52.0f,  328.0f + yOff, true, true);
@@ -389,7 +413,8 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
     // Silkscreen Graphics (crisp Helvetica Neue Bold CHECK label with generous breathing room above LED)
     g.setColour(theme.silkscreen);
     g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 12.0f, juce::Font::bold)));
-    g.drawFittedText("INDICADOR", 180, 60 + static_cast<int>(yOff), 80, 14, juce::Justification::centred, 1, 0.5f);
+    if (theme.type != PedalVisualType::OC2 && theme.type != PedalVisualType::CEB3) // these print their own, with no plate over this one
+        g.drawFittedText("INDICADOR", 180, 60 + static_cast<int>(yOff), 80, 14, juce::Justification::centred, 1, 0.5f);
 
     if (theme.type == PedalVisualType::TU3w)
     {
@@ -572,13 +597,10 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
     }
     else if (theme.type == PedalVisualType::CP1X)
     {
-        // Clean flat-vector matte dark control plate (exact Pinterest CS-3 aesthetic!)
-        const juce::Rectangle<float> chromePlate(66.0f, 58.0f + yOff, 308.0f, 224.0f);
-        g.setColour(juce::Colour(0xff2b2d30));
-        g.fillRoundedRectangle(chromePlate, 8.0f);
+        // Mirror-chrome control plate, as on the whole X series
+        BossBD2Sim::UI::drawChromePlate(g, { 66.0f, 58.0f + yOff, 308.0f, 224.0f });
 
-        // Crisp white silkscreen on dark plate (exact match to Pinterest CS-3!)
-        const juce::Colour plateInk(0xfff5f8fc);
+        const juce::Colour plateInk(0xff101418);
         g.setColour(plateInk);
         g.setFont(juce::Font(juce::FontOptions("Helvetica Neue", 11.5f, juce::Font::bold)));
         g.drawFittedText("INDICADOR", 180, 61 + static_cast<int>(yOff), 80, 13, juce::Justification::centred, 1, 0.5f);
@@ -1098,10 +1120,8 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
     }
     else if (theme.type == PedalVisualType::BC1X)
     {
-        // Clean flat-vector silver control plate
-        const juce::Rectangle<float> chromePlate(66.0f, 58.0f + yOff, 308.0f, 224.0f);
-        g.setColour(juce::Colour(0xffd4d7dc));
-        g.fillRoundedRectangle(chromePlate, 8.0f);
+        // Mirror-chrome control plate, as on the whole X series
+        BossBD2Sim::UI::drawChromePlate(g, { 66.0f, 58.0f + yOff, 308.0f, 224.0f });
 
         const juce::Colour plateInk(0xff101418);
         g.setColour(plateInk);
@@ -1155,10 +1175,8 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
     }
     else if (theme.type == PedalVisualType::NS1X)
     {
-        // Clean flat-vector silver control plate
-        const juce::Rectangle<float> chromePlate(66.0f, 58.0f + yOff, 308.0f, 224.0f);
-        g.setColour(juce::Colour(0xffd4d7dc));
-        g.fillRoundedRectangle(chromePlate, 8.0f);
+        // Mirror-chrome control plate, as on the whole X series
+        BossBD2Sim::UI::drawChromePlate(g, { 66.0f, 58.0f + yOff, 308.0f, 224.0f });
 
         const juce::Colour plateInk(0xff101418);
         g.setColour(plateInk);
@@ -1169,7 +1187,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         g.setFont(juce::Font(juce::FontOptions(10.2f).withStyle("Bold")));
         g.drawFittedText("AMORTECER",      70,  102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.5f);
         g.drawFittedText("LIMIAR", 143, 102 + static_cast<int>(yOff), 78, 14, juce::Justification::centred, 1, 0.5f);
-        g.drawFittedText("DECAIMENTO",     234, 102 + static_cast<int>(yOff), 50, 14, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("DECAIMENTO",     226, 102 + static_cast<int>(yOff), 62, 14, juce::Justification::centred, 1, 0.5f);
 
         for (float kx : { 104.5f, 181.5f, 258.5f })
         {
@@ -1188,7 +1206,7 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
             const float my = 154.0f + yOff;
             g.setFont(juce::Font(juce::FontOptions(7.6f).withStyle("Bold")));
             g.drawText("GATE",      300, 86 + static_cast<int>(yOff), 64, 10, juce::Justification::centred, false);
-            g.drawFittedText(juce::String::fromUTF8("REDUÇÃO"), 268, 102 + static_cast<int>(yOff), 56, 10, juce::Justification::centredLeft, 1, 0.5f);
+            g.drawFittedText(juce::String::fromUTF8("REDUÇÃO"), 280, 88 + static_cast<int>(yOff), 56, 10, juce::Justification::centredLeft, 1, 0.5f);
             g.drawFittedText("MUDO",      344, 102 + static_cast<int>(yOff), 30, 10, juce::Justification::centredRight, 1, 0.5f);
 
             // Thin stair-step pointer lines to 3 positions
@@ -1230,13 +1248,8 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
     }
     else if (theme.type == PedalVisualType::BB1X)
     {
-        // Clean flat-vector silver control plate
-        const juce::Rectangle<float> chromePlate(66.0f, 58.0f + yOff, 308.0f, 224.0f);
-        g.setColour(juce::Colour(0xffd4d7dc));
-        g.fillRoundedRectangle(chromePlate, 8.0f);
-        g.setColour(juce::Colour(0xff2c7be5));
-        g.fillRoundedRectangle(chromePlate.getX() + 14.0f, chromePlate.getBottom() - 6.0f,
-                               chromePlate.getWidth() - 28.0f, 2.5f, 1.2f);
+        // Mirror-chrome control plate, as on the whole X series
+        BossBD2Sim::UI::drawChromePlate(g, { 66.0f, 58.0f + yOff, 308.0f, 224.0f });
 
         const juce::Colour plateInk(0xff101318);
         g.setColour(plateInk);
@@ -1244,10 +1257,11 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         g.drawFittedText("INDICADOR", 180, 63 + static_cast<int>(yOff), 80, 12, juce::Justification::centred, 1, 0.5f);
 
         // 1st knob concentric LEVEL/BLEND, followed by LOW, HIGH, DRIVE
-        g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
+        g.setFont(juce::Font(juce::FontOptions(8.0f).withStyle("Bold")));
         g.drawFittedText("VOLUME", 64,  102 + static_cast<int>(yOff), 36, 14, juce::Justification::centredRight, 1, 0.5f);
         drawConcentricKnobLegendIcon(g, 104.5f, 109.0f + yOff, plateInk);
         g.drawFittedText("MISTURA", 111, 102 + static_cast<int>(yOff), 38, 14, juce::Justification::centredLeft, 1, 0.5f);
+        g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
         g.drawFittedText("GRAVES",   147, 102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.5f);
         g.drawFittedText("AGUDOS",  224, 102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.5f);
         g.drawFittedText("DRIVE", 301, 102 + static_cast<int>(yOff), 70, 14, juce::Justification::centred, 1, 0.88f);
@@ -1276,6 +1290,99 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
 
         drawBossGeometricText(g, "Drive de Baixo", 74.0f, 355.0f + yOff, 29.0f, 4.4f, theme.silkscreen, juce::Justification::centred, 292.0f);
         drawBossGeometricText(g, "J-DRB",       74.0f, 398.0f + yOff, 19.5f, 3.2f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
+    }
+    else if (theme.extra != nullptr && theme.extra->shape == BossBD2Sim::ExtraBody::Looper)
+    {
+        // J-LP: black panel on top, then the red strip with the jacks' labels and the name.
+        BossBD2Sim::UI::drawLooperPanel(g);
+        g.setColour(theme.silkscreen);
+        g.setFont(juce::Font(juce::FontOptions(13.0f).withStyle("Bold")));
+        auto channel = [&g, &theme](const char* letter, float x, float y)
+        {
+            g.fillRoundedRectangle(x, y - 7.5f, 15.0f, 15.0f, 2.0f);
+            g.setColour(theme.midBody);
+            g.drawText(letter, juce::Rectangle<float>(x, y - 7.5f, 15.0f, 15.0f), juce::Justification::centred, false);
+            g.setColour(theme.silkscreen);
+        };
+        for (int side = 0; side < 2; ++side)
+        {
+            const float y = 316.0f + 25.0f * static_cast<float>(side) + yOff;
+            const auto* letter = side == 0 ? "A" : "B";
+            drawRoundedLeftArrow(g, 60.0f, 77.0f, y);
+            g.drawFittedText(juce::String::fromUTF8("SAÍDA"), 84, static_cast<int>(y) - 7, 44, 15, juce::Justification::centredLeft, 1, 0.6f);
+            channel(letter, 131.0f, y);
+            g.drawFittedText("ENTRADA", 274, static_cast<int>(y) - 7, 66, 15, juce::Justification::centredRight, 1, 0.6f);
+            channel(letter, 344.0f, y);
+            drawRoundedLeftArrow(g, 364.0f, 381.0f, y);
+        }
+        g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
+        g.drawFittedText("LIGADO", 180, 308 + static_cast<int>(yOff), 80, 12, juce::Justification::centred, 1, 0.6f);
+        BossBD2Sim::UI::HandelFont::drawText(g, juce::String::fromUTF8(theme.extra->fullName), 62.0f, 362.0f + yOff, 31.0f, theme.silkscreen, juce::Justification::centred, 316.0f);
+        g.setColour(theme.silkscreen);
+        g.setFont(juce::Font(juce::FontOptions(11.5f).withStyle("Bold")));
+        g.drawFittedText("PARAR: PISE DUAS VEZES", 58, 409 + static_cast<int>(yOff), 170, 14, juce::Justification::centredLeft, 1, 0.7f);
+        BossBD2Sim::UI::HandelFont::drawText(g, "J-LP", 74.0f, 404.0f + yOff, 19.0f, theme.silkscreen, juce::Justification::centredRight, 308.0f);
+    }
+    else if (theme.extra != nullptr)
+    {
+        const auto& spec = *theme.extra;
+        const juce::Colour plateInk(BossBD2Sim::UI::ExtraPedalView::plateInk(spec));
+        const juce::Rectangle<float> plate(66.0f, 58.0f + yOff, 308.0f, 224.0f);
+        if (spec.plate == BossBD2Sim::kChromePlate)
+            BossBD2Sim::UI::drawChromePlate(g, plate);
+        else
+        {
+            g.setColour(spec.plate != 0u ? juce::Colour(spec.plate) : flatBody);
+            g.fillRoundedRectangle(plate, 8.0f);
+        }
+
+        g.setColour(plateInk);
+        g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
+        g.drawFittedText("INDICADOR", 180, 60 + static_cast<int>(yOff), 80, 12, juce::Justification::centred, 1, 0.5f);
+        g.setFont(juce::Font(juce::FontOptions(10.8f).withStyle("Bold")));
+        for (int i = 0; i < spec.numParams; ++i)
+        {
+            const auto& q = spec.params[static_cast<std::size_t>(i)];
+            if (q.size <= 0.0f)
+                continue;
+            const juce::Point<float> c(q.x + q.size * 0.5f, q.y + q.size * 0.5f + yOff);
+            const float w = q.size > 80.0f ? 116.0f : q.size > 65.0f ? 75.0f : 96.0f;
+            g.drawFittedText(juce::String::fromUTF8(q.label),
+                             juce::Rectangle<float>(c.x - w * 0.5f, q.y + yOff - 17.0f, w, 13.0f).toNearestInt(),
+                             juce::Justification::centred, 1, 0.5f);
+            for (float angle : { -2.35619f, 2.35619f })
+            {
+                const float r = q.size * 0.5f + 2.5f;
+                g.fillEllipse(c.x + std::sin(angle) * r - 2.0f, c.y - std::cos(angle) * r - 2.0f, 4.0f, 4.0f);
+            }
+        }
+
+        g.setColour(theme.silkscreen);
+        g.setFont(juce::Font(juce::FontOptions(12.0f).withStyle("Bold")));
+        const float outY = spec.stereoOut ? 322.0f : 328.0f;
+        drawRoundedLeftArrow(g, 66.0f, 83.0f, outY + 1.0f + yOff);
+        g.drawFittedText(juce::String::fromUTF8(spec.stereoOut ? "SAÍDA E" : "SAÍDA"), 87, static_cast<int>(outY - 6.0f + yOff), 60, 14, juce::Justification::centredLeft, 1, 0.5f);
+        if (spec.stereoOut)
+        {
+            drawRoundedLeftArrow(g, 66.0f, 83.0f, 344.0f + yOff);
+            g.drawFittedText(juce::String::fromUTF8("SAÍDA D"), 87, 337 + static_cast<int>(yOff), 60, 14, juce::Justification::centredLeft, 1, 0.5f);
+        }
+        g.drawFittedText("ENTRADA", 296, 322 + static_cast<int>(yOff), 52, 14, juce::Justification::centredRight, 1, 0.5f);
+        drawRoundedLeftArrow(g, 354.0f, 371.0f, 329.0f + yOff);
+
+        const auto line1 = juce::String::fromUTF8(spec.nameLine1), line2 = juce::String::fromUTF8(spec.nameLine2);
+        if (line2.isEmpty())
+        {
+            BossBD2Sim::UI::HandelFont::drawText(g, line1, 74.0f, 354.0f + yOff, line1.length() > 11 ? 30.0f : 34.0f, theme.silkscreen, juce::Justification::centred, 292.0f);
+        }
+        else
+        {
+            const float y1 = spec.stereoOut ? 364.0f : 356.0f; // below the second output's label
+            BossBD2Sim::UI::HandelFont::drawText(g, line1, 76.0f, y1 + yOff, 21.0f, theme.silkscreen, juce::Justification::centredLeft, 288.0f);
+            BossBD2Sim::UI::HandelFont::drawText(g, line2, 100.0f, y1 + 23.0f + yOff, 21.0f, theme.silkscreen, juce::Justification::centredLeft, 264.0f);
+        }
+        BossBD2Sim::UI::HandelFont::drawText(g, BossBD2Sim::getPedalMetadata(spec.id)->shortName, 74.0f, 404.0f + yOff, 18.0f,
+                                             theme.silkscreen, juce::Justification::centredRight, 290.0f);
     }
     else if (theme.type == PedalVisualType::OC2)
     {
@@ -1939,14 +2046,16 @@ void drawReadoutPill(juce::Graphics& g, float cx, float y, const juce::String& t
     if (text.isEmpty())
         return;
 
-    const juce::Rectangle<float> pillRect(cx - 64.0f, y, 128.0f, 17.0f);
+    const juce::Font font(juce::FontOptions(10.5f).withStyle("Bold"));
+    const float w = std::max(128.0f, juce::GlyphArrangement::getStringWidth(font, text) + 24.0f);
+    const juce::Rectangle<float> pillRect(cx - w * 0.5f, y, w, 17.0f);
     g.setColour(juce::Colour(0xd9061224));
     g.fillRoundedRectangle(pillRect, 8.5f);
     g.setColour(borderCol.withAlpha(0.55f));
     g.drawRoundedRectangle(pillRect, 8.5f, 1.0f);
 
     g.setColour(juce::Colours::white);
-    g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
+    g.setFont(font);
     g.drawText(text, pillRect.toNearestInt(), juce::Justification::centred, false);
 }
 
@@ -1970,6 +2079,8 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     setLookAndFeel(&lookAndFeel);
     // Menus take the default look, not their target's: make it ours so they match.
     juce::LookAndFeel::setDefaultLookAndFeel(&lookAndFeel);
+    tooltipWindow.valueFor = [this](const juce::String& id) { return currentValueText(id); };
+    tooltipWindow.tipsEnabled = loadTipsEnabled();
 
     // --- Top Header: Row 1 (36 px) ---
     styleUtilityButton(routeChainBtn, juce::Colour(0xff2c6f4a), juce::Colours::white);
@@ -1983,7 +2094,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     styleUtilityButton(libraryToggleBtn, juce::Colour(0xff1e3754), juce::Colour(0xffd2e8ff));
     styleUtilityButton(settingsBtn);
     settingsBtn.getProperties().set("dropdownArrow", true);
-    settingsBtn.setTooltip(juce::String::fromUTF8 ("Oversampling, posição do J-VT, silenciar a entrada, controles avançados e zerar a pedaleira."));
+    settingsBtn.setTooltip(juce::String::fromUTF8("AJUSTES\nOversampling, posição do J-VT, silenciar a entrada, controles avançados e zerar a pedaleira."));
     settingsBtn.onClick = [this] { showSettingsMenu(); };
     addAndMakeVisible(settingsBtn);
 
@@ -2009,6 +2120,18 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
                 const int n = BossBD2Sim::DSP::BossIR200::kNumFactoryMemories;
                 applyIr200Memory((ir200MemoryIndex + (action == 4 ? 1 : n - 1)) % n);
             }
+        }
+        else if (id == P::RC5)
+        {
+            auto& view = looperView();
+            if (action == 4)
+            {
+                view.getLoopPanel()->showMenu(source);
+                return;
+            }
+            const auto b = static_cast<BossBD2Sim::DSP::BossRC5::Button>(juce::jlimit(0, 3, action));
+            view.press(b, true);
+            view.press(b, false);
         }
         else if (id == P::NAM)
         {
@@ -2087,14 +2210,10 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
 
     topBypassBtn.onClick = [this]
     {
-        static constexpr const char* kBypassParamIds[static_cast<int>(BossBD2Sim::PedalRoute::NumPedals)] = {
-            "tu3wBypass", "xs1_bypass", "cp1xBypass", "mo2_bypass", "bp1wBypass",
-            "bypass", "px1_bypass", "ce2wBypass", "dc2w_bypass", "rt2_bypass", "dm2wBypass", "rv6_bypass", "ac2_bypass",
-            "bc1x_bypass", "bb1x_bypass", "oc2_bypass", "geb7_bypass", "ceb3_bypass", "ns1x_bypass", "ge7_bypass", "ir2_bypass",
-            "od1_bypass", "sd1_bypass", "sd1w_bypass", "ir200_bypass"
-        };
-        const int r = juce::jlimit(0, static_cast<int>(BossBD2Sim::PedalRoute::NumPedals) - 1, lastRoutingMode);
-        if (auto* param = audioProcessor.getAPVTS().getParameter(kBypassParamIds[r]))
+        const auto* meta = BossBD2Sim::getPedalMetadata(BossBD2Sim::routeIndexToPedalID(lastRoutingMode));
+        if (meta == nullptr)
+            return;
+        if (auto* param = audioProcessor.getAPVTS().getParameter(meta->bypassParamId))
         {
             const bool next = param->getValue() < 0.5f;
             param->setValueNotifyingHost(next ? 1.0f : 0.0f);
@@ -2315,35 +2434,49 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     addAndMakeVisible(libraryToggleBtn);
 
     // Concise, descriptive tooltips for all top header & Pro Edit controls
-    routeChainBtn.setTooltip(juce::String::fromUTF8 ("Mostra os 8 pedais da pedaleira na ordem do sinal."));
-    ampViewBtn.setTooltip(juce::String::fromUTF8 ("Abre o painel de amplificadores, gabinetes, IRs e NAM."));
-    pedalPrevBtn.setTooltip(juce::String::fromUTF8 ("Seleciona o pedal anterior para visualização solo."));
-    pedalSelectBtn.setTooltip(juce::String::fromUTF8 ("Escolhe um dos pedais da pedaleira para ver e editar sozinho."));
-    pedalNextBtn.setTooltip(juce::String::fromUTF8 ("Seleciona o próximo pedal para visualização solo."));
-    proEditToggleBtn.setTooltip(juce::String::fromUTF8 ("Mostra ou oculta controles extras (estéreo, sincronia de tempo e amp)."));
-    proEditStereoBtn.setTooltip(juce::String::fromUTF8 ("Alterna o processamento de saída entre estéreo e mono."));
-    proEditSyncBtn.setTooltip(juce::String::fromUTF8 ("Sincroniza delays e modulações com o BPM do projeto."));
-    proEditSubdivBtn.setTooltip(juce::String::fromUTF8 ("Define a figura rítmica (1/4, 1/8 etc.) da sincronia de tempo."));
-    proEditAmpBtn.setTooltip(juce::String::fromUTF8 ("Atalho direto para a tela de amplificadores e gabinetes."));
-    px1PositionBtn.setTooltip(juce::String::fromUTF8 ("Alterna o J-VT entre Pré (antes do drive) e Pós (depois)."));
-    oversamplingBtn.setTooltip(juce::String::fromUTF8 ("Aumenta a taxa interna (4x = mais fiel e menos aliasing; 1x = menor uso de CPU)."));
-    muteLoopbackBtn.setTooltip(juce::String::fromUTF8 ("Silencia a entrada para evitar microfonia."));
-    libraryToggleBtn.setTooltip(juce::String::fromUTF8 ("Abre a biblioteca para adicionar ou trocar pedais nos 8 slots."));
-    presetPrevBtn.setTooltip(juce::String::fromUTF8 ("Carrega o preset anterior da lista."));
-    presetNameBtn.setTooltip(juce::String::fromUTF8 ("Abre o menu de presets de fábrica e do usuário."));
-    presetNextBtn.setTooltip(juce::String::fromUTF8 ("Carrega o próximo preset da lista."));
-    presetSaveBtn.setTooltip(juce::String::fromUTF8 ("Salva as configurações atuais como um novo preset."));
-    presetMenuBtn.setTooltip(juce::String::fromUTF8 ("Mais opções de preset (salvar como, voltar ao salvo, apagar, abrir a pasta)."));
-    cleanResetBtn.setTooltip(juce::String::fromUTF8 ("Desliga todos os pedais, amp, caixa e NAM e limpa delays e reverbs na hora."));
-    updateAvailableBtn.setTooltip(juce::String::fromUTF8 ("Clique para abrir a página de download."));
-    ampTogglePillBtn.setTooltip(juce::String::fromUTF8 ("Liga ou desliga o estágio de amplificador."));
-    cabTogglePillBtn.setTooltip(juce::String::fromUTF8 ("Liga ou desliga a caixa, ou troca o IR (resposta de impulso)."));
-    fxLoopPillBtn.setTooltip(juce::String::fromUTF8 ("Alterna os efeitos (modulação, delay, reverb) entre antes e depois do amp."));
-    topBypassBtn.setTooltip(juce::String::fromUTF8 ("Liga ou desliga o pedal que está na tela."));
-    outputGainSlider.setTooltip(juce::String::fromUTF8 ("Ajusta o volume final de saída da pedaleira."));
-    trimDownBtn.setTooltip(juce::String::fromUTF8 ("Reduz o ganho de entrada em passos."));
-    inputTrimSlider.setTooltip(juce::String::fromUTF8 ("Ajusta o nível do sinal da guitarra antes do primeiro pedal."));
-    trimUpBtn.setTooltip(juce::String::fromUTF8 ("Aumenta o ganho de entrada em passos."));
+    routeChainBtn.setTooltip(juce::String::fromUTF8("PEDALEIRA\nMostra os 8 pedais da pedaleira na ordem do sinal."));
+    ampViewBtn.setTooltip(juce::String::fromUTF8("AMPS\nAbre o painel de amplificadores, gabinetes, IRs e NAM."));
+    pedalPrevBtn.setTooltip(juce::String::fromUTF8("PEDAL ANTERIOR\nSeleciona o pedal anterior para visualização solo."));
+    pedalSelectBtn.setTooltip(juce::String::fromUTF8("VER UM PEDAL\nEscolhe um dos pedais da pedaleira para ver e editar sozinho."));
+    pedalNextBtn.setTooltip(juce::String::fromUTF8("PRÓXIMO PEDAL\nSeleciona o próximo pedal para visualização solo."));
+    proEditToggleBtn.setTooltip(juce::String::fromUTF8("CONTROLES AVANÇADOS\nMostra ou oculta controles extras (estéreo, sincronia de tempo e amp)."));
+    proEditStereoBtn.setTooltip(juce::String::fromUTF8("ESTÉREO / MONO\nAlterna o processamento de saída entre estéreo e mono."));
+    proEditSyncBtn.setTooltip(juce::String::fromUTF8("SINCRONIA\nSincroniza delays e modulações com o BPM do projeto."));
+    proEditSubdivBtn.setTooltip(juce::String::fromUTF8("FIGURA RÍTMICA\nDefine a figura rítmica (1/4, 1/8 etc.) da sincronia de tempo."));
+    proEditAmpBtn.setTooltip(juce::String::fromUTF8("AMP\nAtalho direto para a tela de amplificadores e gabinetes."));
+    px1PositionBtn.setTooltip(juce::String::fromUTF8("POSIÇÃO DO J-VT\nAlterna o J-VT entre Pré (antes do drive) e Pós (depois)."));
+    oversamplingBtn.setTooltip(juce::String::fromUTF8("OVERSAMPLING\nAumenta a taxa interna (4x = mais fiel e menos aliasing; 1x = menor uso de CPU)."));
+    muteLoopbackBtn.setTooltip(juce::String::fromUTF8("SILENCIAR ENTRADA\nSilencia a entrada para evitar microfonia."));
+    infoBtn.setClickingTogglesState(true);
+    infoBtn.setToggleState(tooltipWindow.tipsEnabled, juce::dontSendNotification);
+    infoBtn.setTooltip(juce::String::fromUTF8("DICAS\nLiga ou desliga estas explicações ao passar o mouse. A escolha fica salva."));
+    infoBtn.setWantsKeyboardFocus(false);
+    infoBtn.onClick = [this]
+    {
+        tooltipWindow.tipsEnabled = infoBtn.getToggleState();
+        if (!tooltipWindow.tipsEnabled)
+            tooltipWindow.hideTip();
+        saveTipsEnabled(tooltipWindow.tipsEnabled);
+        styleInfoButton();
+    };
+    styleInfoButton();
+    addAndMakeVisible(infoBtn);
+    libraryToggleBtn.setTooltip(juce::String::fromUTF8("+ PEDAIS\nAbre a biblioteca para adicionar ou trocar pedais nos 8 slots."));
+    presetPrevBtn.setTooltip(juce::String::fromUTF8("PRESET ANTERIOR\nCarrega o preset anterior da lista."));
+    presetNameBtn.setTooltip(juce::String::fromUTF8("PRESETS\nAbre o menu de presets de fábrica e do usuário."));
+    presetNextBtn.setTooltip(juce::String::fromUTF8("PRÓXIMO PRESET\nCarrega o próximo preset da lista."));
+    presetSaveBtn.setTooltip(juce::String::fromUTF8("SALVAR\nSalva as configurações atuais como um novo preset."));
+    presetMenuBtn.setTooltip(juce::String::fromUTF8("MAIS OPÇÕES\nMais opções de preset (salvar como, voltar ao salvo, apagar, abrir a pasta)."));
+    cleanResetBtn.setTooltip(juce::String::fromUTF8("ZERAR PEDALEIRA\nDesliga todos os pedais, amp, caixa e NAM e limpa delays e reverbs na hora."));
+    updateAvailableBtn.setTooltip(juce::String::fromUTF8("ATUALIZAÇÃO\nClique para abrir a página de download."));
+    ampTogglePillBtn.setTooltip(juce::String::fromUTF8("AMP\nLiga ou desliga o estágio de amplificador."));
+    cabTogglePillBtn.setTooltip(juce::String::fromUTF8("CAIXA\nLiga ou desliga a caixa, ou troca o IR (resposta de impulso)."));
+    fxLoopPillBtn.setTooltip(juce::String::fromUTF8("LOOP DE EFEITOS\nAlterna os efeitos (modulação, delay, reverb) entre antes e depois do amp."));
+    topBypassBtn.setTooltip(juce::String::fromUTF8("LIGA / DESLIGA\nLiga ou desliga o pedal que está na tela."));
+    outputGainSlider.setTooltip(juce::String::fromUTF8("SAÍDA\nAjusta o volume final de saída da pedaleira."));
+    trimDownBtn.setTooltip(juce::String::fromUTF8("ENTRADA −\nReduz o ganho de entrada em passos."));
+    inputTrimSlider.setTooltip(juce::String::fromUTF8("ENTRADA\nAjusta o nível do sinal da guitarra antes do primeiro pedal."));
+    trimUpBtn.setTooltip(juce::String::fromUTF8("ENTRADA +\nAumenta o ganho de entrada em passos."));
     addChildComponent(muteLoopbackBtn);
     muteLoopbackBtn.setVisible(false); // moved into the AJUSTES menu
     {
@@ -2756,7 +2889,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     };
 
     // --- TU-3W Controls ---
-    tu3wStreamBtn.setTooltip(juce::String::fromUTF8("Alterna fluxo/cents (segure 1 s para brilho alto) / baixa a referência"));
+    tu3wStreamBtn.setTooltip(juce::String::fromUTF8("J-AF · BOTÃO ESQUERDO\nAlterna fluxo/cents (segure 1 s para brilho alto) / baixa a referência."));
     tu3wStreamBtn.onClick = [this]
     {
         if (tu3wPitchCalibFrames > 0)
@@ -2787,7 +2920,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         repaint();
     };
 
-    tu3wModeBtn.setTooltip(juce::String::fromUTF8("Modo (cromático / guitarra / baixo e bemóis) / sobe a referência"));
+    tu3wModeBtn.setTooltip(juce::String::fromUTF8("J-AF · MODO\nModo (cromático / guitarra / baixo e bemóis) / sobe a referência."));
     tu3wModeBtn.onClick = [this]
     {
         if (tu3wPitchCalibFrames > 0)
@@ -2812,7 +2945,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         }
     };
 
-    tu3wPitchBtn.setTooltip(juce::String::fromUTF8("Calibração da referência (Lá4 = 436 a 445 Hz)"));
+    tu3wPitchBtn.setTooltip(juce::String::fromUTF8("J-AF · REFERÊNCIA\nCalibração da referência (Lá4 = 436 a 445 Hz)."));
     tu3wPitchBtn.setAlpha(0.0f);
     tu3wPitchBtn.onClick = [this]
     {
@@ -3380,152 +3513,161 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     namPedalFootswitchButton.setTooltip(juce::String::fromUTF8 ("Liga ou desliga o pedal J-NAM (Neural Amp Modeler)."));
     addAndMakeVisible(namPedalFootswitchButton);
 
+    for (std::size_t i = 0; i < extraViews.size(); ++i)
+    {
+        extraViews[i] = std::make_unique<BossBD2Sim::UI::ExtraPedalView>(
+            audioProcessor.getAPVTS(), BossBD2Sim::kExtraPedals[i], lookAndFeel, audioProcessor.getLooper(), audioProcessor.getLoopMemories(),
+            [this](juce::Component& c, const juce::String& id) { tagControl(c, id); },
+            [this](juce::Slider& s, double def) { configureKnob(s, def); });
+        addChildComponent(*extraViews[i]);
+    }
+
     auto& apvts = audioProcessor.getAPVTS();
-    tu3wBypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "tu3wBypass", tu3wFootswitchButton);
+    tu3wBypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "tu3wBypass", tu3wFootswitchButton); tagControl(tu3wFootswitchButton, "tu3wBypass");
 
-    xs1BalanceAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "xs1_balance", xs1BalanceSlider);
-    xs1ShiftAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "xs1_shift", xs1ShiftSlider);
-    xs1SwitchModeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "xs1_switch_mode", xs1SwitchModeSwitch);
-    xs1BypassAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "xs1_bypass", xs1FootswitchButton);
+    xs1BalanceAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "xs1_balance", xs1BalanceSlider); tagControl(xs1BalanceSlider, "xs1_balance");
+    xs1ShiftAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "xs1_shift", xs1ShiftSlider); tagControl(xs1ShiftSlider, "xs1_shift");
+    xs1SwitchModeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "xs1_switch_mode", xs1SwitchModeSwitch); tagControl(xs1SwitchModeSwitch, "xs1_switch_mode");
+    xs1BypassAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "xs1_bypass", xs1FootswitchButton); tagControl(xs1FootswitchButton, "xs1_bypass");
 
-    cp1xLevelAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "cp1xLevel", cp1xLevelSlider);
-    cp1xAttackAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "cp1xAttack", cp1xAttackSlider);
-    cp1xRatioAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "cp1xRatio", cp1xRatioSlider);
-    cp1xCompAttachment   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "cp1xComp", cp1xCompSlider);
-    cp1xBypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "cp1xBypass", cp1xFootswitchButton);
+    cp1xLevelAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "cp1xLevel", cp1xLevelSlider); tagControl(cp1xLevelSlider, "cp1xLevel");
+    cp1xAttackAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "cp1xAttack", cp1xAttackSlider); tagControl(cp1xAttackSlider, "cp1xAttack");
+    cp1xRatioAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "cp1xRatio", cp1xRatioSlider); tagControl(cp1xRatioSlider, "cp1xRatio");
+    cp1xCompAttachment   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "cp1xComp", cp1xCompSlider); tagControl(cp1xCompSlider, "cp1xComp");
+    cp1xBypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "cp1xBypass", cp1xFootswitchButton); tagControl(cp1xFootswitchButton, "cp1xBypass");
 
-    bp1wLevelAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "bp1wLevel", bp1wLevelSlider);
-    bp1wGainAttachment   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "bp1wGain", bp1wGainSlider);
-    bp1wBypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "bp1wBypass", bp1wFootswitchButton);
+    bp1wLevelAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "bp1wLevel", bp1wLevelSlider); tagControl(bp1wLevelSlider, "bp1wLevel");
+    bp1wGainAttachment   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "bp1wGain", bp1wGainSlider); tagControl(bp1wGainSlider, "bp1wGain");
+    bp1wBypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "bp1wBypass", bp1wFootswitchButton); tagControl(bp1wFootswitchButton, "bp1wBypass");
 
-    levelAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "level", levelSlider);
-    gainAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "gain", gainSlider);
-    toneAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "tone", toneSlider);
-    inputTrimAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "inputTrim", inputTrimSlider);
-    outputGainAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "outputGain", outputGainSlider);
-    wazaModeAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "wazaMode", wazaSwitch);
-    bypassAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "bypass", footswitchButton);
+    levelAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "level", levelSlider); tagControl(levelSlider, "level");
+    gainAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "gain", gainSlider); tagControl(gainSlider, "gain");
+    toneAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "tone", toneSlider); tagControl(toneSlider, "tone");
+    inputTrimAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "inputTrim", inputTrimSlider); tagControl(inputTrimSlider, "inputTrim");
+    outputGainAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "outputGain", outputGainSlider); tagControl(outputGainSlider, "outputGain");
+    wazaModeAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "wazaMode", wazaSwitch); tagControl(wazaSwitch, "wazaMode");
+    bypassAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "bypass", footswitchButton); tagControl(footswitchButton, "bypass");
 
-    px1P1Attachment     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "px1_p1", px1P1Slider);
-    px1P2Attachment     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "px1_p2", px1P2Slider);
-    px1P3Attachment     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "px1_p3", px1P3Slider);
-    px1BypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "px1_bypass", px1FootswitchButton);
+    px1P1Attachment     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "px1_p1", px1P1Slider); tagControl(px1P1Slider, "px1_p1");
+    px1P2Attachment     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "px1_p2", px1P2Slider); tagControl(px1P2Slider, "px1_p2");
+    px1P3Attachment     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "px1_p3", px1P3Slider); tagControl(px1P3Slider, "px1_p3");
+    px1BypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "px1_bypass", px1FootswitchButton); tagControl(px1FootswitchButton, "px1_bypass");
 
-    ce2wRateAttachment   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ce2wRate", ce2wRateSlider);
-    ce2wDepthAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ce2wDepth", ce2wDepthSlider);
-    ce2wBypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "ce2wBypass", ce2wFootswitchButton);
+    ce2wRateAttachment   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ce2wRate", ce2wRateSlider); tagControl(ce2wRateSlider, "ce2wRate");
+    ce2wDepthAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ce2wDepth", ce2wDepthSlider); tagControl(ce2wDepthSlider, "ce2wDepth");
+    ce2wBypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "ce2wBypass", ce2wFootswitchButton); tagControl(ce2wFootswitchButton, "ce2wBypass");
 
-    dm2wRepeatRateAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "dm2wRepeatRate", dm2wRepeatRateSlider);
-    dm2wIntensityAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "dm2wIntensity", dm2wIntensitySlider);
-    dm2wEchoAttachment       = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "dm2wEcho", dm2wEchoSlider);
-    dm2wModeAttachment       = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "dm2wMode", dm2wModeSwitch);
-    dm2wBypassAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "dm2wBypass", dm2wFootswitchButton);
+    dm2wRepeatRateAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "dm2wRepeatRate", dm2wRepeatRateSlider); tagControl(dm2wRepeatRateSlider, "dm2wRepeatRate");
+    dm2wIntensityAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "dm2wIntensity", dm2wIntensitySlider); tagControl(dm2wIntensitySlider, "dm2wIntensity");
+    dm2wEchoAttachment       = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "dm2wEcho", dm2wEchoSlider); tagControl(dm2wEchoSlider, "dm2wEcho");
+    dm2wModeAttachment       = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "dm2wMode", dm2wModeSwitch); tagControl(dm2wModeSwitch, "dm2wMode");
+    dm2wBypassAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "dm2wBypass", dm2wFootswitchButton); tagControl(dm2wFootswitchButton, "dm2wBypass");
 
-    dc2wModeAttachment   = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "dc2w_mode", dc2wModeSwitch);
-    dc2wBypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "dc2w_bypass", dc2wFootswitchButton);
+    dc2wModeAttachment   = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "dc2w_mode", dc2wModeSwitch); tagControl(dc2wModeSwitch, "dc2w_mode");
+    dc2wBypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "dc2w_bypass", dc2wFootswitchButton); tagControl(dc2wFootswitchButton, "dc2w_bypass");
 
-    rt2LevelAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "rt2_level", rt2LevelSlider);
-    rt2DriveAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "rt2_drive", rt2DriveSlider);
-    rt2SlowAttachment   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "rt2_slow", rt2SlowSlider);
-    rt2FastAttachment   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "rt2_fast", rt2FastSlider);
-    rt2BypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "rt2_bypass", rt2FootswitchButton);
+    rt2LevelAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "rt2_level", rt2LevelSlider); tagControl(rt2LevelSlider, "rt2_level");
+    rt2DriveAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "rt2_drive", rt2DriveSlider); tagControl(rt2DriveSlider, "rt2_drive");
+    rt2SlowAttachment   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "rt2_slow", rt2SlowSlider); tagControl(rt2SlowSlider, "rt2_slow");
+    rt2FastAttachment   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "rt2_fast", rt2FastSlider); tagControl(rt2FastSlider, "rt2_fast");
+    rt2BypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "rt2_bypass", rt2FootswitchButton); tagControl(rt2FootswitchButton, "rt2_bypass");
 
-    mo2BalanceAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "mo2_balance", mo2BalanceSlider);
-    mo2ToneAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "mo2_tone", mo2ToneSlider);
-    mo2DetuneAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "mo2_detune", mo2DetuneSlider);
-    mo2ModeAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "mo2_mode", mo2ModeSlider);
-    mo2BypassAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "mo2_bypass", mo2FootswitchButton);
+    mo2BalanceAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "mo2_balance", mo2BalanceSlider); tagControl(mo2BalanceSlider, "mo2_balance");
+    mo2ToneAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "mo2_tone", mo2ToneSlider); tagControl(mo2ToneSlider, "mo2_tone");
+    mo2DetuneAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "mo2_detune", mo2DetuneSlider); tagControl(mo2DetuneSlider, "mo2_detune");
+    mo2ModeAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "mo2_mode", mo2ModeSlider); tagControl(mo2ModeSlider, "mo2_mode");
+    mo2BypassAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "mo2_bypass", mo2FootswitchButton); tagControl(mo2FootswitchButton, "mo2_bypass");
 
-    rv6ELevelAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "rv6_e_level", rv6ELevelSlider);
-    rv6ToneAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "rv6_tone", rv6ToneSlider);
-    rv6TimeAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "rv6_time", rv6TimeSlider);
-    rv6ModeAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "rv6_mode", rv6ModeSlider);
-    rv6BypassAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "rv6_bypass", rv6FootswitchButton);
+    rv6ELevelAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "rv6_e_level", rv6ELevelSlider); tagControl(rv6ELevelSlider, "rv6_e_level");
+    rv6ToneAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "rv6_tone", rv6ToneSlider); tagControl(rv6ToneSlider, "rv6_tone");
+    rv6TimeAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "rv6_time", rv6TimeSlider); tagControl(rv6TimeSlider, "rv6_time");
+    rv6ModeAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "rv6_mode", rv6ModeSlider); tagControl(rv6ModeSlider, "rv6_mode");
+    rv6BypassAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "rv6_bypass", rv6FootswitchButton); tagControl(rv6FootswitchButton, "rv6_bypass");
 
-    ac2LevelAttachment   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ac2_level", ac2LevelSlider);
-    ac2TopAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ac2_top", ac2TopSlider);
-    ac2BodyAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ac2_body", ac2BodySlider);
-    ac2ModeAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ac2_mode", ac2ModeSlider);
-    ac2BypassAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "ac2_bypass", ac2FootswitchButton);
+    ac2LevelAttachment   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ac2_level", ac2LevelSlider); tagControl(ac2LevelSlider, "ac2_level");
+    ac2TopAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ac2_top", ac2TopSlider); tagControl(ac2TopSlider, "ac2_top");
+    ac2BodyAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ac2_body", ac2BodySlider); tagControl(ac2BodySlider, "ac2_body");
+    ac2ModeAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ac2_mode", ac2ModeSlider); tagControl(ac2ModeSlider, "ac2_mode");
+    ac2BypassAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "ac2_bypass", ac2FootswitchButton); tagControl(ac2FootswitchButton, "ac2_bypass");
 
-    bc1xLevelAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "bc1x_level", bc1xLevelSlider);
-    bc1xReleaseAttachment   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "bc1x_release", bc1xReleaseSlider);
-    bc1xRatioAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "bc1x_ratio", bc1xRatioSlider);
-    bc1xThresholdAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "bc1x_threshold", bc1xThresholdSlider);
-    bc1xBypassAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "bc1x_bypass", bc1xFootswitchButton);
+    bc1xLevelAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "bc1x_level", bc1xLevelSlider); tagControl(bc1xLevelSlider, "bc1x_level");
+    bc1xReleaseAttachment   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "bc1x_release", bc1xReleaseSlider); tagControl(bc1xReleaseSlider, "bc1x_release");
+    bc1xRatioAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "bc1x_ratio", bc1xRatioSlider); tagControl(bc1xRatioSlider, "bc1x_ratio");
+    bc1xThresholdAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "bc1x_threshold", bc1xThresholdSlider); tagControl(bc1xThresholdSlider, "bc1x_threshold");
+    bc1xBypassAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "bc1x_bypass", bc1xFootswitchButton); tagControl(bc1xFootswitchButton, "bc1x_bypass");
 
-    bb1xLevelAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "bb1x_level", bb1xLevelSlider);
-    bb1xBlendAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "bb1x_blend", bb1xBlendSlider);
-    bb1xLowAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "bb1x_low", bb1xLowSlider);
-    bb1xHighAttachment   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "bb1x_high", bb1xHighSlider);
-    bb1xDriveAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "bb1x_drive", bb1xDriveSlider);
-    bb1xBypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "bb1x_bypass", bb1xFootswitchButton);
+    bb1xLevelAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "bb1x_level", bb1xLevelSlider); tagControl(bb1xLevelSlider, "bb1x_level");
+    bb1xBlendAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "bb1x_blend", bb1xBlendSlider); tagControl(bb1xBlendSlider, "bb1x_blend");
+    bb1xLowAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "bb1x_low", bb1xLowSlider); tagControl(bb1xLowSlider, "bb1x_low");
+    bb1xHighAttachment   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "bb1x_high", bb1xHighSlider); tagControl(bb1xHighSlider, "bb1x_high");
+    bb1xDriveAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "bb1x_drive", bb1xDriveSlider); tagControl(bb1xDriveSlider, "bb1x_drive");
+    bb1xBypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "bb1x_bypass", bb1xFootswitchButton); tagControl(bb1xFootswitchButton, "bb1x_bypass");
 
-    oc2Oct2Attachment   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "oc2_oct2_level", oc2Oct2Slider);
-    oc2Oct1Attachment   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "oc2_oct1_level", oc2Oct1Slider);
-    oc2DirectAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "oc2_direct_level", oc2DirectSlider);
-    oc2BypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "oc2_bypass", oc2FootswitchButton);
+    oc2Oct2Attachment   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "oc2_oct2_level", oc2Oct2Slider); tagControl(oc2Oct2Slider, "oc2_oct2_level");
+    oc2Oct1Attachment   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "oc2_oct1_level", oc2Oct1Slider); tagControl(oc2Oct1Slider, "oc2_oct1_level");
+    oc2DirectAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "oc2_direct_level", oc2DirectSlider); tagControl(oc2DirectSlider, "oc2_direct_level");
+    oc2BypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "oc2_bypass", oc2FootswitchButton); tagControl(oc2FootswitchButton, "oc2_bypass");
 
-    geb7BypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "geb7_bypass", geb7FootswitchButton);
+    geb7BypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "geb7_bypass", geb7FootswitchButton); tagControl(geb7FootswitchButton, "geb7_bypass");
 
-    ceb3ELevelAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ceb3_e_level", ceb3ELevelSlider);
-    ceb3LowFilterAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ceb3_low_filter", ceb3LowFilterSlider);
-    ceb3RateAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ceb3_rate", ceb3RateSlider);
-    ceb3DepthAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ceb3_depth", ceb3DepthSlider);
-    ceb3BypassAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "ceb3_bypass", ceb3FootswitchButton);
+    ceb3ELevelAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ceb3_e_level", ceb3ELevelSlider); tagControl(ceb3ELevelSlider, "ceb3_e_level");
+    ceb3LowFilterAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ceb3_low_filter", ceb3LowFilterSlider); tagControl(ceb3LowFilterSlider, "ceb3_low_filter");
+    ceb3RateAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ceb3_rate", ceb3RateSlider); tagControl(ceb3RateSlider, "ceb3_rate");
+    ceb3DepthAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ceb3_depth", ceb3DepthSlider); tagControl(ceb3DepthSlider, "ceb3_depth");
+    ceb3BypassAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "ceb3_bypass", ceb3FootswitchButton); tagControl(ceb3FootswitchButton, "ceb3_bypass");
 
-    ge7BypassAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "ge7_bypass", ge7FootswitchButton);
-    ns1xThresholdAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ns1x_threshold", ns1xThresholdSlider);
-    ns1xDecayAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ns1x_decay", ns1xDecaySlider);
-    ns1xDampAttachment       = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ns1x_damp", ns1xDampSlider);
-    ns1xModeAttachment       = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ns1x_mode", ns1xModeSlider);
-    ns1xKeyAttachment        = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "ns1x_key_source", ns1xKeyButton);
-    ns1xBypassAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "ns1x_bypass", ns1xFootswitchButton);
+    ge7BypassAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "ge7_bypass", ge7FootswitchButton); tagControl(ge7FootswitchButton, "ge7_bypass");
+    ns1xThresholdAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ns1x_threshold", ns1xThresholdSlider); tagControl(ns1xThresholdSlider, "ns1x_threshold");
+    ns1xDecayAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ns1x_decay", ns1xDecaySlider); tagControl(ns1xDecaySlider, "ns1x_decay");
+    ns1xDampAttachment       = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ns1x_damp", ns1xDampSlider); tagControl(ns1xDampSlider, "ns1x_damp");
+    ns1xModeAttachment       = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ns1x_mode", ns1xModeSlider); tagControl(ns1xModeSlider, "ns1x_mode");
+    ns1xKeyAttachment        = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "ns1x_key_source", ns1xKeyButton); tagControl(ns1xKeyButton, "ns1x_key_source");
+    ns1xBypassAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "ns1x_bypass", ns1xFootswitchButton); tagControl(ns1xFootswitchButton, "ns1x_bypass");
 
-    ir2TypeAttachment        = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir2_type", ir2TypeSlider);
-    ir2GainAttachment        = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir2_gain", ir2GainSlider);
-    ir2LevelAttachment       = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir2_level", ir2LevelSlider);
-    ir2BassAttachment        = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir2_bass", ir2BassSlider);
-    ir2MiddleAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir2_middle", ir2MiddleSlider);
-    ir2TrebleAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir2_treble", ir2TrebleSlider);
-    ir2AmbienceAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir2_ambience", ir2AmbienceSlider);
-    ir2ChannelAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "ir2_channel", ir2ChannelButton);
-    ir2BypassAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "ir2_bypass", ir2FootswitchButton);
+    ir2TypeAttachment        = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir2_type", ir2TypeSlider); tagControl(ir2TypeSlider, "ir2_type");
+    ir2GainAttachment        = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir2_gain", ir2GainSlider); tagControl(ir2GainSlider, "ir2_gain");
+    ir2LevelAttachment       = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir2_level", ir2LevelSlider); tagControl(ir2LevelSlider, "ir2_level");
+    ir2BassAttachment        = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir2_bass", ir2BassSlider); tagControl(ir2BassSlider, "ir2_bass");
+    ir2MiddleAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir2_middle", ir2MiddleSlider); tagControl(ir2MiddleSlider, "ir2_middle");
+    ir2TrebleAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir2_treble", ir2TrebleSlider); tagControl(ir2TrebleSlider, "ir2_treble");
+    ir2AmbienceAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir2_ambience", ir2AmbienceSlider); tagControl(ir2AmbienceSlider, "ir2_ambience");
+    ir2ChannelAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "ir2_channel", ir2ChannelButton); tagControl(ir2ChannelButton, "ir2_channel");
+    ir2BypassAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "ir2_bypass", ir2FootswitchButton); tagControl(ir2FootswitchButton, "ir2_bypass");
 
-    od1LevelAttachment       = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "od1_level", od1LevelSlider);
-    od1DriveAttachment       = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "od1_drive", od1DriveSlider);
-    od1BypassAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "od1_bypass", od1FootswitchButton);
+    od1LevelAttachment       = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "od1_level", od1LevelSlider); tagControl(od1LevelSlider, "od1_level");
+    od1DriveAttachment       = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "od1_drive", od1DriveSlider); tagControl(od1DriveSlider, "od1_drive");
+    od1BypassAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "od1_bypass", od1FootswitchButton); tagControl(od1FootswitchButton, "od1_bypass");
 
-    sd1LevelAttachment       = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "sd1_level", sd1LevelSlider);
-    sd1ToneAttachment        = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "sd1_tone", sd1ToneSlider);
-    sd1DriveAttachment       = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "sd1_drive", sd1DriveSlider);
-    sd1BypassAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "sd1_bypass", sd1FootswitchButton);
+    sd1LevelAttachment       = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "sd1_level", sd1LevelSlider); tagControl(sd1LevelSlider, "sd1_level");
+    sd1ToneAttachment        = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "sd1_tone", sd1ToneSlider); tagControl(sd1ToneSlider, "sd1_tone");
+    sd1DriveAttachment       = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "sd1_drive", sd1DriveSlider); tagControl(sd1DriveSlider, "sd1_drive");
+    sd1BypassAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "sd1_bypass", sd1FootswitchButton); tagControl(sd1FootswitchButton, "sd1_bypass");
 
-    sd1wLevelAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "sd1w_level", sd1wLevelSlider);
-    sd1wToneAttachment       = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "sd1w_tone", sd1wToneSlider);
-    sd1wDriveAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "sd1w_drive", sd1wDriveSlider);
-    sd1wModeAttachment       = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "sd1w_mode", sd1wModeSwitch);
-    sd1wBypassAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "sd1w_bypass", sd1wFootswitchButton);
+    sd1wLevelAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "sd1w_level", sd1wLevelSlider); tagControl(sd1wLevelSlider, "sd1w_level");
+    sd1wToneAttachment       = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "sd1w_tone", sd1wToneSlider); tagControl(sd1wToneSlider, "sd1w_tone");
+    sd1wDriveAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "sd1w_drive", sd1wDriveSlider); tagControl(sd1wDriveSlider, "sd1w_drive");
+    sd1wModeAttachment       = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "sd1w_mode", sd1wModeSwitch); tagControl(sd1wModeSwitch, "sd1w_mode");
+    sd1wBypassAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "sd1w_bypass", sd1wFootswitchButton); tagControl(sd1wFootswitchButton, "sd1w_bypass");
 
-    ir200AmpAttachment       = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir200_amp_type", ir200AmpSlider);
-    ir200CabAttachment       = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir200_cab_a", ir200CabSlider);
-    ir200GainAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir200_gain", ir200GainSlider);
-    ir200LevelAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir200_level", ir200LevelSlider);
-    ir200BassAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir200_bass", ir200BassSlider);
-    ir200MiddleAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir200_middle", ir200MiddleSlider);
-    ir200TrebleAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir200_treble", ir200TrebleSlider);
-    ir200AmbienceAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir200_ambience", ir200AmbienceSlider);
-    ir200IrMixAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir200_ir_mix", ir200IrMixSlider);
-    ir200BypassAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "ir200_bypass", ir200FootswitchButton);
+    ir200AmpAttachment       = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir200_amp_type", ir200AmpSlider); tagControl(ir200AmpSlider, "ir200_amp_type");
+    ir200CabAttachment       = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir200_cab_a", ir200CabSlider); tagControl(ir200CabSlider, "ir200_cab_a");
+    ir200GainAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir200_gain", ir200GainSlider); tagControl(ir200GainSlider, "ir200_gain");
+    ir200LevelAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir200_level", ir200LevelSlider); tagControl(ir200LevelSlider, "ir200_level");
+    ir200BassAttachment      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir200_bass", ir200BassSlider); tagControl(ir200BassSlider, "ir200_bass");
+    ir200MiddleAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir200_middle", ir200MiddleSlider); tagControl(ir200MiddleSlider, "ir200_middle");
+    ir200TrebleAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir200_treble", ir200TrebleSlider); tagControl(ir200TrebleSlider, "ir200_treble");
+    ir200AmbienceAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir200_ambience", ir200AmbienceSlider); tagControl(ir200AmbienceSlider, "ir200_ambience");
+    ir200IrMixAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "ir200_ir_mix", ir200IrMixSlider); tagControl(ir200IrMixSlider, "ir200_ir_mix");
+    ir200BypassAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "ir200_bypass", ir200FootswitchButton); tagControl(ir200FootswitchButton, "ir200_bypass");
 
-    namPedalInputAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "nam_input_db", namPedalInputSlider);
-    namPedalOutputAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "nam_output_db", namPedalOutputSlider);
-    namPedalBassAttachment   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "nam_bass", namPedalBassSlider);
-    namPedalMidAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "nam_mid", namPedalMidSlider);
-    namPedalTrebleAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "nam_treble", namPedalTrebleSlider);
-    namPedalGateAttachment   = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "nam_gate_enabled", namPedalGateBtn);
-    namPedalEqAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "nam_eq_enabled", namPedalEqBtn);
-    namPedalEnableAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "nam_enabled", namPedalFootswitchButton);
+    namPedalInputAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "nam_input_db", namPedalInputSlider); tagControl(namPedalInputSlider, "nam_input_db");
+    namPedalOutputAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "nam_output_db", namPedalOutputSlider); tagControl(namPedalOutputSlider, "nam_output_db");
+    namPedalBassAttachment   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "nam_bass", namPedalBassSlider); tagControl(namPedalBassSlider, "nam_bass");
+    namPedalMidAttachment    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "nam_mid", namPedalMidSlider); tagControl(namPedalMidSlider, "nam_mid");
+    namPedalTrebleAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "nam_treble", namPedalTrebleSlider); tagControl(namPedalTrebleSlider, "nam_treble");
+    namPedalGateAttachment   = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "nam_gate_enabled", namPedalGateBtn); tagControl(namPedalGateBtn, "nam_gate_enabled");
+    namPedalEqAttachment     = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "nam_eq_enabled", namPedalEqBtn); tagControl(namPedalEqBtn, "nam_eq_enabled");
+    namPedalEnableAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, "nam_enabled", namPedalFootswitchButton); tagControl(namPedalFootswitchButton, "nam_enabled");
 
     buildChassisCaches();
     setWantsKeyboardFocus(true);
@@ -3718,6 +3860,88 @@ BossBD2AudioProcessorEditor::~BossBD2AudioProcessorEditor()
     setLookAndFeel(nullptr);
 }
 
+// The hover-help switch is a preference of the person, not of a preset: kept in its own file.
+static juce::File tipsPrefsFile()
+{
+    return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+#if JUCE_MAC
+        .getChildFile("Application Support")
+#endif
+        .getChildFile("JuniorAlmeidaAudio").getChildFile("JP-interface.xml");
+}
+
+bool BossBD2AudioProcessorEditor::loadTipsEnabled()
+{
+    if (auto xml = juce::XmlDocument::parse(tipsPrefsFile()))
+        return xml->getBoolAttribute("hoverTips", true);
+    return true;
+}
+
+void BossBD2AudioProcessorEditor::saveTipsEnabled(bool on)
+{
+    juce::XmlElement xml("JPInterface");
+    xml.setAttribute("hoverTips", on);
+    tipsPrefsFile().getParentDirectory().createDirectory();
+    xml.writeTo(tipsPrefsFile());
+}
+
+void BossBD2AudioProcessorEditor::styleInfoButton()
+{
+    const bool on = infoBtn.getToggleState();
+    infoBtn.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff1e3754));
+    infoBtn.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff2666a8));
+    infoBtn.setColour(juce::TextButton::textColourOffId, juce::Colour(0xff8e9aab));
+    infoBtn.setColour(juce::TextButton::textColourOnId, juce::Colours::white);
+    infoBtn.setButtonText(on ? "i" : "i");
+    infoBtn.repaint();
+}
+
+// Hover help for a control tied to a parameter: what it does (ControlHelp) and, while hovering,
+// its current value (added by the tooltip window).
+void BossBD2AudioProcessorEditor::tagControl(juce::Component& comp, const juce::String& paramId)
+{
+    comp.getProperties().set("paramId", paramId);
+    auto tip = BossBD2Sim::UI::ControlHelp::tipFor(paramId);
+    if (tip.startsWith(juce::String::fromUTF8("PEDAL\n")))
+    {
+        for (const auto& meta : BossBD2Sim::kPedalCatalog)
+            if (paramId == meta.bypassParamId)
+                tip = juce::String(meta.shortName) + juce::String::fromUTF8(" \xc2\xb7 ") + tip;
+    }
+    if (tip.isEmpty())
+        return;
+    if (auto* client = dynamic_cast<juce::SettableTooltipClient*>(&comp))
+        client->setTooltip(tip);
+}
+
+juce::String BossBD2AudioProcessorEditor::currentValueText(const juce::String& paramId) const
+{
+    auto* p = audioProcessor.getAPVTS().getParameter(paramId);
+    if (p == nullptr)
+        return {};
+    if (auto* c = dynamic_cast<juce::AudioParameterChoice*>(p))
+        return BossBD2Sim::ptbr::choiceFor(paramId, c->getCurrentChoiceName());
+    if (dynamic_cast<juce::AudioParameterBool*>(p) != nullptr)
+    {
+        const bool on = p->getValue() >= 0.5f;
+        const bool isBypass = paramId.endsWithIgnoreCase("bypass");
+        return (isBypass ? !on : on) ? "ligado" : "desligado";
+    }
+    if (auto* r = dynamic_cast<juce::RangedAudioParameter*>(p))
+    {
+        if (const auto text = BossBD2Sim::UI::extraValueText(paramId, r->convertFrom0to1(p->getValue())); text.isNotEmpty())
+            return text;
+        const auto& range = r->getNormalisableRange();
+        if (range.start == 0.0f && range.end == 1.0f && p->getLabel().isEmpty())
+            return juce::String(juce::roundToInt(p->getValue() * 100.0f)) + "%";
+    }
+    auto text = p->getCurrentValueAsText();
+    const auto label = p->getLabel();
+    if (label.isNotEmpty() && !text.endsWith(label))
+        text << " " << label;
+    return text;
+}
+
 void BossBD2AudioProcessorEditor::configureKnob(juce::Slider& slider, double defaultValue)
 {
     slider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
@@ -3815,11 +4039,22 @@ const juce::Image& BossBD2AudioProcessorEditor::getChassisCacheForPedal(BossBD2S
         case BossBD2Sim::PedalID::SD1W:  return sd1wChassisCache;
         case BossBD2Sim::PedalID::IR200: return ir200ChassisCache;
         case BossBD2Sim::PedalID::NAM:   return namChassisCache;
-        case BossBD2Sim::PedalID::Empty:
-        case BossBD2Sim::PedalID::Count:
         default:
-            return bd2wChassisCache;
+            break;
     }
+
+    if (const auto* spec = BossBD2Sim::getExtraPedalSpec(id))
+    {
+        auto& img = extraChassisCache[static_cast<std::size_t>(static_cast<int>(id) - BossBD2Sim::kFirstExtraPedalId)];
+        if (!img.isValid())
+        {
+            const juce::Colour body(spec->body);
+            img = renderSteppedPedalImage({ body.brighter(0.1f), body, body.darker(0.2f), body, body,
+                                            juce::Colour(spec->ink), PedalVisualType::Extra, spec });
+        }
+        return img;
+    }
+    return bd2wChassisCache;
 }
 
 const juce::Image& BossBD2AudioProcessorEditor::getPedalPreviewWithKnobs(BossBD2Sim::PedalID id) const
@@ -3856,7 +4091,22 @@ const juce::Image& BossBD2AudioProcessorEditor::getPedalPreviewWithKnobs(BossBD2
     };
 
     // Draw flat matte-charcoal footswitch pad silhouette in preview thumbnails (Library & Pedal Selector)
-    if (id != BossBD2Sim::PedalID::IR200 && id != BossBD2Sim::PedalID::NAM)
+    const auto* extra = BossBD2Sim::getExtraPedalSpec(id);
+    if (extra != nullptr && extra->shape == BossBD2Sim::ExtraBody::Treadle)
+        BossBD2Sim::UI::drawTreadle(g, { 74.0f, 434.0f + yOff, 292.0f, 182.0f }, 0.35f);
+    else if (extra != nullptr && extra->shape == BossBD2Sim::ExtraBody::Looper)
+    {
+        using namespace BossBD2Sim::UI;
+        const juce::Rectangle<float> pad(kLooperPad[0], kLooperPad[1] + yOff, kLooperPad[2], kLooperPad[3]);
+        g.setColour(juce::Colour(0xff1f2123));
+        g.fillRoundedRectangle(pad, 10.0f);
+        JLogo::drawEmblem(g, juce::Rectangle<float>(105.0f, 105.0f).withCentre({ 220.0f, pad.getY() + pad.getHeight() * 0.34f }), juce::Colour(0xff0b0c0d), true, 2.2f);
+        drawSpunKnob(g, { kLooperKnob[0], kLooperKnob[1], kLooperKnob[2], kLooperKnob[2] }, 0.0f);
+        for (int i = 0; i < 4; ++i)
+            drawRoundButton(g, juce::Rectangle<float>(kLooperButtonSize, kLooperButtonSize).withCentre({ kLooperButtonX[i], kLooperButtonY }),
+                            i == 0 ? kLooperRed : kLooperGrey, false, false);
+    }
+    else if (id != BossBD2Sim::PedalID::IR200 && id != BossBD2Sim::PedalID::NAM)
     {
         const float padY = (id == BossBD2Sim::PedalID::PX1) ? (480.0f + yOff) : (434.0f + yOff);
         const float padH = (id == BossBD2Sim::PedalID::PX1) ? 194.0f : 238.0f;
@@ -3890,6 +4140,27 @@ const juce::Image& BossBD2AudioProcessorEditor::getPedalPreviewWithKnobs(BossBD2
             g.fillRect(fx, fy + 79.0f, 14.0f, 2.2f);
         }
     };
+
+    if (extra != nullptr)
+    {
+        for (int i = 0; i < extra->numParams; ++i)
+        {
+            const auto& q = extra->params[static_cast<std::size_t>(i)];
+            if (q.size <= 0.0f)
+                continue;
+            const float angle = 1.5f * std::numbers::pi_v<float> * ((q.def - q.min) / (q.choices != nullptr ? 12.0f : q.max - q.min) - 0.5f);
+            if (extra->knob == BossBD2Sim::ExtraKnob::FlatSilver)
+                drawFlatSilver(q.x, q.y, q.size, angle);
+            else if (extra->knob == BossBD2Sim::ExtraKnob::FlatBlackRed)
+                drawFlatRed(q.x, q.y, q.size, angle);
+            else
+                drawStdKnob(q.x, q.y, q.size, true, angle);
+        }
+        if (extra->shape == BossBD2Sim::ExtraBody::Looper)
+            BossBD2Sim::UI::drawLooperScreen(g, { BossBD2Sim::UI::kLooperLcd[0], BossBD2Sim::UI::kLooperLcd[1],
+                                                  BossBD2Sim::UI::kLooperLcd[2], BossBD2Sim::UI::kLooperLcd[3] }, BossBD2Sim::UI::LooperScreen::factory());
+        return cached;
+    }
 
     switch (id)
     {
@@ -4048,17 +4319,9 @@ void BossBD2AudioProcessorEditor::setPedalSelectorOpen(bool open)
             setLibraryDrawerOpen(false);
 
         const auto& pm = audioProcessor.getPresetManager();
-        auto& apvts    = audioProcessor.getAPVTS();
-        std::array<bool, BossBD2Sim::kNumPedalModels> activeFlags {};
-        for (int i = 0; i < BossBD2Sim::kNumPedalModels; ++i)
-        {
-            const auto& meta = BossBD2Sim::kPedalCatalog[static_cast<std::size_t>(i)];
-            if (const auto* p = apvts.getRawParameterValue(meta.bypassParamId))
-            {
-                const float v = p->load(std::memory_order_relaxed);
-                activeFlags[static_cast<std::size_t>(i)] = (meta.id == BossBD2Sim::PedalID::NAM) ? (v >= 0.5f) : (v < 0.5f);
-            }
-        }
+        std::array<bool, BossBD2Sim::kNumRoutes> activeFlags {};
+        for (const auto& meta : BossBD2Sim::kPedalCatalog)
+            activeFlags[static_cast<std::size_t>(BossBD2Sim::pedalIdToRouteIndex(meta.id))] = isPedalActive(meta.id);
         const bool isChain = (lastRoutingMode == static_cast<int>(BossBD2Sim::PedalRoute::AllChain));
         pedalSelector.refreshState(pm.getCurrentSlots(), activeFlags, lastRoutingMode, isChain);
         pedalSelector.setVisible(true);
@@ -4282,6 +4545,7 @@ void BossBD2AudioProcessorEditor::mouseUp(const juce::MouseEvent& e)
     // Any other touch on a pedal in the board (a knob, a switch, the footswitch) also brings
     // that pedal into the editor. Done on mouse-up so the board doesn't move mid-gesture.
     if (e.originalComponent != this && e.originalComponent != nullptr
+        && !BossBD2Sim::UI::ExtraPedalView::keepsBoardStill(*e.originalComponent)
         && lastRoutingMode == static_cast<int>(BossBD2Sim::PedalRoute::AllChain)
         && !ampViewOpen && !libraryOpen && !pedalSelectorOpen
         && !quickEditor.isParentOf(e.originalComponent) && e.originalComponent != &quickEditor)
@@ -4765,8 +5029,7 @@ bool BossBD2AudioProcessorEditor::keyPressed(const juce::KeyPress& key)
         && !ampViewOpen && !pedalSelectorOpen && !libraryOpen
         && lastRoutingMode != static_cast<int>(BossBD2Sim::PedalRoute::AllChain))
     {
-        const int idx = juce::jlimit(0, static_cast<int>(BossBD2Sim::PedalRoute::NumPedals) - 1, lastRoutingMode);
-        const auto pid = static_cast<BossBD2Sim::PedalID>(idx + 1);
+        const auto pid = BossBD2Sim::routeIndexToPedalID(lastRoutingMode);
         if (const auto* meta = BossBD2Sim::getPedalMetadata(pid))
         {
             if (auto* param = audioProcessor.getAPVTS().getParameter(meta->bypassParamId))
@@ -4876,7 +5139,7 @@ void BossBD2AudioProcessorEditor::updatePedalLayoutAndVisibility()
 
     const auto* routeP = audioProcessor.getAPVTS().getRawParameterValue("pedalRouting");
     const int routing  = (routeP != nullptr)
-                           ? juce::jlimit(0, static_cast<int>(PR::AllChain),
+                           ? juce::jlimit(0, BossBD2Sim::kNumRoutes - 1,
                                           juce::roundToInt(routeP->load(std::memory_order_relaxed)))
                            : static_cast<int>(PR::AllChain);
 
@@ -4917,6 +5180,9 @@ void BossBD2AudioProcessorEditor::updatePedalLayoutAndVisibility()
     const bool showSd1w  = !hideBoard && ((isChain && isMounted(PID::SD1W))  || (routing == static_cast<int>(PR::SD1w)));
     const bool showIr200 = !hideBoard && ((isChain && isMounted(PID::IR200)) || (routing == static_cast<int>(PR::IR200)));
     const bool showNam   = !hideBoard && ((isChain && isMounted(PID::NAM))   || (routing == static_cast<int>(PR::NAM)));
+
+    for (auto& view : extraViews)
+        view->setVisible(!hideBoard && (isChain ? isMounted(view->spec.id) : routing == BossBD2Sim::pedalIdToRouteIndex(view->spec.id)));
 
     const bool showAmpPanel = ampViewOpen && !pedalSelectorOpen;
     ampCabPanel.setVisible(showAmpPanel);
@@ -5701,7 +5967,7 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
     if (const auto* routeP = apvts.getRawParameterValue("pedalRouting"))
     {
         using PR = BossBD2Sim::PedalRoute;
-        const int r = juce::jlimit(0, static_cast<int>(PR::AllChain),
+        const int r = juce::jlimit(0, BossBD2Sim::kNumRoutes - 1,
                                    juce::roundToInt(routeP->load(std::memory_order_relaxed)));
         const bool isChain = (r == static_cast<int>(PR::AllChain));
 
@@ -5716,7 +5982,7 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
         {
             lastRoutingMode = r;
 
-            static constexpr const char* kSoloLabels[static_cast<int>(PR::NumPedals)] = {
+            static constexpr const char* kSoloLabels[BossBD2Sim::kRouteAllChain] = {
                 "J-AF Afinador",
                 "J-TP Transpositor",
                 "J-CP Compressor",
@@ -5744,8 +6010,10 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
                 "J-IR IR duplo",
                 "J-NAM Amp neural"
             };
-            pedalSelectBtn.setButtonText(isChain ? "Ver um pedal..."
-                                                 : juce::String::fromUTF8(kSoloLabels[juce::jlimit(0, static_cast<int>(PR::NumPedals) - 1, r)]));
+            const auto* extraMeta = r > BossBD2Sim::kRouteAllChain ? BossBD2Sim::getPedalMetadata(BossBD2Sim::routeIndexToPedalID(r)) : nullptr;
+            pedalSelectBtn.setButtonText(isChain                ? juce::String("Ver um pedal...")
+                                         : extraMeta != nullptr ? juce::String::fromUTF8(extraMeta->fullName)
+                                                                : juce::String::fromUTF8(kSoloLabels[r]));
             styleUtilityButton(pedalSelectBtn,
                                isChain ? juce::Colour(0xff22262e) : juce::Colour(0xff1e3554),
                                isChain ? juce::Colour(0xffc9d2de) : juce::Colour(0xffebf4ff));
@@ -6239,11 +6507,42 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
                               : (lastRoutingMode == static_cast<int>(PR::SD1w))  ? sd1wByp
                               : (lastRoutingMode == static_cast<int>(PR::IR200)) ? ir200Byp
                               : (lastRoutingMode == static_cast<int>(PR::NAM))   ? lastNamPedalBypassed
-                                                                                 : bd2Byp;
+                              : (lastRoutingMode > BossBD2Sim::kRouteAllChain)
+                                    ? !isPedalActive(BossBD2Sim::routeIndexToPedalID(lastRoutingMode))
+                                    : bd2Byp;
     styleUtilityButton(topBypassBtn,
                        viewedBypassed ? juce::Colour(0xff6b2222) : juce::Colour(0xff262b33),
                        viewedBypassed ? juce::Colour(0xffffd6d6) : juce::Colour(0xffd5dbe3));
     topBypassBtn.setButtonText(viewedBypassed ? "DESLIGADO" : "LIGADO");
+}
+
+BossBD2Sim::UI::ExtraPedalView& BossBD2AudioProcessorEditor::looperView() const
+{
+    return *extraViews[static_cast<std::size_t>(static_cast<int>(BossBD2Sim::PedalID::RC5) - BossBD2Sim::kFirstExtraPedalId)];
+}
+
+/** The board draws the pedals' bodies, LEDs and the looper's screen: repaint when those change. */
+void BossBD2AudioProcessorEditor::updateExtraPedals()
+{
+    const float k = std::max(0.5f, static_cast<float>(getWidth()) / 980.0f);
+    for (std::size_t i = 0; i < extraViews.size(); ++i)
+    {
+        const auto id     = BossBD2Sim::kExtraPedals[i].id;
+        const bool active = isPedalActive(id);
+        bool changed      = std::exchange(lastExtraActive[i], active) != active;
+        if (changed && extraViews[i]->isVisible())
+            repaint(); // the halo around the pedal and the board's cables change as well
+        if (id == BossBD2Sim::PedalID::RC5)
+        {
+            auto screen  = extraViews[i]->getLoopPanel()->refresh(active);
+            changed     = !(screen == looperScreen);
+            looperScreen = std::move(screen);
+            if (changed && extraViews[i]->isVisible())
+                repaint((extraViews[i]->getBounds().toFloat() * k).getSmallestIntegerContainer());
+        }
+        if (extraViews[i]->isVisible() && extraViews[i]->isMouseOverOrDragging(true) && lastRoutingMode > BossBD2Sim::kRouteAllChain)
+            repaint((juce::Rectangle<float>(280.0f, 680.0f, 420.0f, 34.0f) * k).getSmallestIntegerContainer()); // readout
+    }
 }
 
 void BossBD2AudioProcessorEditor::timerCallback()
@@ -6269,6 +6568,7 @@ void BossBD2AudioProcessorEditor::timerCallback()
     }
 
     updateUtilityBarLabels();
+    updateExtraPedals();
     syncSoloHeaderBar();
     captureUndoSnapshotIfChanged(false);
 
@@ -8153,9 +8453,15 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                 g.drawFittedText(capTitle, textArea.toNearestInt(), juce::Justification::centred, 2, 0.78f);
                 break;
             }
-            case PID::Empty:
-            case PID::Count:
+            case PID::RC5:
+                drawPedalSlot(getChassisCacheForPedal(id), px, py, !isPedalActive(id), 353.0f);
+                BossBD2Sim::UI::drawLooperScreen(g, juce::Rectangle<float>(BossBD2Sim::UI::kLooperLcd[0], BossBD2Sim::UI::kLooperLcd[1],
+                                                                           BossBD2Sim::UI::kLooperLcd[2], BossBD2Sim::UI::kLooperLcd[3]) * pedScale
+                                                        + juce::Point<float>(px, py), looperScreen);
+                break;
             default:
+                if (BossBD2Sim::getExtraPedalSpec(id) != nullptr)
+                    drawPedalSlot(getChassisCacheForPedal(id), px, py, !isPedalActive(id), 107.5f);
                 break;
         }
     };
@@ -8253,9 +8559,12 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                 case PID::SD1W:  soloReadout = lastReadoutSd1w;  soloBorder = juce::Colour(0xffebc93b); break;
                 case PID::IR200: soloReadout = lastReadoutIr200; soloBorder = juce::Colour(0xff62c4ff); break;
                 case PID::NAM:   soloReadout = lastReadoutNam;   soloBorder = juce::Colour(0xff22d3ee); break;
-                case PID::Empty:
-                case PID::Count:
                 default:
+                    if (const int e = static_cast<int>(soloId) - BossBD2Sim::kFirstExtraPedalId; e >= 0 && e < BossBD2Sim::kNumExtraPedals)
+                    {
+                        soloReadout = extraViews[static_cast<std::size_t>(e)]->readout();
+                        soloBorder  = juce::Colour(BossBD2Sim::getPedalMetadata(soloId)->accentArgb);
+                    }
                     break;
             }
             drawReadoutPill(g, static_cast<float>(kLogicalW) * 0.5f, 697.0f, soloReadout, soloBorder);
@@ -8754,6 +9063,7 @@ void BossBD2AudioProcessorEditor::resized()
     muteLoopbackBtn.setBounds(0, 0, 0, 0);
     if (hasMuteBtn)
         updateMuteLoopbackButton(false);
+    infoBtn.setBounds(718, 7, 28, 24);
     settingsBtn.setBounds(752, 7, 92, 24);
     libraryToggleBtn.setBounds(852, 7, 116, 24);
 
@@ -8891,6 +9201,12 @@ void BossBD2AudioProcessorEditor::resized()
     const float sd1wX  = sd1wOrig.x,  sd1wY  = sd1wOrig.y;
     const float ir200X = ir200Orig.x, ir200Y = ir200Orig.y;
     const float namX   = namOrig.x,   namY   = namOrig.y;
+
+    for (auto& view : extraViews)
+    {
+        const auto o = originFor(view->spec.id);
+        view->setBounds(juce::roundToInt(o.x), juce::roundToInt(o.y), juce::roundToInt(440.0f * s), juce::roundToInt(764.0f * s));
+    }
 
     // XS-1 Poly Shifter Pedal Controls (symmetric around x=220: centers 144 & 296)
     placeScaled(xs1BalanceSlider,     xs1X, xs1Y, 93.0f,  95.0f,  102.0f, 102.0f);
@@ -9105,7 +9421,7 @@ void BossBD2AudioProcessorEditor::resized()
     {
         if (auto* rc = dynamic_cast<juce::ResizableCornerComponent*>(child))
             corner = rc;
-        else
+        else if (child != &tooltipWindow) // the tip is placed in the editor's real pixels
             child->setTransform(uiT);
     }
     if (corner != nullptr)
@@ -9115,23 +9431,12 @@ void BossBD2AudioProcessorEditor::resized()
 void BossBD2AudioProcessorEditor::syncSoloHeaderBar()
 {
     using PR  = BossBD2Sim::PedalRoute;
-    using PID = BossBD2Sim::PedalID;
 
     const bool isChain = (lastRoutingMode == static_cast<int>(PR::AllChain));
     if (isChain || ampViewOpen || pedalSelectorOpen)
         return;
 
-    static constexpr PID kRouteToPid[static_cast<int>(PR::NumPedals)] = {
-        PID::TU3W, PID::XS1,  PID::CP1X, PID::MO2,  PID::BP1W,
-        PID::BD2W, PID::PX1,  PID::CE2W, PID::DC2W, PID::RT2,
-        PID::DM2W, PID::RV6,  PID::AC2,  PID::BC1X, PID::BB1X,
-        PID::OC2,  PID::GEB7, PID::CEB3, PID::NS1X, PID::GE7,
-        PID::IR2,  PID::OD1,  PID::SD1,  PID::SD1W, PID::IR200,
-        PID::NAM
-    };
-
-    const int r = juce::jlimit(0, static_cast<int>(PR::NumPedals) - 1, lastRoutingMode);
-    if (const auto* meta = BossBD2Sim::getPedalMetadata(kRouteToPid[r]))
+    if (const auto* meta = BossBD2Sim::getPedalMetadata(BossBD2Sim::routeIndexToPedalID(lastRoutingMode)))
         soloHeaderBar.setPedalInfo(meta->shortName, juce::String::fromUTF8(meta->fullName));
 
     const auto& pm = audioProcessor.getPresetManager();
@@ -9325,7 +9630,7 @@ int BossBD2AudioProcessorEditor::nextSoloRouteIndex(int delta) const
 {
     // Step through the pedals that are on the board, in signal order. Falls back to the
     // whole catalog when the board is empty.
-    constexpr int n = static_cast<int>(BossBD2Sim::PedalRoute::NumPedals);
+    constexpr int n = BossBD2Sim::kNumRoutes;
     std::vector<int> mounted;
     for (const auto id : audioProcessor.getPresetManager().getCurrentSlots())
     {
@@ -9336,9 +9641,9 @@ int BossBD2AudioProcessorEditor::nextSoloRouteIndex(int delta) const
 
     if (mounted.empty())
     {
-        if (lastRoutingMode < 0 || lastRoutingMode >= n)
-            return delta > 0 ? 0 : n - 1;
-        return (lastRoutingMode + n + (delta > 0 ? 1 : -1)) % n;
+        const int step = delta > 0 ? 1 : -1;
+        const int next = (juce::jlimit(0, n - 1, lastRoutingMode) + n + step) % n;
+        return next == BossBD2Sim::kRouteAllChain ? next + step : next; // that one is the board itself
     }
 
     const auto it = std::find(mounted.begin(), mounted.end(), lastRoutingMode);

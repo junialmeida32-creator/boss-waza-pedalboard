@@ -1,4 +1,5 @@
 #include "PresetManager.h"
+#include "../DSP/ExtraPedalSpecs.h"
 
 #include <algorithm>
 #include <cmath>
@@ -18,7 +19,7 @@ struct DefaultParamEntry
     float neutralValue;
 };
 
-constexpr std::array<DefaultParamEntry, 214> kAllParamDefaults {{
+constexpr std::array<DefaultParamEntry, 214> kBaseParamDefaults {{
     // BD-2w + Global (9)
     { "gain",             0.5f },
     { "tone",             0.5f },
@@ -283,6 +284,27 @@ constexpr std::array<DefaultParamEntry, 214> kAllParamDefaults {{
     { "slot_6_id", static_cast<float>(static_cast<int>(BossBD2Sim::kDefaultModularSlots[6])) },
     { "slot_7_id", static_cast<float>(static_cast<int>(BossBD2Sim::kDefaultModularSlots[7])) }
 }};
+
+/** Every stored parameter with its neutral value: the table above plus the table-driven pedals. */
+const std::vector<DefaultParamEntry>& allParamDefaults()
+{
+    static const std::vector<DefaultParamEntry> all = []
+    {
+        std::vector<DefaultParamEntry> v(kBaseParamDefaults.begin(), kBaseParamDefaults.end());
+        for (const auto& spec : BossBD2Sim::kExtraPedals)
+        {
+            for (int i = 0; i < spec.numParams; ++i)
+            {
+                const auto& q = spec.params[static_cast<std::size_t>(i)];
+                if (q.kind != BossBD2Sim::ExtraParamKind::Button)
+                    v.push_back({ q.id, q.def });
+            }
+            v.push_back({ spec.bypassId, 1.0f });
+        }
+        return v;
+    }();
+    return all;
+}
 
 const std::vector<std::pair<const char*, float>>& getFactoryPresetOverrides(int factoryIndex)
 {
@@ -894,17 +916,19 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
         juce::StringArray{ "1x (Off)", "2x", "4x" },
         2));
 
-    params.push_back(std::make_unique<juce::AudioParameterChoice>(
-        juce::ParameterID{ "pedalRouting", 1 },
-        "Pedal Routing",
-        juce::StringArray{
+    // "All (Chain)" keeps index 26 because sessions store it; later pedals come after it.
+    juce::StringArray routeChoices {
             "TU-3W Only", "XS-1 Only", "CP-1X Only", "MO-2 Only", "BP-1W Only",
             "BD-2w Only", "PX-1 Only", "CE-2w Only", "DC-2W Only", "RT-2 Only",
             "DM-2w Only", "RV-6 Only", "AC-2 Only", "BC-1X Only", "BB-1X Only",
             "OC-2 Only", "GEB-7 Only", "CEB-3 Only", "NS-1X Only", "GE-7 Only", "IR-2 Only",
             "OD-1 Only", "SD-1 Only", "SD-1W Only", "IR-200 Only", "NAM-1 Only", "All (Chain)"
-        },
-        kAllChainIdx));
+    };
+    for (const auto& spec : BossBD2Sim::kExtraPedals)
+        routeChoices.add(juce::String(spec.hostPrefix) + " Only");
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{ "pedalRouting", 1 }, "Pedal Routing", routeChoices, kAllChainIdx));
 
     // XS-1 Poly Shifter parameters
     params.push_back(std::make_unique<juce::AudioParameterFloat>(
@@ -1721,12 +1745,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
         juce::StringArray{ "Off (All Front)", "Row 2 (Send/Return)" }, 0));
 
     // Modular 8-Slot Routing Parameters (slot_0_id .. slot_7_id)
-    const juce::StringArray slotChoices {
+    juce::StringArray slotChoices {
         "Empty", "TU-3W", "XS-1", "CP-1X", "MO-2", "BP-1W",
         "BD-2w", "PX-1", "CE-2w", "DC-2W", "RT-2", "DM-2w", "RV-6", "AC-2",
         "BC-1X", "BB-1X", "OC-2", "GEB-7", "CEB-3", "NS-1X", "GE-7", "IR-2",
         "OD-1", "SD-1", "SD-1W", "IR-200", "NAM-1"
     };
+    for (const auto& spec : BossBD2Sim::kExtraPedals)
+        slotChoices.add(spec.hostPrefix);
 
     for (int s = 0; s < BossBD2Sim::kNumModularSlots; ++s)
     {
@@ -1736,6 +1762,27 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
             "Slot " + juce::String(s + 1) + " Pedal",
             slotChoices,
             defaultId));
+    }
+
+    // Table-driven pedals. Version hint 2: they were added after the first release.
+    for (const auto& spec : BossBD2Sim::kExtraPedals)
+    {
+        for (int i = 0; i < spec.numParams; ++i)
+        {
+            const auto& q = spec.params[static_cast<std::size_t>(i)];
+            const juce::ParameterID pid { q.id, 2 };
+            if (q.kind == BossBD2Sim::ExtraParamKind::Choice)
+                params.push_back(std::make_unique<juce::AudioParameterChoice>(
+                    pid, q.hostName, juce::StringArray::fromTokens(q.choices, "|", ""), juce::roundToInt(q.def)));
+            else if (q.kind == BossBD2Sim::ExtraParamKind::Button)
+                params.push_back(std::make_unique<juce::AudioParameterBool>(pid, q.hostName, false));
+            else
+                params.push_back(std::make_unique<juce::AudioParameterFloat>(
+                    pid, q.hostName,
+                    juce::NormalisableRange<float>(q.min, q.max, q.max - q.min > 2.0f ? 1.0f : 0.001f), q.def));
+        }
+        params.push_back(std::make_unique<juce::AudioParameterBool>(
+            juce::ParameterID{ spec.bypassId, 2 }, juce::String(spec.hostPrefix) + " Bypass", true));
     }
 
     return { params.begin(), params.end() };
@@ -1761,8 +1808,8 @@ const std::vector<juce::String>& PresetManager::getAllMusicalParameterIds()
     static const std::vector<juce::String> ids = []
     {
         std::vector<juce::String> v;
-        v.reserve(kAllParamDefaults.size() - 1);
-        for (const auto& e : kAllParamDefaults)
+        v.reserve(allParamDefaults().size() - 1);
+        for (const auto& e : allParamDefaults())
         {
             if (juce::String(e.id) != "pedalRouting")
                 v.emplace_back(e.id);
@@ -1908,8 +1955,8 @@ void PresetManager::applyParameterSetWithDefaults(const std::vector<ParamPair>& 
                                                   bool preserveRouting)
 {
     std::unordered_map<std::string, float> targetValues;
-    targetValues.reserve(kAllParamDefaults.size());
-    for (const auto& d : kAllParamDefaults)
+    targetValues.reserve(allParamDefaults().size());
+    for (const auto& d : allParamDefaults())
         targetValues[d.id] = d.neutralValue;
 
     for (const auto& o : overrides)
@@ -1932,7 +1979,7 @@ void PresetManager::applyParameterSetWithDefaults(const std::vector<ParamPair>& 
         targetValues[slotKey] = static_cast<float>(pidVal);
     }
 
-    for (const auto& d : kAllParamDefaults)
+    for (const auto& d : allParamDefaults())
     {
         if (preserveRouting && std::string(d.id) == "pedalRouting")
             continue;
@@ -2124,7 +2171,7 @@ bool PresetManager::applyXmlState(const juce::XmlElement& xml, bool preserveRout
     if (!xml.hasTagName(apvts.state.getType()))
         return false;
 
-    // Legacy v1/v2 XMLs without slot_*_id naturally inherit kDefaultModularSlots from kAllParamDefaults
+    // Legacy v1/v2 XMLs without slot_*_id naturally inherit kDefaultModularSlots from the neutral values
     std::unordered_map<std::string, float> parsedValues;
     for (const auto* child : xml.getChildIterator())
     {

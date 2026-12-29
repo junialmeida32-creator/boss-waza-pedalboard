@@ -26,6 +26,7 @@
 #include "DSP/PedalboardChain.h"
 #include "Presets/PresetManager.h"
 #include "UI/LevelMeter.h"
+#include "Presets/LoopMemories.h"
 
 #include <cmath>
 #include <cstdint>
@@ -1679,12 +1680,19 @@ bool testPresetManagerV2()
     auto& apvts = proc.apvts;
     PresetManager pm(apvts, tempDir);
 
-    // 1. Verify exact 214-parameter count + full round-trip XML serialization
+    // 1. Verify exact parameter count + full round-trip XML serialization
     std::vector<juce::String> allIds = PresetManager::getAllMusicalParameterIds();
     allIds.emplace_back("pedalRouting");
-    if (allIds.size() != 214)
+    std::size_t expectedIds = 214; // the first 26 pedals, amp, routing and globals
+    for (const auto& spec : BossBD2Sim::kExtraPedals)
     {
-        std::cerr << "[FAIL] PresetManagerV2: expected 214 parameters, got " << allIds.size() << "\n";
+        ++expectedIds; // bypass
+        for (int i = 0; i < spec.numParams; ++i)
+            expectedIds += spec.params[static_cast<std::size_t>(i)].kind != BossBD2Sim::ExtraParamKind::Button ? 1u : 0u;
+    }
+    if (allIds.size() != expectedIds)
+    {
+        std::cerr << "[FAIL] PresetManagerV2: expected " << expectedIds << " parameters, got " << allIds.size() << "\n";
         return false;
     }
 
@@ -4286,6 +4294,8 @@ static void unbypassAllPedals(BossBD2Sim::DSP::ModularPedalboard& b)
     b.getNS1X()->setBypassed(false);  b.getGE7()->setBypassed(false);  b.getIR2()->setBypassed(false);
     b.getIR200()->setBypassed(false); b.getOD1()->setBypassed(false);  b.getSD1()->setBypassed(false);
     b.getSD1w()->setBypassed(false);
+    for (int e = 0; e < BossBD2Sim::kNumExtraPedals; ++e)
+        b.getExtraPedal(e)->setBypassed(false);
 }
 
 static bool testHostRatesAndBlockSizes()
@@ -4297,12 +4307,14 @@ static bool testHostRatesAndBlockSizes()
     constexpr int kBlockPattern[] = { 1, 7, 64, 333, 512, 2, 511, 128 };
     constexpr int kPrepared       = 512;
 
-    // Three boards that together mount all 25 slot pedals.
-    const std::array<std::array<PedalID, kNumModularSlots>, 4> boards {{
+    // Boards that together mount every slot pedal.
+    const std::array<std::array<PedalID, kNumModularSlots>, 6> boards {{
         {{ PedalID::TU3W, PedalID::XS1, PedalID::CP1X, PedalID::MO2, PedalID::BP1W, PedalID::BD2W, PedalID::PX1, PedalID::CE2W }},
         {{ PedalID::DC2W, PedalID::RT2, PedalID::DM2W, PedalID::RV6, PedalID::AC2, PedalID::BC1X, PedalID::BB1X, PedalID::OC2 }},
         {{ PedalID::GEB7, PedalID::CEB3, PedalID::NS1X, PedalID::GE7, PedalID::IR2, PedalID::OD1, PedalID::SD1, PedalID::SD1W }},
         {{ PedalID::IR200, PedalID::Empty, PedalID::Empty, PedalID::Empty, PedalID::Empty, PedalID::Empty, PedalID::Empty, PedalID::Empty }},
+        {{ PedalID::XS100, PedalID::PW3, PedalID::DS1, PedalID::DS2, PedalID::HM2, PedalID::MT2, PedalID::OD3, PedalID::OD1X }},
+        {{ PedalID::DS1X, PedalID::CS3, PedalID::TR2, PedalID::AC3, PedalID::AD2, PedalID::RC5, PedalID::Empty, PedalID::Empty }},
     }};
 
     for (const double sr : kRates)
@@ -4354,7 +4366,523 @@ static bool testHostRatesAndBlockSizes()
             }
         }
     }
-    std::cout << "[PASS] HostRatesAndBlockSizes (25 pedals x 4 rates x 8 irregular block sizes)\n";
+    std::cout << "[PASS] HostRatesAndBlockSizes (39 pedals x 4 rates x 8 irregular block sizes)\n";
+    return true;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Table-driven pedals: routes and slots, clean bypass, matched loudness, pitch and wah sweep.
+// ---------------------------------------------------------------------------------------------
+static juce::AudioBuffer<float> runExtra(BossBD2Sim::DSP::ExtraPedal& pedal, const juce::AudioBuffer<float>& in, int block = 256)
+{
+    juce::AudioBuffer<float> out(in);
+    for (int pos = 0; pos < in.getNumSamples(); pos += block)
+    {
+        const int n = std::min(block, in.getNumSamples() - pos);
+        juce::AudioBuffer<float> part(out.getArrayOfWritePointers(), out.getNumChannels(), pos, n);
+        pedal.process(part);
+    }
+    return out;
+}
+
+static juce::AudioBuffer<float> sineBuffer(double hz, float amp, double seconds)
+{
+    juce::AudioBuffer<float> b(2, static_cast<int>(seconds * kSampleRate));
+    for (int i = 0; i < b.getNumSamples(); ++i)
+    {
+        const float x = amp * static_cast<float>(std::sin(2.0 * std::numbers::pi * hz * i / kSampleRate));
+        b.setSample(0, i, x);
+        b.setSample(1, i, x);
+    }
+    return b;
+}
+
+static double toneLevel(const juce::AudioBuffer<float>& b, double hz, int from)
+{
+    double re = 0.0, im = 0.0;
+    for (int i = from; i < b.getNumSamples(); ++i)
+    {
+        const double a = 2.0 * std::numbers::pi * hz * i / kSampleRate;
+        re += b.getSample(0, i) * std::cos(a);
+        im += b.getSample(0, i) * std::sin(a);
+    }
+    return 2.0 * std::sqrt(re * re + im * im) / (b.getNumSamples() - from);
+}
+
+static bool testExtraPedals()
+{
+    using namespace BossBD2Sim;
+    using namespace BossBD2Sim::DSP;
+    auto fail = [](const juce::String& what)
+    {
+        std::cerr << "[FAIL] ExtraPedals: " << what << "\n";
+        return false;
+    };
+
+    // The saved value 26 is still the whole board, and every pedal has a route of its own.
+    if (routeIndexToPedalID(kRouteAllChain) != PedalID::Empty || pedalIdToRouteIndex(PedalID::NAM) != 25)
+        return fail("route 26 must stay the whole board");
+    for (int id = 1; id < static_cast<int>(PedalID::Count); ++id)
+        if (routeIndexToPedalID(pedalIdToRouteIndex(static_cast<PedalID>(id))) != static_cast<PedalID>(id)
+            || getPedalMetadata(static_cast<PedalID>(id)) == nullptr)
+            return fail("route or catalog entry of pedal " + juce::String(id));
+
+    DummyAPVTSProcessor proc;
+    auto* route = dynamic_cast<juce::AudioParameterChoice*>(proc.apvts.getParameter("pedalRouting"));
+    auto* slot  = dynamic_cast<juce::AudioParameterChoice*>(proc.apvts.getParameter("slot_0_id"));
+    if (route->choices[kRouteAllChain] != "All (Chain)" || route->choices.size() != kNumRoutes
+        || slot->choices.size() != static_cast<int>(PedalID::Count))
+        return fail("routing and slot lists");
+    for (std::size_t e = 0; e < kExtraPedals.size(); ++e)
+    {
+        const auto& spec = kExtraPedals[e];
+        const int id     = static_cast<int>(spec.id);
+        if (id != kFirstExtraPedalId + static_cast<int>(e) || slot->choices[id] != spec.hostPrefix
+            || route->choices[id] != juce::String(spec.hostPrefix) + " Only"
+            || juce::String(getPedalMetadata(spec.id)->bypassParamId) != spec.bypassId)
+            return fail(juce::String(spec.hostPrefix) + " is out of order in a table");
+        for (int i = 0; i < spec.numParams; ++i)
+        {
+            const auto& q = spec.params[static_cast<std::size_t>(i)];
+            if (std::abs(proc.apvts.getRawParameterValue(q.id)->load() - q.def) > 0.001f)
+                return fail(juce::String(q.id) + " does not start at its default");
+        }
+    }
+
+    const auto in = sineBuffer(220.0, 0.25f, 0.4);
+    for (const auto& spec : kExtraPedals)
+    {
+        auto pedal = createExtraPedal(spec.id);
+        pedal->setBypassed(true);
+        pedal->prepare(kSampleRate, 256, 2);
+        const auto out = runExtra(*pedal, in);
+        const int lat  = pedal->getLatencySamples();
+        for (int i = lat; i < in.getNumSamples(); ++i)
+            if (std::abs(out.getSample(0, i) - in.getSample(0, i - lat)) > 1.0e-6f)
+                return fail(juce::String(spec.hostPrefix) + " changes the sound while off");
+    }
+
+    // Wah: the heel lets the low tone through, the toe the high one.
+    for (const float mode : { 0.0f, 1.0f })
+    {
+        auto band = [&](float pos, double hz)
+        {
+            auto wah = createExtraPedal(PedalID::PW3);
+            wah->setParam(0, pos);
+            wah->setParam(1, mode);
+            wah->setBypassed(false);
+            wah->prepare(kSampleRate, 256, 2);
+            return toneLevel(runExtra(*wah, sineBuffer(hz, 0.05f, 0.3)), hz, 4800);
+        };
+        if (band(0.0f, 420.0) < 3.0 * band(0.0f, 2000.0) || band(1.0f, 2000.0) < 3.0 * band(1.0f, 420.0) * (mode > 0.5f ? 0.5 : 1.0))
+            return fail("the wah pedal does not sweep");
+    }
+
+    // XS-100: the toe reaches the chosen range, the heel is the untouched sound.
+    {
+        auto shifted = [&](float pos, float range)
+        {
+            auto xs = createExtraPedal(PedalID::XS100);
+            xs->setParam(0, pos);
+            xs->setParam(1, range);
+            xs->setBypassed(false);
+            xs->prepare(kSampleRate, 256, 2);
+            return runExtra(*xs, sineBuffer(220.0, 0.25f, 0.6));
+        };
+        const auto heel = shifted(0.0f, 10.0f), up = shifted(1.0f, 10.0f), down = shifted(1.0f, 3.0f);
+        if (toneLevel(heel, 220.0, 9600) < 0.24 || toneLevel(up, 440.0, 9600) < 5.0 * toneLevel(up, 220.0, 9600)
+            || toneLevel(down, 110.0, 9600) < 5.0 * toneLevel(down, 220.0, 9600))
+            return fail("XS-100 pitch (heel " + juce::String(toneLevel(heel, 220.0, 9600)) + ", up "
+                        + juce::String(toneLevel(up, 440.0, 9600)) + ", down " + juce::String(toneLevel(down, 110.0, 9600)) + ")");
+    }
+
+    std::cout << "[PASS] ExtraPedals (" << kNumExtraPedals << " pedals: routes, defaults, bypass, wah and shifter)\n";
+    return true;
+}
+
+// The loop station's 99 memories: written, read back, renamed, erased, at another rate, and in a session.
+static bool testLoopMemories()
+{
+    using BossBD2Sim::DSP::BossRC5;
+    using Memories = BossBD2Sim::Presets::LoopMemories;
+    auto fail = [](const juce::String& why) { std::cerr << "[FAIL] Loop memories: " << why << "\n"; return false; };
+    const auto folder = juce::File::getSpecialLocation(juce::File::tempDirectory).getNonexistentChildFile("jp-loops", "");
+    struct Cleanup { juce::File f; ~Cleanup() { f.deleteRecursively(); } } cleanup { folder };
+
+    DummyAPVTSProcessor proc;
+    juce::CriticalSection lock;
+    BossRC5 rc;
+    rc.prepare(48000.0, 512, 2);
+    rc.setMounted(true);
+    auto sine = [](int n, double rate)
+    {
+        juce::AudioBuffer<float> b(2, n);
+        for (int i = 0; i < n; ++i)
+        {
+            b.setSample(0, i, 0.4f * static_cast<float>(std::sin(2.0 * juce::MathConstants<double>::pi * 300.0 * i / rate)));
+            b.setSample(1, i, 0.2f * static_cast<float>(std::cos(2.0 * juce::MathConstants<double>::pi * 500.0 * i / rate)));
+        }
+        return b;
+    };
+    auto same = [](const juce::AudioBuffer<float>& a, const juce::AudioBuffer<float>& b, float within)
+    {
+        if (a.getNumSamples() != b.getNumSamples())
+            return false;
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < a.getNumSamples(); ++i)
+                if (std::abs(a.getSample(ch, i) - b.getSample(ch, i)) > within)
+                    return false;
+        return true;
+    };
+    auto set = [&](const char* id, float v) { auto* p = proc.apvts.getParameter(id); p->setValueNotifyingHost(p->convertTo0to1(v)); };
+    auto get = [&](const char* id) { return proc.apvts.getRawParameterValue(id)->load(); };
+    const auto phrase = sine(48000, 48000.0);
+    {
+        Memories m(proc.apvts, rc, lock, folder);
+        if (m.hasPhrase(4) || m.isUnsaved() || m.getName(4) != juce::String::fromUTF8("Mem\xc3\xb3ria 05"))
+            return fail("not empty at first");
+        rc.replacePhrase(lock, phrase);
+        if (!m.isUnsaved())
+            return fail("a new phrase counts as saved");
+        set("rc5_tempo", 97.0f);
+        set("rc5_kit", 3.0f);
+        if (!m.write(4) || m.isUnsaved() || m.getCurrent() != 4 || !m.hasPhrase(4))
+            return fail("write");
+        m.rename(4, "Refrao longo demais");
+        if (m.getName(4) != "Refrao longo")
+            return fail("name: " + m.getName(4));
+        m.select(0);
+        if (rc.getState() != BossRC5::State::Empty || std::abs(get("rc5_tempo") - 120.0f) > 0.01f || get("rc5_kit") > 0.01f)
+            return fail("an empty memory keeps the last one's settings");
+    }
+    {
+        Memories m(proc.apvts, rc, lock, folder); // as after opening the program again
+        if (!m.hasPhrase(4) || m.getName(4) != "Refrao longo")
+            return fail("gone after reopening");
+        m.select(4);
+        if (std::abs(get("rc5_tempo") - 97.0f) > 0.01f || std::abs(get("rc5_kit") - 3.0f) > 0.01f || !same(rc.copyPhrase(lock), phrase, 0.0f))
+            return fail("read back differently");
+
+        // Another sample rate: same length in time, same notes, no click at the ends.
+        rc.prepare(44100.0, 512, 2);
+        rc.setMounted(true);
+        m.tick();
+        if (!same(rc.copyPhrase(lock), sine(44100, 44100.0), 0.01f)) // half a sample of delay at most
+            return fail("at 44.1 kHz");
+        rc.prepare(48000.0, 512, 2);
+        rc.setMounted(true);
+        m.tick();
+        if (!same(rc.copyPhrase(lock), phrase, 0.0f))
+            return fail("back at 48 kHz");
+
+        m.erase(4);
+        if (m.hasPhrase(4) || rc.getState() != BossRC5::State::Empty || folder.getNumberOfChildFiles(juce::File::findFiles) != 0)
+            return fail("erase");
+        rc.replacePhrase(lock, phrase);
+        m.write(7);
+        m.restoreIndex(0);
+        if (rc.getState() != BossRC5::State::Empty)
+            return fail("session on another memory keeps the phrase");
+        m.restoreIndex(7);
+        if (!same(rc.copyPhrase(lock), phrase, 0.0f))
+            return fail("session does not bring its phrase");
+    }
+    std::cout << "[PASS] Loop memories (write, read, rename, erase, 44.1 kHz, session)\n";
+    return true;
+}
+
+static bool testLooper()
+{
+    using namespace BossBD2Sim;
+    using namespace BossBD2Sim::DSP;
+    using State = BossRC5::State;
+    constexpr int kB = 480;
+
+    BossRC5 rc;
+    const auto& spec = *getExtraPedalSpec(PedalID::RC5);
+    for (int i = 0; i < spec.numParams; ++i)
+        rc.setParam(i, spec.params[static_cast<std::size_t>(i)].def);
+    auto set = [&](const char* id, float v)
+    {
+        for (int i = 0; i < spec.numParams; ++i)
+            if (juce::String(spec.params[static_cast<std::size_t>(i)].id) == id)
+                rc.setParam(i, v);
+    };
+    set("rc5_rec_action", 1.0f); // record, then play
+    rc.setBypassed(false);
+    rc.prepare(kSampleRate, kB, 2);
+
+    auto fail = [](const juce::String& what)
+    {
+        std::cerr << "[FAIL] Looper: " << what << "\n";
+        return false;
+    };
+    juce::AudioBuffer<float> out;
+    auto play = [&](double hz, float amp, double seconds)
+    {
+        out = runExtra(rc, hz > 0.0 ? sineBuffer(hz, amp, seconds) : sineBuffer(100.0, 0.0f, seconds), kB);
+    };
+    auto tap = [&](BossRC5::Button b)
+    {
+        rc.setButton(b, true); // shorter than a block, like a mouse click
+        rc.setButton(b, false);
+    };
+    auto heard = [&](double hz) { return toneLevel(out, hz, 0); };
+
+    // Record one second of 300 Hz, then hear it again (exact: 300 cycles).
+    tap(BossRC5::Switch);
+    play(300.0, 0.2f, 1.0);
+    if (rc.getState() != State::Recording)
+        return fail("does not record");
+    tap(BossRC5::Switch);
+    play(0.0, 0.0f, 1.0);
+    if (rc.getState() != State::Playing || std::abs(rc.getLoopSeconds() - 1.0f) > 0.001f || std::abs(heard(300.0) - 0.2) > 0.01)
+        return fail("does not play back at the same level: " + juce::String(heard(300.0)));
+    play(0.0, 0.0f, 1.0);
+    float jump = 0.0f;
+    for (int i = 1; i < out.getNumSamples(); ++i)
+        jump = std::max(jump, std::abs(out.getSample(0, i) - out.getSample(0, i - 1)));
+    if (jump > 0.012f) // 0.2 at 300 Hz moves 0.0079 per sample
+        return fail("clicks at the loop point: " + juce::String(jump));
+
+    // Two layers; undo takes only the last one away, and again brings it back.
+    auto dub = [&](double hz)
+    {
+        tap(BossRC5::Switch);
+        play(hz, 0.2f, 1.0);
+        tap(BossRC5::Switch);
+        play(0.0, 0.0f, 1.0);
+    };
+    dub(500.0);
+    dub(700.0);
+    if (std::abs(heard(300.0) - 0.2) > 0.01 || std::abs(heard(500.0) - 0.2) > 0.01 || std::abs(heard(700.0) - 0.2) > 0.01)
+        return fail("overdub");
+    tap(BossRC5::Undo);
+    play(0.0, 0.0f, 0.1);
+    play(0.0, 0.0f, 1.0);
+    if (!rc.isUndone() || heard(700.0) > 0.005 || std::abs(heard(500.0) - 0.2) > 0.01)
+        return fail("undo");
+    tap(BossRC5::Undo);
+    play(0.0, 0.0f, 0.1);
+    play(0.0, 0.0f, 1.0);
+    if (std::abs(heard(700.0) - 0.2) > 0.01)
+        return fail("redo");
+
+    // Holding the switch while it plays also undoes, without keeping what came in meanwhile.
+    rc.setButton(BossRC5::Switch, true);
+    play(900.0, 0.2f, 2.1);
+    rc.setButton(BossRC5::Switch, false);
+    play(0.0, 0.0f, 0.9);
+    play(0.0, 0.0f, 1.0);
+    if (rc.getState() != State::Playing || heard(700.0) > 0.005 || heard(900.0) > 0.005 || std::abs(heard(500.0) - 0.2) > 0.01)
+        return fail("undo by holding the switch");
+
+    // Two quick taps stop it; what came in between them is not kept.
+    tap(BossRC5::Switch);
+    play(900.0, 0.2f, 0.2);
+    tap(BossRC5::Switch);
+    play(0.0, 0.0f, 0.5);
+    if (rc.getState() != State::Stopped || out.getMagnitude(4800, 4800) > 1.0e-6f)
+        return fail("double tap does not stop");
+    rc.reset(); // a transport reset keeps the phrase
+    tap(BossRC5::Switch);
+    play(0.0, 0.0f, 1.0);
+    if (std::abs(heard(300.0) - 0.2) > 0.01 || heard(900.0) > 0.005)
+        return fail("phrase lost after stopping");
+
+    // Off (or off the board): silent, stopped, phrase kept. Then clear.
+    rc.setBypassed(true);
+    play(0.0, 0.0f, 0.1);
+    play(0.0, 0.0f, 0.1);
+    if (rc.getState() != State::Stopped || out.getMagnitude(0, out.getNumSamples()) > 1.0e-6f)
+        return fail("keeps running while off");
+    rc.setBypassed(false);
+    tap(BossRC5::Clear);
+    play(0.0, 0.0f, 0.1);
+    if (rc.getState() != State::Empty || rc.getLoopSeconds() > 0.0f)
+        return fail("clear");
+
+    // With the drums on, the phrase closes on the bar: 120 BPM, 4/4 = 2 s, early and late.
+    rc.setParam(4, 1.0f);
+    for (const double seconds : { 1.9, 2.1 })
+    {
+        tap(BossRC5::Switch);
+        play(300.0, 0.2f, seconds);
+        tap(BossRC5::Switch);
+        play(0.0, 0.0f, 0.5);
+        if (rc.getState() != State::Playing || std::abs(rc.getLoopSeconds() - 2.0f) > 0.0001f)
+            return fail("bar length " + juce::String(rc.getLoopSeconds()));
+        tap(BossRC5::Clear);
+        play(0.0, 0.0f, 0.7);
+    }
+
+    // What the RC-5's menus change. Drums off again.
+    set("rc5_rhythm", 0.0f);
+    auto record = [&](double hz, double seconds)
+    {
+        tap(BossRC5::Clear);
+        play(0.0, 0.0f, 0.1);
+        tap(BossRC5::Switch);
+        play(hz, 0.2f, seconds);
+        tap(BossRC5::Switch);
+        play(0.0, 0.0f, 0.05);
+    };
+    set("rc5_rec_action", 0.0f);
+    record(300.0, 1.0);
+    if (rc.getState() != State::Overdubbing)
+        return fail("REC > DUB");
+    play(500.0, 0.2f, 1.0);
+    tap(BossRC5::Switch);
+    play(0.0, 0.0f, 1.0);
+    play(0.0, 0.0f, 1.0);
+    if (rc.getState() != State::Playing || std::abs(heard(300.0) - 0.2) > 0.01 || std::abs(heard(500.0) - 0.2) > 0.02)
+        return fail("the layer right after recording");
+    set("rc5_rec_action", 1.0f);
+
+    set("rc5_dub_mode", 1.0f); // replace: what was there goes away
+    dub(700.0);
+    play(0.0, 0.0f, 1.0);
+    if (heard(300.0) > 0.02 || std::abs(heard(700.0) - 0.2) > 0.02)
+        return fail("REPLACE keeps the old phrase");
+    set("rc5_dub_mode", 0.0f);
+
+    set("rc5_measure", 1.0f); // closes by itself after one bar of 2 s
+    tap(BossRC5::Clear);
+    play(0.0, 0.0f, 0.1);
+    tap(BossRC5::Switch);
+    play(300.0, 0.2f, 2.5);
+    if (rc.getState() != State::Playing || std::abs(rc.getLoopSeconds() - 2.0f) > 0.0001f)
+        return fail("MEASURE");
+    set("rc5_measure", 0.0f);
+
+    set("rc5_auto_rec", 1.0f);
+    tap(BossRC5::Clear);
+    play(0.0, 0.0f, 0.1);
+    tap(BossRC5::Switch);
+    play(0.0, 0.0f, 0.5);
+    if (rc.getState() != State::Standby)
+        return fail("AUTO REC does not wait");
+    play(300.0, 0.2f, 0.5);
+    if (rc.getState() != State::Recording || std::abs(rc.getLoopSeconds() - 0.5f) > 0.01f)
+        return fail("AUTO REC does not start with the note");
+    set("rc5_auto_rec", 0.0f);
+
+    set("rc5_oneshot", 1.0f);
+    record(300.0, 0.5);
+    play(0.0, 0.0f, 0.7);
+    if (rc.getState() != State::Stopped)
+        return fail("1SHOT does not stop by itself");
+    set("rc5_oneshot", 0.0f);
+
+    // Reverse: a rising note comes out falling. Half of the phrase at 300, half at 500 Hz.
+    tap(BossRC5::Clear);
+    play(0.0, 0.0f, 0.1);
+    tap(BossRC5::Switch);
+    play(300.0, 0.2f, 0.5);
+    play(500.0, 0.2f, 0.5);
+    set("rc5_reverse", 1.0f);
+    tap(BossRC5::Switch);
+    play(0.0, 0.0f, 0.4);
+    if (heard(500.0) < 0.15 || heard(300.0) > 0.03)
+        return fail("REVERSE");
+    set("rc5_reverse", 0.0f);
+
+    set("rc5_stop_mode", 2.0f); // to the end of the phrase
+    record(300.0, 1.0);
+    tap(BossRC5::Stop);
+    play(0.0, 0.0f, 0.5);
+    if (rc.getState() != State::Playing || !rc.isEnding())
+        return fail("LOOP END stops too early");
+    play(0.0, 0.0f, 0.6);
+    if (rc.getState() != State::Stopped)
+        return fail("LOOP END does not stop");
+    set("rc5_stop_mode", 1.0f); // fade out over one bar, 2 s
+    record(300.0, 1.0);
+    tap(BossRC5::Stop);
+    play(0.0, 0.0f, 1.0);
+    const double halfWay = heard(300.0);
+    play(0.0, 0.0f, 1.1);
+    if (halfWay < 0.08 || halfWay > 0.19 || rc.getState() != State::Stopped)
+        return fail("FADE OUT (" + juce::String(halfWay) + ")");
+    set("rc5_stop_mode", 0.0f);
+
+    set("rc5_rec_count", 1.0f);
+    tap(BossRC5::Clear);
+    play(0.0, 0.0f, 0.1);
+    tap(BossRC5::Switch);
+    play(0.0, 0.0f, 1.9);
+    if (rc.getState() != State::CountIn || out.getMagnitude(0, out.getNumSamples()) < 0.02f)
+        return fail("REC COUNT");
+    play(0.0, 0.0f, 0.2);
+    if (rc.getState() != State::Recording)
+        return fail("REC COUNT does not hand over");
+    set("rc5_rec_count", 0.0f);
+
+    // Rhythm waiting for the loop: in with it, out with it.
+    tap(BossRC5::Clear);
+    set("rc5_rhythm", 2.0f);
+    set("rc5_rhythm_stop", 1.0f);
+    play(0.0, 0.0f, 0.5);
+    if (rc.isRhythmPlaying())
+        return fail("READY plays on its own");
+    tap(BossRC5::Switch);
+    play(0.0, 0.0f, 1.9);
+    if (!rc.isRhythmPlaying())
+        return fail("READY does not start with the loop");
+    tap(BossRC5::Switch);
+    play(0.0, 0.0f, 1.2);
+    tap(BossRC5::Stop);
+    play(0.0, 0.0f, 0.1);
+    if (rc.isRhythmPlaying())
+        return fail("LOOP STOP leaves the rhythm running");
+    tap(BossRC5::Clear);
+    set("rc5_rhythm_stop", 0.0f);
+
+    // Every pattern, kit and beat: sound, within range, and the bar has the right length.
+    set("rc5_rhythm", 1.0f);
+    for (int i = 0; i < rhythm::kNumPatterns; ++i)
+    {
+        set("rc5_beat_pattern", static_cast<float>(i));
+        set("rc5_kit", static_cast<float>(i % rhythm::NumKits));
+        set("rc5_variation", static_cast<float>(i % 2));
+        set("rc5_part4", 1.0f);
+        play(0.0, 0.0f, 0.02);
+        play(0.0, 0.0f, 2.0);
+        const float top = out.getMagnitude(0, out.getNumSamples());
+        if (i + 1 < rhythm::kNumPatterns ? (top < 0.03f || top > 0.95f) : false)
+            return fail("pattern " + juce::String(i + 1) + " peaks at " + juce::String(top));
+    }
+    set("rc5_beat_pattern", 0.0f);
+    for (int b = 0; b < 17; ++b)
+    {
+        set("rc5_beat", static_cast<float>(b));
+        set("rc5_measure", 1.0f);
+        tap(BossRC5::Clear);
+        play(0.0, 0.0f, 0.1);
+        tap(BossRC5::Switch);
+        play(0.0, 0.0f, 4.0);
+        const auto beat = rhythm::beatAt(b);
+        if (std::abs(rc.getLoopSeconds() - beat.count * (beat.unit == 8 ? 0.25f : 0.5f)) > 0.001f)
+            return fail("a bar of " + juce::String(beat.count) + "/" + juce::String(beat.unit) + " lasts " + juce::String(rc.getLoopSeconds()));
+    }
+    set("rc5_rhythm", 0.0f);
+
+    // Saving and loading keep the phrase bit by bit.
+    set("rc5_measure", 0.0f);
+    record(300.0, 1.0);
+    juce::CriticalSection lock;
+    const auto saved = rc.copyPhrase(lock);
+    tap(BossRC5::Clear);
+    play(0.0, 0.0f, 0.1);
+    rc.replacePhrase(lock, saved);
+    const auto again = rc.copyPhrase(lock);
+    if (saved.getNumSamples() != 48000 || again.getNumSamples() != 48000 || saved.getMagnitude(0, 48000) < 0.19f)
+        return fail("copy of the phrase");
+    for (int i = 0; i < 48000; ++i)
+        if (!juce::exactlyEqual(saved.getSample(0, i), again.getSample(0, i)))
+            return fail("the phrase changed after saving and loading");
+
+    std::cout << "[PASS] Looper (record, overdub, undo and redo, hold, double tap, clear, bar length, every RC-5 mode, 57 patterns, save and load)\n";
     return true;
 }
 
@@ -4773,6 +5301,9 @@ int main()
     allPassed &= testOutputLimiter();
     allPassed &= testHeaderLevelMeter();
     allPassed &= testHostRatesAndBlockSizes();
+    allPassed &= testExtraPedals();
+    allPassed &= testLooper();
+    allPassed &= testLoopMemories();
     allPassed &= (testNamSampleRateConversion() == 1);
 
     return allPassed ? 0 : 1;

@@ -257,6 +257,13 @@ private:
 
     // Board view: docked editor for the clicked pedal (see openQuickEditor()).
     BossBD2Sim::UI::BoardQuickEditor quickEditor;
+    // Table-driven pedals: one view each, same order as kExtraPedals.
+    std::array<std::unique_ptr<BossBD2Sim::UI::ExtraPedalView>, BossBD2Sim::kNumExtraPedals> extraViews;
+    mutable std::array<juce::Image, BossBD2Sim::kNumExtraPedals> extraChassisCache; // drawn on first use
+    std::array<bool, BossBD2Sim::kNumExtraPedals> lastExtraActive {};
+    BossBD2Sim::UI::LooperScreen looperScreen;
+    [[nodiscard]] BossBD2Sim::UI::ExtraPedalView& looperView() const;
+    void updateExtraPedals();
     bool quickEditorOpen = false;
     [[nodiscard]] juce::Rectangle<float> getQuickDisplayArea() const;
     void openQuickEditor(BossBD2Sim::PedalID id);
@@ -870,6 +877,12 @@ private:
         }
     };
     OverlayClickCatcher overlayCatcher;
+    juce::TextButton infoBtn { "i" };
+    void tagControl(juce::Component& comp, const juce::String& paramId);
+    juce::String currentValueText(const juce::String& paramId) const;
+    static bool loadTipsEnabled();
+    static void saveTipsEnabled(bool on);
+    void styleInfoButton();
     void updateOverlayCatcher();
     void handleOverlayClick(juce::Point<int> logicalPt);
     BossBD2Sim::UI::LibraryDrawerComponent libraryDrawer;
@@ -879,18 +892,44 @@ private:
     struct FadingTooltipWindow final : public juce::TooltipWindow
     {
         using juce::TooltipWindow::TooltipWindow;
+        bool tipsEnabled = true;
+        std::function<juce::String(const juce::String&)> valueFor;
+
+        // Off switch, and the control's current value as a last line.
+        juce::String getTipFor(juce::Component& c) override
+        {
+            if (!tipsEnabled)
+                return {};
+            auto tip = juce::TooltipWindow::getTipFor(c);
+            if (auto* lf = dynamic_cast<BossBD2Sim::UI::BD2LookAndFeel*>(&getLookAndFeel()))
+            {
+                lf->tipAnchor = getLocalArea(&c, c.getLocalBounds()) + getPosition(); // same space as the tip's bounds
+                auto* top = c.getTopLevelComponent();
+                lf->tipArea = getLocalArea(top, top->getLocalBounds()) + getPosition();
+            }
+            const auto id = c.getProperties().getWithDefault("paramId", {}).toString();
+            if (tip.isNotEmpty() && id.isNotEmpty() && valueFor != nullptr)
+            {
+                const auto v = valueFor(id);
+                if (v.isNotEmpty())
+                    tip << "\nAgora: " << v;
+            }
+            return tip;
+        }
         void visibilityChanged() override
         {
             juce::TooltipWindow::visibilityChanged();
             if (!isVisible())
                 return;
+            toFront(false);
             setAlpha(0.0f);
             juce::Component::SafePointer<juce::Component> safe(this);
             for (int i = 1; i <= 6; ++i)
                 ::juce::Timer::callAfterDelay(16 * i, [safe, i] { if (safe != nullptr) safe->setAlpha(static_cast<float>(i) / 6.0f); });
         }
     };
-    FadingTooltipWindow tooltipWindow { this, 350 };
+    // Own little window above everything (the editor paints its dimming over its children).
+    FadingTooltipWindow tooltipWindow { nullptr, 350 };
 
     std::array<BossBD2Sim::PedalID, BossBD2Sim::kNumModularSlots> lastSlotIds {};
     bool ampViewOpen          = false;

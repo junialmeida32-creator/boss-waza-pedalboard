@@ -129,6 +129,9 @@ target_sources(BossBD2Sim
         Source/UI/BD2LookAndFeel.cpp
         Source/UI/BD2LookAndFeel.h
         Source/UI/BoardQuickEditor.h
+        Source/UI/ExtraPedalUI.h
+    Source/UI/LooperLcd.h
+    Source/UI/LooperUI.h
         Source/UI/PtBR.h
         Source/UI/CaseTextures.h
         Source/UI/JLogo.h
@@ -161,6 +164,14 @@ target_sources(BossBD2Sim
         Source/DSP/LoudnessTrim.h
         Source/DSP/LoudnessTables.h
         Source/DSP/OutputLimiter.h
+        Source/DSP/ExtraPedalSpecs.h
+        Source/DSP/ExtraPedals.cpp
+        Source/DSP/ExtraPedals.h
+        Source/DSP/BossRC5.cpp
+        Source/DSP/BossRC5.h
+        Source/DSP/LooperRhythms.h
+    Source/Presets/LoopMemories.h
+        Source/DSP/SpliceShifter.h
         Source/DSP/BossAC2.cpp
         Source/DSP/BossAC2.h
         Source/DSP/BossBassDynamics.cpp
@@ -220,7 +231,7 @@ target_compile_definitions(BossBD2Sim
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0
         JUCE_DISPLAY_SPLASH_SCREEN=0
-        BOSS_BUILD_CODENAME="Pedaleira completa - 26 pedais - IR-200 - NAM-1"
+        BOSS_BUILD_CODENAME="Pedaleira completa - 40 pedais - IR-200 - NAM-1"
 )
 
 if(MSVC)
@@ -277,6 +288,14 @@ add_executable(BossBD2Tests
     Source/DSP/ModularPedalboard.cpp
     Source/DSP/ModularPedalboard.h
     Source/DSP/PedalID.h
+    Source/DSP/ExtraPedalSpecs.h
+    Source/DSP/ExtraPedals.cpp
+    Source/DSP/ExtraPedals.h
+    Source/DSP/BossRC5.cpp
+    Source/DSP/BossRC5.h
+    Source/DSP/LooperRhythms.h
+    Source/Presets/LoopMemories.h
+    Source/DSP/SpliceShifter.h
     Source/DSP/BossAC2.cpp
     Source/DSP/BossAC2.h
     Source/DSP/BossBassDynamics.cpp
@@ -341,6 +360,7 @@ target_compile_definitions(BossBD2Tests
 target_link_libraries(BossBD2Tests
     PRIVATE
         NeuralAmpModelerCore
+        juce::juce_audio_formats
         juce::juce_audio_processors
         juce::juce_dsp
         juce::juce_audio_basics

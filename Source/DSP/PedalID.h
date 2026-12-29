@@ -36,11 +36,29 @@ enum class PedalID : int
     SD1W  = 24,
     IR200 = 25,
     NAM   = 26,
-    Count = 27
+    // From here on the pedals are table-driven (ExtraPedalSpecs.h). Ids are saved in
+    // sessions and presets: never renumber, only append.
+    XS100 = 27,
+    PW3   = 28,
+    DS1   = 29,
+    DS2   = 30,
+    HM2   = 31,
+    MT2   = 32,
+    OD3   = 33,
+    OD1X  = 34,
+    DS1X  = 35,
+    CS3   = 36,
+    TR2   = 37,
+    AC3   = 38,
+    AD2   = 39,
+    RC5   = 40,
+    Count = 41
 };
 
+constexpr int kFirstExtraPedalId = 27;
+
 constexpr int kNumModularSlots = 8;
-constexpr int kNumPedalModels  = 26;
+constexpr int kNumPedalModels  = static_cast<int>(PedalID::Count) - 1;
 
 constexpr std::array<const char*, kNumModularSlots> kSlotParamIds {{
     "slot_0_id",
@@ -156,7 +174,49 @@ constexpr std::array<PedalMetadata, kNumPedalModels> kPedalCatalog {{
       "ir200_bypass", 0xff282d35u, 0xff5a6678u },
     { PedalID::NAM,   "J-NAM",  "J-NAM Amp Neural",        "AMP & CAB",        "Neural Amp Modeler (captura .nam)",
       "Pedal dedicado ao Neural Amp Modeler, com troca instantânea de capturas .nam, ganho de entrada e saída, noise gate, EQ de 3 bandas e bypass sem estalos.",
-      "nam_enabled",  0xff22d3eeu, 0xff0d3a46u }
+      "nam_enabled",  0xff22d3eeu, 0xff0d3a46u },
+    { PedalID::XS100, "J-TPP", "J-TPP Transpositor com Pedal", "UTILITY & PITCH", "Transpositor polifônico com pedal, até 4 oitavas",
+      "Transpositor polifônico com pedal de expressão: sobe ou desce até 4 oitavas com o pé, com tempo de subida e descida separados e afinação fixa somada. Coloque cedo, antes dos drives.",
+      "xs100_bypass", 0xff3f8fdcu, 0xff1b4f86u },
+    { PedalID::PW3, "J-WH", "J-WH Wah de Pé", "MODULATION", "Pedal de wah com voz vintage e encorpada",
+      "Wah clássico de pé, com a voz Vintage dos anos 60 e a Encorpada, que mantém os graves. Coloque antes da distorção para o som tradicional.",
+      "pw3_bypass", 0xff9aa3aeu, 0xff26292eu },
+    { PedalID::DS1, "J-DS", "J-DS Distortion", "DRIVE", "A distorção laranja clássica",
+      "Distorção clássica de três knobs, com o tom que afunda os médios no meio do curso. Base de muito rock dos anos 80 e 90.",
+      "ds1_bypass", 0xfff28434u, 0xff7a3a0cu },
+    { PedalID::DS2, "J-DT", "J-DT Turbo Distortion", "DRIVE", "Distorção com modo Turbo para solo",
+      "Duas distorções em uma: a I é quente e plana, a II empurra os médios para o solo aparecer na banda. Funciona muito bem em amp limpo.",
+      "ds2_bypass", 0xfff0702au, 0xff74300au },
+    { PedalID::HM2, "J-MP", "J-MP Heavy Metal", "DRIVE", "A motosserra do metal sueco",
+      "Distorção pesada com graves e agudos separados. Com tudo no máximo dá o famoso som de motosserra do death metal sueco.",
+      "hm2_bypass", 0xfff07a22u, 0xff2a2c30u },
+    { PedalID::MT2, "J-MZ", "J-MZ Metal Zone", "DRIVE", "Alto ganho com médios paramétricos",
+      "Distorção de altíssimo ganho e sustentação longa, com equalizador de três bandas e médios ajustáveis de 240 Hz a 6,3 kHz.",
+      "mt2_bypass", 0xffa9b0bau, 0xff33363bu },
+    { PedalID::OD3, "J-ODD", "J-ODD OverDrive Duplo", "DRIVE", "Overdrive de dois estágios, cheio e aberto",
+      "Overdrive de dois estágios em paralelo, com mais graves e dinâmica do que os clássicos. Vai do limpo quente ao crunch encorpado.",
+      "od3_bypass", 0xffeec040u, 0xff6e5510u },
+    { PedalID::OD1X, "J-ODX", "J-ODX OverDrive X", "DRIVE", "Overdrive moderno da série X",
+      "Overdrive moderno que trata cada faixa em separado: a palhetada continua clara com muito ganho, e graves e agudos têm knobs próprios.",
+      "od1x_bypass", 0xfff4d23cu, 0xff6f5a0eu },
+    { PedalID::DS1X, "J-DSX", "J-DSX Distortion X", "DRIVE", "Distorção moderna da série X",
+      "Distorção moderna de alto ganho com graves firmes e notas separadas nos acordes. Graves e agudos têm knobs próprios.",
+      "ds1x_bypass", 0xfff49a48u, 0xff7a420fu },
+    { PedalID::CS3, "J-CS", "J-CS Compressor Sustentador", "DYNAMICS", "Compressor clássico com controle de tom",
+      "Compressor clássico que alonga a nota e iguala o volume. O controle de tom devolve o brilho. Ótimo para limpo de estúdio e slide.",
+      "cs3_bypass", 0xff5db2e6u, 0xff1d4d6eu },
+    { PedalID::TR2, "J-TR", "J-TR Tremolo", "MODULATION", "Tremolo com onda ajustável",
+      "Tremolo que vai da oscilação suave dos amps antigos até o som picotado, com a forma da onda ajustável. Coloque depois dos drives.",
+      "tr2_bypass", 0xff52b985u, 0xff1c5238u },
+    { PedalID::AC3, "J-VLR", "J-VLR Simulador de Violão com Reverb", "ACOUSTIC", "Simulador de violão de 4 modos com reverb",
+      "Faz a guitarra soar como violão folk, jumbo, realçado ou com captador piezo, já com reverb embutido. Use sem distorção, direto numa saída limpa.",
+      "ac3_bypass", 0xffcb8c4fu, 0xff5e3a18u },
+    { PedalID::AD2, "J-PV", "J-PV Pré-amp de Violão", "ACOUSTIC", "Pré para violão elétrico, com antimicrofonia",
+      "Para ligar um violão de verdade: devolve a ressonância da madeira que o captador perde, soma ambiência e corta microfonia com o filtro notch.",
+      "ad2_bypass", 0xffe0cfa9u, 0xff4a2f1du },
+    { PedalID::RC5, "J-LP", "J-LP Estação de Loop", "DELAY & REVERB", "Grava e toca em cima, com bateria",
+      "Loop station com até 3 minutos em estéreo, camadas ilimitadas, desfazer e refazer, e bateria com 13 levadas. Coloque por último na cadeia.",
+      "rc5_bypass", 0xffe0474fu, 0xff6a1418u }
 }};
 
 inline constexpr const PedalMetadata* getPedalMetadata(PedalID id) noexcept
@@ -194,17 +254,24 @@ inline constexpr const char* categoryDisplayName(const char* category) noexcept
     return category;
 }
 
+// Value of the "pedalRouting" parameter for each pedal's own screen. 26 is the whole board and is
+// saved in every session and preset, so pedals 1..26 use id - 1 and the later ones use their id.
+constexpr int kRouteAllChain = 26;
+constexpr int kNumRoutes     = static_cast<int>(PedalID::Count);
+
 inline constexpr int pedalIdToRouteIndex(PedalID id) noexcept
 {
-    const int idx = static_cast<int>(id) - 1;
-    return (idx >= 0 && idx < kNumPedalModels) ? idx : -1;
+    const int v = static_cast<int>(id);
+    if (v <= 0 || v >= static_cast<int>(PedalID::Count))
+        return -1;
+    return v <= kRouteAllChain ? v - 1 : v;
 }
 
 inline constexpr PedalID routeIndexToPedalID(int routeIdx) noexcept
 {
-    if (routeIdx < 0 || routeIdx >= kNumPedalModels)
+    if (routeIdx < 0 || routeIdx >= kNumRoutes || routeIdx == kRouteAllChain)
         return PedalID::Empty;
-    return static_cast<PedalID>(routeIdx + 1);
+    return static_cast<PedalID>(routeIdx < kRouteAllChain ? routeIdx + 1 : routeIdx);
 }
 
 } // namespace BossBD2Sim

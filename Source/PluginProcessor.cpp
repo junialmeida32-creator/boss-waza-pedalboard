@@ -43,7 +43,8 @@ BossBD2SimAudioProcessor::BossBD2SimAudioProcessor()
                          .withInput("Input", juce::AudioChannelSet::stereo(), true)
                          .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
       apvts(*this, nullptr, "PARAMETERS", createParameterLayout()),
-      presetManager(apvts)
+      presetManager(apvts),
+      loopMemories(apvts, modularBoard.getLooper(), getCallbackLock(), BossBD2Sim::Presets::LoopMemories::defaultFolder())
 {
     inputMuted.store(wrapperType == wrapperType_Standalone); // no feedback on first launch
     gainParam             = apvts.getRawParameterValue("gain");
@@ -85,6 +86,13 @@ BossBD2SimAudioProcessor::BossBD2SimAudioProcessor()
     px1BypassParam   = apvts.getRawParameterValue("px1_bypass");
 
     pedalRoutingParam = apvts.getRawParameterValue("pedalRouting");
+    for (std::size_t e = 0; e < extraParams.size(); ++e)
+    {
+        const auto& spec      = BossBD2Sim::kExtraPedals[e];
+        extraParams[e].bypass = apvts.getRawParameterValue(spec.bypassId);
+        for (std::size_t i = 0; i < static_cast<std::size_t>(spec.numParams); ++i)
+            extraParams[e].values[i] = apvts.getRawParameterValue(spec.params[i].id);
+    }
     ce2wRateParam     = apvts.getRawParameterValue("ce2wRate");
     ce2wDepthParam    = apvts.getRawParameterValue("ce2wDepth");
     ce2wModeParam     = apvts.getRawParameterValue("ce2wMode");
@@ -907,7 +915,7 @@ void BossBD2SimAudioProcessor::processChunk(juce::AudioBuffer<float>& buffer)
     }
 
     const int routing = juce::jlimit(0,
-                                     static_cast<int>(BossBD2Sim::PedalRoute::AllChain),
+                                     BossBD2Sim::kNumRoutes - 1,
                                      juce::roundToInt(pedalRoutingParam->load(std::memory_order_relaxed)));
     int activeLatency = 0;
 
@@ -921,6 +929,18 @@ void BossBD2SimAudioProcessor::processChunk(juce::AudioBuffer<float>& buffer)
                                             juce::roundToInt(p->load(std::memory_order_relaxed)))
                              : 0;
         slots[idx] = static_cast<BossBD2Sim::PedalID>(val);
+    }
+
+    const auto viewedId = BossBD2Sim::routeIndexToPedalID(routing);
+    for (std::size_t e = 0; e < extraParams.size(); ++e)
+    {
+        auto* pedal    = modularBoard.getExtraPedal(static_cast<int>(e));
+        const auto id  = BossBD2Sim::kExtraPedals[e].id;
+        const auto& ps = extraParams[e];
+        for (std::size_t i = 0; i < ps.values.size() && ps.values[i] != nullptr; ++i)
+            pedal->setParam(static_cast<int>(i), ps.values[i]->load(std::memory_order_relaxed));
+        pedal->setBypassed(ps.bypass->load(std::memory_order_relaxed) >= 0.5f);
+        pedal->setMounted(id == viewedId || std::find(slots.begin(), slots.end(), id) != slots.end());
     }
 
     auto processChain = [&](const std::array<BossBD2Sim::PedalID, BossBD2Sim::kNumModularSlots>& chainSlots)
@@ -1052,6 +1072,7 @@ void BossBD2SimAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
         const auto namPath = modularBoard.getAmpStage().getNam().getModelPath();
         if (namPath.isNotEmpty())
             xml->setAttribute("nam_path", namPath);
+        xml->setAttribute("rc5_memory", loopMemories.getCurrent() + 1);
         copyXmlToBinary(*xml, destData);
     }
 }
@@ -1068,6 +1089,8 @@ void BossBD2SimAudioProcessor::setStateInformation(const void* data, int sizeInB
                 loadNamModel(f);
         }
         presetManager.applyXmlState(*xmlState, false);
+        if (xmlState->hasAttribute("rc5_memory"))
+            loopMemories.restoreIndex(xmlState->getIntAttribute("rc5_memory") - 1);
 
         // In Standalone mode, always start on Solo TU-3W Tuner on app launch
         if (wrapperType == wrapperType_Standalone)

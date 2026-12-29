@@ -49,7 +49,7 @@ public:
     }
 
     void refreshState(const std::array<BossBD2Sim::PedalID, BossBD2Sim::kNumModularSlots>& slots,
-                      const std::array<bool, BossBD2Sim::kNumPedalModels>& activeFlags,
+                      const std::array<bool, BossBD2Sim::kNumRoutes>& activeFlags,
                       int currentRouteIdx,
                       bool isChain)
     {
@@ -83,7 +83,7 @@ public:
                 }
             }
             const int rIdx   = BossBD2Sim::pedalIdToRouteIndex(row->meta.id);
-            const bool isAct = (rIdx >= 0 && rIdx < BossBD2Sim::kNumPedalModels) ? activeFlags[static_cast<std::size_t>(rIdx)] : false;
+            const bool isAct = (rIdx >= 0 && rIdx < BossBD2Sim::kNumRoutes) ? activeFlags[static_cast<std::size_t>(rIdx)] : false;
             const bool sel   = (!isChain && currentRouteIdx == rIdx);
             row->setState(foundSlot, isAct, sel);
         }
