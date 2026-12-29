@@ -43,7 +43,8 @@ BossBD2SimAudioProcessor::BossBD2SimAudioProcessor()
                          .withInput("Input", juce::AudioChannelSet::stereo(), true)
                          .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
       apvts(*this, nullptr, "PARAMETERS", createParameterLayout()),
-      presetManager(apvts)
+      presetManager(apvts),
+      loopMemories(apvts, modularBoard.getLooper(), getCallbackLock(), BossBD2Sim::Presets::LoopMemories::defaultFolder())
 {
     inputMuted.store(wrapperType == wrapperType_Standalone); // no feedback on first launch
     gainParam             = apvts.getRawParameterValue("gain");
@@ -1071,6 +1072,7 @@ void BossBD2SimAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
         const auto namPath = modularBoard.getAmpStage().getNam().getModelPath();
         if (namPath.isNotEmpty())
             xml->setAttribute("nam_path", namPath);
+        xml->setAttribute("rc5_memory", loopMemories.getCurrent() + 1);
         copyXmlToBinary(*xml, destData);
     }
 }
@@ -1087,6 +1089,8 @@ void BossBD2SimAudioProcessor::setStateInformation(const void* data, int sizeInB
                 loadNamModel(f);
         }
         presetManager.applyXmlState(*xmlState, false);
+        if (xmlState->hasAttribute("rc5_memory"))
+            loopMemories.restoreIndex(xmlState->getIntAttribute("rc5_memory") - 1);
 
         // In Standalone mode, always start on Solo TU-3W Tuner on app launch
         if (wrapperType == wrapperType_Standalone)

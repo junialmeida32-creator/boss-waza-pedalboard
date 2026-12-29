@@ -24,6 +24,7 @@
 #include "DSP/OutputLimiter.h"
 #include "DSP/ExtraPedalSpecs.h"
 #include "DSP/PedalID.h"
+#include "Presets/LoopMemories.h"
 #include "Presets/PresetManager.h"
 
 #include <array>
@@ -176,6 +177,7 @@ public:
     /** Message thread: loads a .wav into the User IR cabinet and stores its path in the preset metadata. */
     bool loadUserCabIR(const juce::File& file);
     [[nodiscard]] BossBD2Sim::DSP::BossRC5& getLooper() noexcept { return modularBoard.getLooper(); }
+    [[nodiscard]] BossBD2Sim::Presets::LoopMemories& getLoopMemories() noexcept { return loopMemories; }
     [[nodiscard]] juce::String getUserCabIRName() const { return modularBoard.getUserIRName(); }
 
     /** Message thread: loads a .nam neural capture file into the NAM stage. */
@@ -191,6 +193,7 @@ private:
     juce::AudioProcessorValueTreeState apvts;
     BossBD2Sim::Presets::PresetManager presetManager;
     BossBD2Sim::DSP::ModularPedalboard modularBoard;
+    BossBD2Sim::Presets::LoopMemories loopMemories;
     BossBD2Sim::DSP::BossTU3w* tu3wPedal = nullptr;
     BossBD2Sim::DSP::BossXS1*  xs1Pedal  = nullptr;
     BossBD2Sim::DSP::BossCP1X* cp1xPedal = nullptr;

@@ -130,6 +130,8 @@ target_sources(BossBD2Sim
         Source/UI/BD2LookAndFeel.h
         Source/UI/BoardQuickEditor.h
         Source/UI/ExtraPedalUI.h
+    Source/UI/LooperLcd.h
+    Source/UI/LooperUI.h
         Source/UI/PtBR.h
         Source/UI/CaseTextures.h
         Source/UI/JLogo.h
@@ -167,6 +169,8 @@ target_sources(BossBD2Sim
         Source/DSP/ExtraPedals.h
         Source/DSP/BossRC5.cpp
         Source/DSP/BossRC5.h
+        Source/DSP/LooperRhythms.h
+    Source/Presets/LoopMemories.h
         Source/DSP/SpliceShifter.h
         Source/DSP/BossAC2.cpp
         Source/DSP/BossAC2.h
@@ -289,6 +293,8 @@ add_executable(BossBD2Tests
     Source/DSP/ExtraPedals.h
     Source/DSP/BossRC5.cpp
     Source/DSP/BossRC5.h
+    Source/DSP/LooperRhythms.h
+    Source/Presets/LoopMemories.h
     Source/DSP/SpliceShifter.h
     Source/DSP/BossAC2.cpp
     Source/DSP/BossAC2.h
@@ -354,6 +360,7 @@ target_compile_definitions(BossBD2Tests
 target_link_libraries(BossBD2Tests
     PRIVATE
         NeuralAmpModelerCore
+        juce::juce_audio_formats
         juce::juce_audio_processors
         juce::juce_dsp
         juce::juce_audio_basics

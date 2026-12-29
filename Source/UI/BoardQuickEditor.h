@@ -123,7 +123,7 @@ public:
                 auto c = std::make_unique<ChoiceControl>();
                 c->label = juce::String::fromUTF8(spec.label);
                 for (int i = 0; i < choice->choices.size(); ++i)
-                    c->box.addItem(BossBD2Sim::ptbr::choice(choice->choices[i]), i + 1);
+                    c->box.addItem(BossBD2Sim::ptbr::choiceFor(spec.paramId, choice->choices[i]), i + 1);
                 c->box.setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff11151b));
                 c->box.setColour(juce::ComboBox::outlineColourId, juce::Colour(0xff2f3742));
                 c->box.setColour(juce::ComboBox::textColourId, juce::Colour(0xffe8eef6));
@@ -347,7 +347,7 @@ public:
             return;
         }
         if (onDisplayAction)
-            onDisplayAction(pedal, 0, *this);
+            onDisplayAction(pedal, pedal == BossBD2Sim::PedalID::RC5 ? 4 : 0, *this); // the looper opens its menu
     }
 
     void mouseDrag(const juce::MouseEvent& e) override
@@ -782,10 +782,11 @@ private:
                      { "EQ", "Liga ou desliga o equalizador depois da captura.", "nam_eq_enabled" } };
 
         else if (pedal == P::RC5)
-            defs = { { "GRAVAR / TOCAR", "Grava, toca e sobrepõe, como pisar no pedal.", nullptr },
+            defs = { { "GRAVAR/TOCAR", "Grava, toca e sobrepõe, como pisar no pedal.", nullptr },
                      { "PARAR", "Para o loop.", nullptr },
                      { "DESFAZER", "Tira a última camada, ou traz de volta.", nullptr },
-                     { "APAGAR", "Apaga o loop inteiro.", nullptr } };
+                     { "APAGAR", "Apaga o loop inteiro.", nullptr },
+                     { "MEMÓRIAS", "As 99 memórias e todos os ajustes do pedal.", nullptr } };
 
         for (int i = 0; i < static_cast<int>(defs.size()); ++i)
         {
@@ -917,6 +918,8 @@ private:
             case P::IR200: return { { "ir200_gain", "GANHO" }, { "ir200_bass", "GRAVES" }, { "ir200_middle", "MÉDIOS" }, { "ir200_treble", "AGUDOS" },
                                     { "ir200_ambience", "AMBIÊNCIA" }, { "ir200_ir_mix", "MISTURA IR" }, { "ir200_level", "VOLUME" }, { "ir200_amp_type", "AMP" } };
             case P::NAM:   return { { "nam_input_db", "ENTRADA" }, { "nam_bass", "GRAVES" }, { "nam_mid", "MÉDIOS" }, { "nam_treble", "AGUDOS" }, { "nam_output_db", "SAÍDA" } };
+            case P::RC5:   return { { "rc5_level", "NÍVEL DO LOOP" }, { "rc5_rhythm_level", "NÍVEL DO RITMO" }, { "rc5_tempo", "TEMPO" }, { "rc5_reverb", "REVERB DO RITMO" },
+                                    { "rc5_rhythm", "RITMO" }, { "rc5_beat_pattern", "LEVADA" }, { "rc5_kit", "KIT" } };
             default:       break;
         }
         std::vector<Spec> specs;
