@@ -1,18 +1,21 @@
 #pragma once
 
 #include "ExtraPedals.h"
+#include "LooperRhythms.h"
 
 #include <atomic>
 #include <cstdint>
+#include <juce_audio_basics/juce_audio_basics.h>
 #include <memory>
+#include <mutex>
 #include <vector>
 
 namespace BossBD2Sim::DSP
 {
 
 /**
- * J-LP loop station: one phrase of up to three minutes, unlimited overdubs, undo/redo of the last
- * layer and a small synthesised drum machine.
+ * J-LP loop station, after the RC-5: one stereo phrase, unlimited overdubs, undo/redo of the last
+ * layer, reverse, one-shot, fades, count-ins and a drum machine with 57 patterns and 7 kits.
  *
  * The phrase is stored three times in 4096-sample chunks. Each chunk knows which copy is current and
  * which one is the previous layer, so a dub copies one chunk at a time and undo is only a swap of
@@ -21,12 +24,16 @@ namespace BossBD2Sim::DSP
 class BossRC5 final : public ExtraPedal
 {
 public:
-    enum class State : int { Empty, Recording, Closing, Playing, Overdubbing, Stopped };
+    enum class State : int { Empty, Recording, Closing, Playing, Overdubbing, Stopped, Standby, CountIn };
     enum Button : int { Switch, Stop, Undo, Clear, NumButtons };
 
-    static constexpr double kMaxSeconds   = 180.0;
+#if JUCE_WINDOWS
+    static constexpr double kMaxSeconds = 180.0; // Windows charges for memory that is not touched yet
+#else
+    static constexpr double kMaxSeconds = 600.0;
+#endif
     static constexpr double kHoldSeconds  = 2.0;
-    static constexpr double kDoubleTapSec = 0.6;
+    static constexpr double kDoubleTapSec = 1.0;
 
     /** From the screen: counts every press, so clicks shorter than an audio block are not lost. */
     void setButton(Button b, bool isDown) noexcept
@@ -43,7 +50,20 @@ public:
     [[nodiscard]] bool isUndone() const noexcept { return shownUndone.load(); }
     [[nodiscard]] int getBeat() const noexcept { return shownBeat.load(); }                // -1 = drums off
 
+    [[nodiscard]] bool isRhythmPlaying() const noexcept { return shownBeat.load() >= 0; }
+    [[nodiscard]] bool isEnding() const noexcept { return shownEnding.load(); }            // fading out or finishing
+    [[nodiscard]] bool isOnBoard() const noexcept { return mounted.load(); }
+
+    /** Counts every change of the recorded phrase, so the screen knows what is not saved yet. */
+    [[nodiscard]] int getPhraseVersion() const noexcept { return version.load(); }
+
     void setMounted(bool isMounted) noexcept override;
+
+    // For saving and loading phrases from the message thread. audioLock is the processor's callback
+    // lock: it is held only to stop the transport; the copying itself does not hold up the audio.
+    [[nodiscard]] juce::AudioBuffer<float> copyPhrase(const juce::CriticalSection& audioLock);
+    void replacePhrase(const juce::CriticalSection& audioLock, const juce::AudioBuffer<float>& phrase);
+    [[nodiscard]] double getPhraseRate() const noexcept { return memoryRate; }
 
 private:
     static constexpr int kChunkBits = 12;
@@ -57,13 +77,20 @@ private:
     void render(float* const* channels, int numCh, int n) override;
     void whileOff() noexcept override;
 
+    void requestRecording() noexcept;
+    void requestPlaying() noexcept;
+    void countThen(State next, bool audible) noexcept;
+    void afterRecording() noexcept;
+    void loopStarted(bool recording) noexcept;
+    void loopStopped() noexcept;
+    void startDrums() noexcept;
     void pressSwitch() noexcept;
     void holdSwitch() noexcept;
     void startRecording() noexcept;
     void finishRecording() noexcept;
     void closeAt(int length, int playFrom) noexcept;
     void startPlaying() noexcept;
-    void stopPlaying() noexcept;
+    void stopPlaying(bool atOnce = false) noexcept;
     void startDub() noexcept;
     void confirmDub() noexcept;
     void revertDub() noexcept;
@@ -79,6 +106,9 @@ private:
     }
 
     // Phrase
+    std::mutex memoryMutex; // prepare() against saving and loading; never taken by the audio thread
+    bool takeBeat = false;  // a loaded phrase brings its own beat
+    bool external = false;  // the message thread is working on the phrase
     std::unique_ptr<float[]> memory;
     double memoryRate = 0.0;
     int maxLen = 0;
@@ -89,6 +119,14 @@ private:
     State state = State::Empty;
     float playGain = 0.0f, dubGain = 0.0f, duck = 1.0f, ramp = 0.005f;
     bool barLocked = false;
+    int autoClose = 0;                          // length asked for by MEASURE, or 0
+    bool reversed = false, restart = false;     // reverse in use; one-shot pressed again
+    bool ending = false;                        // LOOP END: stops when the phrase is over
+    float fade = 1.0f, fadeStep = 0.0f;         // FADE IN and FADE OUT
+    State countNext = State::Empty;
+    double countLeft = 0.0, countPos = 0.0;
+    int countBeat = -1;
+    bool countAudible = false;
 
     // Buttons
     std::array<std::atomic<int>, NumButtons> uiDowns {};
@@ -100,18 +138,31 @@ private:
     State stateBeforePress = State::Empty;
 
     // Drums
-    struct Voice { float env = 0.0f, decay = 0.999f, phase = 0.0f, freq = 0.0f, sweep = 0.0f, tone = 0.0f, noise = 0.0f, hp = 0.0f; };
-    enum { Kick, Snare, Hat, Open, Rim, Low, NumVoices };
+    struct Voice
+    {
+        rhythm::Sound sound {};
+        float level = 0.0f, tone = 0.0f, noise = 0.0f, sweep = 0.0f;       // envelopes
+        float toneDecay = 0.0f, noiseDecay = 0.0f, sweepDecay = 0.0f;
+        float phase = 0.0f, phase2 = 0.0f, hp = 0.0f, lp = 0.0f, hpCoeff = 0.0f, lpCoeff = 0.0f;
+    };
     void trigger(int voice, float velocity) noexcept;
-    [[nodiscard]] float drumSample() noexcept;
+    void strike(int step) noexcept;
+    void drumFrame(float& left, float& right) noexcept;
+    [[nodiscard]] const rhythm::Pattern& pattern() const noexcept;
     [[nodiscard]] double samplesPerBar() const noexcept;
-    std::array<Voice, NumVoices> voices {};
+    std::array<Voice, rhythm::NumVoices> voices {};
+    rhythm::Beat beat { 4, 4 };
     double barPos = 0.0;                       // in samples
-    int lastStep = -1, lastPattern = -1;
+    int lastStep = -1, lastPattern = -1, lastMode = 0, variation = 0;
     float lastTempo = 0.0f;
-    bool drumsOn = false;
+    bool drumsOn = false, fillNow = false;
     std::uint32_t seed = 0x1234567u;
+    juce::Reverb reverb;
+    float lowState[2] {}, highState[2] {}, lowCoeff = 0.02f, highCoeff = 0.3f, lastReverb = -1.0f;
+    int reverbTail = 0;
 
+    std::atomic<bool> mounted { false }, shownEnding { false };
+    std::atomic<int> version { 0 };
     std::atomic<int> shownState { 0 }, shownBeat { -1 };
     std::atomic<float> shownPos { 0.0f }, shownSeconds { 0.0f };
     std::atomic<bool> shownCanUndo { false }, shownUndone { false };

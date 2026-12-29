@@ -6,6 +6,7 @@
 #include "Ex4UI.h"
 #include "FootswitchButton.h"
 #include "JLogo.h"
+#include "LooperUI.h"
 #include "PtBR.h"
 
 #include <array>
@@ -39,6 +40,10 @@ inline juce::String extraValueText(const juce::String& paramId, float v)
         return juce::roundToInt(v) == 0 ? juce::String("0") : (v > 0.0f ? "+" : "") + juce::String(juce::roundToInt(v)) + (std::abs(juce::roundToInt(v)) == 1 ? " semitom" : " semitons");
     if (unit == "cent")
         return juce::String(juce::roundToInt(v)) + " cents";
+    if (unit == "200")
+        return juce::String(juce::roundToInt(v * 200.0f));
+    if (unit == "int")
+        return juce::String(juce::roundToInt(v));
     if (unit == "BPM")
         return juce::String(juce::roundToInt(v)) + " BPM";
     if (unit == "notch")
@@ -138,86 +143,6 @@ inline void drawTreadle(juce::Graphics& g, juce::Rectangle<float> r, float pos)
     JLogo::drawEmblem(g, badge.reduced(7.0f * u), juce::Colour(0xff1b1c1f), true, std::max(0.8f, 2.0f * u));
 }
 
-struct LooperScreen
-{
-    DSP::BossRC5::State state = DSP::BossRC5::State::Empty;
-    float position = 0.0f, seconds = 0.0f, bpm = 120.0f;
-    bool undone = false, canUndo = false, drums = false, on = true;
-    int beat = -1;
-    juce::String pattern;
-
-    bool operator==(const LooperScreen&) const = default;
-};
-
-inline juce::Colour looperColour(DSP::BossRC5::State s) noexcept
-{
-    using S = DSP::BossRC5::State;
-    switch (s)
-    {
-        case S::Recording:
-        case S::Closing:     return juce::Colour(0xffff4438);
-        case S::Playing:     return juce::Colour(0xff35e06a);
-        case S::Overdubbing: return juce::Colour(0xffffc62e);
-        case S::Stopped:     return juce::Colour(0xffe9eef5);
-        case S::Empty:       break;
-    }
-    return juce::Colour(0xff4aa3ff);
-}
-
-inline constexpr float kLooperLcd[4] = { 72.0f, 66.0f + kArtTop, 226.0f, 96.0f }; // artwork pixels
-
-inline void drawLooperScreen(juce::Graphics& g, juce::Rectangle<float> r, const LooperScreen& v)
-{
-    using S = DSP::BossRC5::State;
-    const float u    = r.getWidth() / 226.0f;
-    const auto light = v.on ? looperColour(v.state) : juce::Colour(0xff3a4350);
-    g.setColour(juce::Colour(0xff050608));
-    g.fillRoundedRectangle(r.expanded(4.0f * u), 7.0f * u);
-    g.setGradientFill(juce::ColourGradient(light.withMultipliedBrightness(0.34f), 0.0f, r.getY(), light.withMultipliedBrightness(0.16f), 0.0f, r.getBottom(), false));
-    g.fillRoundedRectangle(r, 4.0f * u);
-
-    static constexpr const char* kNames[] = { "VAZIO", "GRAVANDO", "FECHANDO", "TOCANDO", "SOBREPONDO", "PARADO" };
-    auto font = [u](float h) { return juce::Font(juce::FontOptions(h * u).withStyle("Bold")); };
-    const auto in = r.reduced(9.0f * u, 6.0f * u);
-    g.setColour(light.interpolatedWith(juce::Colours::white, 0.35f));
-    g.setFont(font(17.0f));
-    g.drawText(v.on ? kNames[static_cast<int>(v.state)] : "DESLIGADO", in.withHeight(20.0f * u), juce::Justification::centredLeft, false);
-    const int sec = static_cast<int>(v.seconds);
-    if (v.state != S::Empty)
-        g.drawText(juce::String(sec / 60) + ":" + juce::String(sec % 60).paddedLeft('0', 2) + "," + juce::String(static_cast<int>(v.seconds * 10.0f) % 10),
-                   in.withHeight(20.0f * u), juce::Justification::centredRight, false);
-
-    // Phrase bar: fills with the position; while recording it breathes in full.
-    const auto bar = juce::Rectangle<float>(in.getX(), in.getY() + 28.0f * u, in.getWidth(), 14.0f * u);
-    g.setColour(light.withAlpha(0.20f));
-    g.fillRoundedRectangle(bar, 3.0f * u);
-    const bool recording = v.state == S::Recording || v.state == S::Closing;
-    const float fill     = recording ? 1.0f : v.position;
-    if (v.on && fill > 0.0f && v.state != S::Empty)
-    {
-        g.setColour(light.withAlpha(recording ? 0.75f : 0.95f));
-        g.fillRoundedRectangle(bar.withWidth(std::max(3.0f * u, bar.getWidth() * fill)), 3.0f * u);
-    }
-
-    g.setFont(font(11.0f));
-    g.setColour(light.interpolatedWith(juce::Colours::white, 0.5f).withAlpha(v.drums ? 1.0f : 0.6f));
-    const auto line = juce::Rectangle<float>(in.getX(), in.getBottom() - 32.0f * u, in.getWidth(), 14.0f * u);
-    g.drawText(v.pattern, line, juce::Justification::centredLeft, true);
-    g.drawText(juce::String(juce::roundToInt(v.bpm)) + " BPM", line, juce::Justification::centredRight, false);
-    const auto hint = line.translated(0.0f, 17.0f * u);
-    if (v.drums && v.on)
-        for (int b = 0; b < 4; ++b)
-        {
-            g.setColour(juce::Colours::white.withAlpha(b == v.beat ? 1.0f : 0.25f));
-            g.fillEllipse(hint.getX() + static_cast<float>(b) * 13.0f * u, hint.getY() + 2.0f * u, 8.0f * u, 8.0f * u);
-        }
-    if (v.canUndo)
-    {
-        g.setColour(light.interpolatedWith(juce::Colours::white, 0.5f));
-        g.drawText(v.undone ? "CAMADA DESFEITA" : "DESFAZER PRONTO", hint, juce::Justification::centredRight, false);
-    }
-}
-
 /** The treadle as a control: drag up for toe, down for heel. */
 class TreadleControl final : public juce::Component, public juce::SettableTooltipClient
 {
@@ -254,7 +179,7 @@ class ExtraPedalView final : public juce::Component
 public:
     using APVTS = juce::AudioProcessorValueTreeState;
 
-    ExtraPedalView(APVTS& state, const ExtraPedalSpec& s, juce::LookAndFeel& lnf, DSP::BossRC5& rc,
+    ExtraPedalView(APVTS& state, const ExtraPedalSpec& s, juce::LookAndFeel& lnf, DSP::BossRC5& rc, Presets::LoopMemories& memories,
                    const std::function<void(juce::Component&, const juce::String&)>& tag,
                    const std::function<void(juce::Slider&, double)>& configureKnob)
         : spec(s), apvts(state), looper(rc), ex4(state), tagControl(tag)
@@ -292,19 +217,12 @@ public:
         if (spec.shape == ExtraBody::Looper)
         {
             footswitch.setMomentaryMode(true);
+            footswitch.setBlackRubber(true);
             footswitch.onMomentaryPressChanged = [this](bool down) { press(DSP::BossRC5::Switch, down); };
             tag(footswitch, "rc5_switch");
             keepBoardStill(footswitch);
-            addButton("PARAR", "rc5_stop", DSP::BossRC5::Stop, tag);
-            addButton("DESFAZER", "rc5_undo", DSP::BossRC5::Undo, tag);
-            addButton("APAGAR", "rc5_clear", DSP::BossRC5::Clear, tag);
-            drums.setButtonText("BATERIA");
-            styleButton(drums);
-            drums.setClickingTogglesState(true);
-            drumsAttachment = std::make_unique<APVTS::ButtonAttachment>(apvts, "rc5_rhythm", drums);
-            tag(drums, "rc5_rhythm");
-            keepBoardStill(drums);
-            addAndMakeVisible(drums);
+            loopPanel = std::make_unique<LooperControls>(apvts, looper, memories, tag);
+            addAndMakeVisible(*loopPanel);
             power.setClickingTogglesState(true);
             powerAttachment = std::make_unique<APVTS::ButtonAttachment>(apvts, spec.bypassId, power);
             tag(power, spec.bypassId);
@@ -375,11 +293,9 @@ public:
         }
         else
         {
-            for (std::size_t i = 0; i < buttons.size(); ++i)
-                put(*buttons[i], 74.0f + 99.0f * static_cast<float>(i), 434.0f, 94.0f, 38.0f);
-            put(footswitch, 74.0f, 480.0f, 292.0f, 192.0f);
-            put(drums, 306.0f, 122.0f, 66.0f, 38.0f);
-            put(power, 306.0f, 62.0f, 66.0f, 46.0f);
+            put(footswitch, kLooperPad[0], kLooperPad[1], kLooperPad[2], kLooperPad[3]);
+            loopPanel->setBounds(getLocalBounds());
+            put(power, 176.0f, 304.0f, 88.0f, 40.0f);
         }
     }
 
@@ -420,6 +336,8 @@ public:
                     parts.add(juce::String::fromUTF8(q.label) + ": " + ex4.knobText(selected, k));
             return juce::String(selected + 1) + " " + juce::String::fromUTF8(ex4.type(selected).name) + "  |  " + parts.joinIntoString("  |  ");
         }
+        if (spec.shape == ExtraBody::Looper)
+            return loopPanel->readout();
         for (const auto& k : knobs)
         {
             if (parts.size() == 4)
@@ -477,6 +395,9 @@ public:
             describeKnobs();
         repaint();
     }
+
+    /** The loop station's display and buttons (RC-5 only). */
+    [[nodiscard]] LooperControls* getLoopPanel() const noexcept { return loopPanel.get(); }
 
     /** One press of a looper function, turning the pedal on first if needed. */
     void press(DSP::BossRC5::Button b, bool down)
@@ -555,18 +476,6 @@ private:
         b.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff1f7a45));
         b.setColour(juce::TextButton::textColourOffId, juce::Colour(0xffeef1f5));
         b.setColour(juce::TextButton::textColourOnId, juce::Colours::white);
-    }
-    void addButton(const char* text, const char* paramId, DSP::BossRC5::Button b,
-                   const std::function<void(juce::Component&, const juce::String&)>& tag)
-    {
-        auto btn = std::make_unique<FootButton>();
-        btn->setButtonText(text);
-        styleButton(*btn);
-        btn->onPress = [this, b](bool down) { press(b, down); };
-        tag(*btn, paramId);
-        keepBoardStill(*btn);
-        addAndMakeVisible(*btn);
-        buttons.push_back(std::move(btn));
     }
     /** The display as a touch surface; the board paints what it shows. */
     struct TouchScreen final : public juce::Component, public juce::SettableTooltipClient
@@ -681,16 +590,17 @@ private:
     std::array<juce::Slider, kFxKnobs> blockKnobs;
     juce::Slider level;
     std::vector<std::unique_ptr<Knob>> knobs;
-    std::vector<std::unique_ptr<FootButton>> buttons;
+    std::unique_ptr<LooperControls> loopPanel;
     std::unique_ptr<TreadleControl> treadle;
     FootswitchButton footswitch;
-    FootButton drums, jump, typeBtn, structureBtn;
+    std::vector<std::unique_ptr<FootButton>> buttons; // FX1 to FX4
+    FootButton jump, typeBtn, structureBtn;
     std::array<std::unique_ptr<APVTS::SliderAttachment>, kFxKnobs> blockAttachments;
     std::unique_ptr<APVTS::SliderAttachment> levelAttachment;
     PowerArea power;
     bool jumpDown = false;
     std::unique_ptr<juce::ParameterAttachment> jumpAttachment;
-    std::unique_ptr<APVTS::ButtonAttachment> powerAttachment, drumsAttachment;
+    std::unique_ptr<APVTS::ButtonAttachment> powerAttachment;
 };
 
 } // namespace BossBD2Sim::UI

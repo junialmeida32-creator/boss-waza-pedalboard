@@ -1307,24 +1307,54 @@ juce::Image renderSteppedPedalImage(const ChassisTheme& theme)
         BossBD2Sim::UI::HandelFont::drawText(g, "Pedaleira de 4 Blocos", 68.0f, 407.0f + yOff, 15.5f, theme.silkscreen, juce::Justification::centredLeft, 215.0f);
         BossBD2Sim::UI::HandelFont::drawText(g, "J-EX", 74.0f, 405.0f + yOff, 18.0f, theme.silkscreen, juce::Justification::centredRight, 290.0f);
     }
+    else if (theme.extra != nullptr && theme.extra->shape == BossBD2Sim::ExtraBody::Looper)
+    {
+        // J-LP: black panel on top, then the red strip with the jacks' labels and the name.
+        BossBD2Sim::UI::drawLooperPanel(g);
+        g.setColour(theme.silkscreen);
+        g.setFont(juce::Font(juce::FontOptions(13.0f).withStyle("Bold")));
+        auto channel = [&g, &theme](const char* letter, float x, float y)
+        {
+            g.fillRoundedRectangle(x, y - 7.5f, 15.0f, 15.0f, 2.0f);
+            g.setColour(theme.midBody);
+            g.drawText(letter, juce::Rectangle<float>(x, y - 7.5f, 15.0f, 15.0f), juce::Justification::centred, false);
+            g.setColour(theme.silkscreen);
+        };
+        for (int side = 0; side < 2; ++side)
+        {
+            const float y = 316.0f + 25.0f * static_cast<float>(side) + yOff;
+            const auto* letter = side == 0 ? "A" : "B";
+            drawRoundedLeftArrow(g, 60.0f, 77.0f, y);
+            g.drawFittedText(juce::String::fromUTF8("SAÍDA"), 84, static_cast<int>(y) - 7, 44, 15, juce::Justification::centredLeft, 1, 0.6f);
+            channel(letter, 131.0f, y);
+            g.drawFittedText("ENTRADA", 274, static_cast<int>(y) - 7, 66, 15, juce::Justification::centredRight, 1, 0.6f);
+            channel(letter, 344.0f, y);
+            drawRoundedLeftArrow(g, 364.0f, 381.0f, y);
+        }
+        g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
+        g.drawFittedText("LIGADO", 180, 308 + static_cast<int>(yOff), 80, 12, juce::Justification::centred, 1, 0.6f);
+        BossBD2Sim::UI::HandelFont::drawText(g, juce::String::fromUTF8(theme.extra->fullName), 62.0f, 362.0f + yOff, 31.0f, theme.silkscreen, juce::Justification::centred, 316.0f);
+        g.setColour(theme.silkscreen);
+        g.setFont(juce::Font(juce::FontOptions(11.5f).withStyle("Bold")));
+        g.drawFittedText("PARAR: PISE DUAS VEZES", 58, 409 + static_cast<int>(yOff), 170, 14, juce::Justification::centredLeft, 1, 0.7f);
+        BossBD2Sim::UI::HandelFont::drawText(g, "J-LP", 74.0f, 404.0f + yOff, 19.0f, theme.silkscreen, juce::Justification::centredRight, 308.0f);
+    }
     else if (theme.extra != nullptr)
     {
         const auto& spec = *theme.extra;
-        const bool looper = spec.shape == BossBD2Sim::ExtraBody::Looper;
         const juce::Colour plateInk(BossBD2Sim::UI::ExtraPedalView::plateInk(spec));
         const juce::Rectangle<float> plate(66.0f, 58.0f + yOff, 308.0f, 224.0f);
         if (spec.plate == BossBD2Sim::kChromePlate)
             BossBD2Sim::UI::drawChromePlate(g, plate);
         else
         {
-            // Covers the generic indicator label too, which the looper has elsewhere.
             g.setColour(spec.plate != 0u ? juce::Colour(spec.plate) : flatBody);
             g.fillRoundedRectangle(plate, 8.0f);
         }
 
         g.setColour(plateInk);
         g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
-        g.drawFittedText("INDICADOR", looper ? 306 : 180, 60 + static_cast<int>(yOff), looper ? 66 : 80, 12, juce::Justification::centred, 1, 0.5f);
+        g.drawFittedText("INDICADOR", 180, 60 + static_cast<int>(yOff), 80, 12, juce::Justification::centred, 1, 0.5f);
         g.setFont(juce::Font(juce::FontOptions(10.8f).withStyle("Bold")));
         for (int i = 0; i < spec.numParams; ++i)
         {
@@ -2110,7 +2140,12 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
         }
         else if (id == P::RC5)
         {
-            auto& view = *extraViews[static_cast<std::size_t>(static_cast<int>(id) - BossBD2Sim::kFirstExtraPedalId)];
+            auto& view = looperView();
+            if (action == 4)
+            {
+                view.getLoopPanel()->showMenu(source);
+                return;
+            }
             const auto b = static_cast<BossBD2Sim::DSP::BossRC5::Button>(juce::jlimit(0, 3, action));
             view.press(b, true);
             view.press(b, false);
@@ -3507,7 +3542,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     for (std::size_t i = 0; i < extraViews.size(); ++i)
     {
         extraViews[i] = std::make_unique<BossBD2Sim::UI::ExtraPedalView>(
-            audioProcessor.getAPVTS(), BossBD2Sim::kExtraPedals[i], lookAndFeel, audioProcessor.getLooper(),
+            audioProcessor.getAPVTS(), BossBD2Sim::kExtraPedals[i], lookAndFeel, audioProcessor.getLooper(), audioProcessor.getLoopMemories(),
             [this](juce::Component& c, const juce::String& id) { tagControl(c, id); },
             [this](juce::Slider& s, double def) { configureKnob(s, def); });
         addChildComponent(*extraViews[i]);
@@ -3913,7 +3948,7 @@ juce::String BossBD2AudioProcessorEditor::currentValueText(const juce::String& p
     if (paramId.startsWith("ex4_b") && paramId.endsWith("_type"))
         return juce::String::fromUTF8(BossBD2Sim::UI::Ex4Model(audioProcessor.getAPVTS()).type(BossBD2Sim::UI::Ex4Ref::of(paramId).block).name);
     if (auto* c = dynamic_cast<juce::AudioParameterChoice*>(p))
-        return BossBD2Sim::ptbr::choice(c->getCurrentChoiceName());
+        return BossBD2Sim::ptbr::choiceFor(paramId, c->getCurrentChoiceName());
     if (dynamic_cast<juce::AudioParameterBool*>(p) != nullptr)
     {
         const bool on = p->getValue() >= 0.5f;
@@ -4087,6 +4122,18 @@ const juce::Image& BossBD2AudioProcessorEditor::getPedalPreviewWithKnobs(BossBD2
     const auto* extra = BossBD2Sim::getExtraPedalSpec(id);
     if (extra != nullptr && extra->shape == BossBD2Sim::ExtraBody::Treadle)
         BossBD2Sim::UI::drawTreadle(g, { 74.0f, 434.0f + yOff, 292.0f, 182.0f }, 0.35f);
+    else if (extra != nullptr && extra->shape == BossBD2Sim::ExtraBody::Looper)
+    {
+        using namespace BossBD2Sim::UI;
+        const juce::Rectangle<float> pad(kLooperPad[0], kLooperPad[1] + yOff, kLooperPad[2], kLooperPad[3]);
+        g.setColour(juce::Colour(0xff1f2123));
+        g.fillRoundedRectangle(pad, 10.0f);
+        JLogo::drawEmblem(g, juce::Rectangle<float>(105.0f, 105.0f).withCentre({ 220.0f, pad.getY() + pad.getHeight() * 0.34f }), juce::Colour(0xff0b0c0d), true, 2.2f);
+        drawSpunKnob(g, { kLooperKnob[0], kLooperKnob[1], kLooperKnob[2], kLooperKnob[2] }, 0.0f);
+        for (int i = 0; i < 4; ++i)
+            drawRoundButton(g, juce::Rectangle<float>(kLooperButtonSize, kLooperButtonSize).withCentre({ kLooperButtonX[i], kLooperButtonY }),
+                            i == 0 ? kLooperRed : kLooperGrey, false, false);
+    }
     else if (id != BossBD2Sim::PedalID::IR200 && id != BossBD2Sim::PedalID::NAM)
     {
         const float padY = (id == BossBD2Sim::PedalID::PX1) ? (480.0f + yOff) : (434.0f + yOff);
@@ -4139,7 +4186,7 @@ const juce::Image& BossBD2AudioProcessorEditor::getPedalPreviewWithKnobs(BossBD2
         }
         if (extra->shape == BossBD2Sim::ExtraBody::Looper)
             BossBD2Sim::UI::drawLooperScreen(g, { BossBD2Sim::UI::kLooperLcd[0], BossBD2Sim::UI::kLooperLcd[1],
-                                                  BossBD2Sim::UI::kLooperLcd[2], BossBD2Sim::UI::kLooperLcd[3] }, { .pattern = "Rock 1" });
+                                                  BossBD2Sim::UI::kLooperLcd[2], BossBD2Sim::UI::kLooperLcd[3] }, BossBD2Sim::UI::LooperScreen::factory());
         if (extra->shape == BossBD2Sim::ExtraBody::Multi)
         {
             BossBD2Sim::UI::drawEx4Screen(g, { BossBD2Sim::UI::kEx4Lcd[0], BossBD2Sim::UI::kEx4Lcd[1],
@@ -6506,22 +6553,9 @@ void BossBD2AudioProcessorEditor::updateUtilityBarLabels()
     topBypassBtn.setButtonText(viewedBypassed ? "DESLIGADO" : "LIGADO");
 }
 
-BossBD2Sim::UI::LooperScreen BossBD2AudioProcessorEditor::readLooperScreen() const
+BossBD2Sim::UI::ExtraPedalView& BossBD2AudioProcessorEditor::looperView() const
 {
-    auto& rc    = audioProcessor.getLooper();
-    auto& apvts = audioProcessor.getAPVTS();
-    BossBD2Sim::UI::LooperScreen v;
-    v.state    = rc.getState();
-    v.position = rc.getPosition();
-    v.seconds  = rc.getLoopSeconds();
-    v.canUndo  = rc.canUndo();
-    v.undone   = rc.isUndone();
-    v.beat     = rc.getBeat();
-    v.on       = isPedalActive(BossBD2Sim::PedalID::RC5);
-    v.bpm      = apvts.getRawParameterValue("rc5_tempo")->load();
-    v.drums    = apvts.getRawParameterValue("rc5_rhythm")->load() >= 0.5f;
-    v.pattern  = currentValueText("rc5_pattern");
-    return v;
+    return *extraViews[static_cast<std::size_t>(static_cast<int>(BossBD2Sim::PedalID::RC5) - BossBD2Sim::kFirstExtraPedalId)];
 }
 
 BossBD2Sim::UI::ExtraPedalView& BossBD2AudioProcessorEditor::multiView() const
@@ -6542,7 +6576,7 @@ void BossBD2AudioProcessorEditor::updateExtraPedals()
             repaint(); // the halo around the pedal and the board's cables change as well
         if (id == BossBD2Sim::PedalID::RC5)
         {
-            auto screen = readLooperScreen();
+            auto screen  = extraViews[i]->getLoopPanel()->refresh(active);
             changed     = !(screen == looperScreen);
             looperScreen = std::move(screen);
             if (changed && extraViews[i]->isVisible())
@@ -8475,7 +8509,7 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
                 break;
             }
             case PID::RC5:
-                drawPedalSlot(getChassisCacheForPedal(id), px, py, !isPedalActive(id), 104.0f, 339.0f);
+                drawPedalSlot(getChassisCacheForPedal(id), px, py, !isPedalActive(id), 353.0f);
                 BossBD2Sim::UI::drawLooperScreen(g, juce::Rectangle<float>(BossBD2Sim::UI::kLooperLcd[0], BossBD2Sim::UI::kLooperLcd[1],
                                                                            BossBD2Sim::UI::kLooperLcd[2], BossBD2Sim::UI::kLooperLcd[3]) * pedScale
                                                         + juce::Point<float>(px, py), looperScreen);

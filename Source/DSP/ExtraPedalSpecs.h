@@ -1,6 +1,7 @@
 #pragma once
 
 #include "FxCatalog.h"
+#include "LooperRhythms.h"
 #include "PedalID.h"
 
 #include <array>
@@ -192,18 +193,42 @@ inline constexpr std::array<ExtraPedalSpec, kNumExtraPedals> kExtraPedals {{
         { "ad2_notch",     "AD-2 Notch", "NOTCH", "Todo à esquerda: desligado. Se der microfonia, gire até ela sumir.", ExtraParamKind::Knob, 0.0f, 185.0f, 182.0f, 70.0f, nullptr, 0.0f, 1.0f, "notch" }
     }} },
     // ---------------------------------------------------------------- RC-5 Loop Station
-    { PedalID::RC5, "rc5_bypass", "RC-5", "Estação", "de Loop", "Estação de Loop", 0xffb3262du, 0u, 0xfff6f1eeu,
-      ExtraBody::Looper, ExtraKnob::BlackSilver, true, 9, {{
-        { "rc5_level",   "RC-5 Loop Level", "VOLUME LOOP", "Volume do que foi gravado no loop.", ExtraParamKind::Knob, 0.8f, 74.0f, 196.0f, 58.0f },
-        { "rc5_rhythm_level", "RC-5 Rhythm Level", "VOLUME RITMO", "Volume da bateria.", ExtraParamKind::Knob, 0.5f, 152.0f, 196.0f, 58.0f },
-        { "rc5_tempo",   "RC-5 Tempo", "TEMPO", "Andamento da bateria, de 40 a 300 batidas por minuto.", ExtraParamKind::Knob, 120.0f, 230.0f, 196.0f, 58.0f, nullptr, 40.0f, 300.0f, "BPM" },
-        { "rc5_pattern", "RC-5 Rhythm Pattern", "RITMO", "Escolhe a levada da bateria.", ExtraParamKind::Choice, 0.0f, 308.0f, 196.0f, 58.0f,
-          "Metronome|Rock 1|Rock 2|Pop|Funk|Blues Shuffle|Ballad 6/8|Bossa Nova|Samba|Baiao|Reggae|Metal|Waltz 3/4" },
-        { "rc5_rhythm",  "RC-5 Rhythm On", "BATERIA", "Liga ou desliga a bateria. Com ela ligada o loop fecha certinho no compasso.", ExtraParamKind::Choice, 0.0f, 0.0f, 0.0f, 0.0f, "Off|On" },
-        { "rc5_switch",  "RC-5 Pedal Switch", "GRAVAR / TOCAR", "Pise para gravar, de novo para tocar e outra vez para gravar por cima. Duas pisadas rápidas param. Segure 2 segundos para desfazer.", ExtraParamKind::Button, 0.0f, 0.0f, 0.0f, 0.0f },
-        { "rc5_stop",    "RC-5 Stop", "PARAR", "Para o loop. Com ele parado, segure 2 segundos para apagar.", ExtraParamKind::Button, 0.0f, 0.0f, 0.0f, 0.0f },
-        { "rc5_undo",    "RC-5 Undo", "DESFAZER", "Tira a última camada gravada. Aperte de novo para trazê-la de volta.", ExtraParamKind::Button, 0.0f, 0.0f, 0.0f, 0.0f },
-        { "rc5_clear",   "RC-5 Clear", "APAGAR", "Apaga o loop inteiro.", ExtraParamKind::Button, 0.0f, 0.0f, 0.0f, 0.0f }
+    { PedalID::RC5, "rc5_bypass", "RC-5", "Estação", "de Loop", "Estação de Loop", 0xffb8322bu, 0u, 0xfff6f1eeu,
+      ExtraBody::Looper, ExtraKnob::FlatSilver, true, 34, {{
+        { "rc5_level", "RC-5 Loop Level", "NÍVEL DO LOOP", "Volume do que foi gravado, de 0 a 200. Em 100 volta igual ao que entrou.", ExtraParamKind::Knob, 0.5f, 0.0f, 0.0f, 0.0f, nullptr, 0.0f, 1.0f, "200" },
+        { "rc5_rhythm_level", "RC-5 Rhythm Level", "NÍVEL DO RITMO", "Volume da bateria, de 0 a 200.", ExtraParamKind::Knob, 0.5f, 0.0f, 0.0f, 0.0f, nullptr, 0.0f, 1.0f, "200" },
+        { "rc5_tempo", "RC-5 Tempo", "TEMPO", "Andamento da bateria, de 40 a 300 batidas por minuto.", ExtraParamKind::Knob, 120.0f, 0.0f, 0.0f, 0.0f, nullptr, 40.0f, 300.0f, "BPM" },
+        { "rc5_beat_pattern", "RC-5 Rhythm Pattern", "LEVADA", "Escolhe entre 57 levadas de bateria e o metrônomo.", ExtraParamKind::Choice, 0.0f, 0.0f, 0.0f, 0.0f, DSP::rhythm::kPatternChoices },
+        { "rc5_rhythm", "RC-5 Rhythm", "RITMO", "Desligado, ligado ou pronto. Em pronto, a bateria entra e sai junto com o loop.", ExtraParamKind::Choice, 0.0f, 0.0f, 0.0f, 0.0f, "Off|On|Ready" },
+        { "rc5_switch", "RC-5 Pedal Switch", "GRAVAR / TOCAR", "Pise para gravar, tocar e gravar por cima. Duas pisadas em um segundo param. Segure 2 segundos: tocando, desfaz ou refaz a última camada; parado, apaga.", ExtraParamKind::Button, 0.0f, 0.0f, 0.0f, 0.0f },
+        { "rc5_stop", "RC-5 Stop", "PARAR", "Para o loop. Com ele parado, segure 2 segundos para apagar.", ExtraParamKind::Button, 0.0f, 0.0f, 0.0f, 0.0f },
+        { "rc5_undo", "RC-5 Undo", "DESFAZER", "Tira a última camada gravada. Aperte de novo para trazê-la de volta.", ExtraParamKind::Button, 0.0f, 0.0f, 0.0f, 0.0f },
+        { "rc5_clear", "RC-5 Clear", "APAGAR", "Apaga o loop inteiro.", ExtraParamKind::Button, 0.0f, 0.0f, 0.0f, 0.0f },
+        { "rc5_reverse", "RC-5 Reverse", "REVERSO", "Toca o loop de trás para frente. Nesse modo não dá para gravar por cima.", ExtraParamKind::Choice, 0.0f, 0.0f, 0.0f, 0.0f, "Off|On" },
+        { "rc5_oneshot", "RC-5 1Shot", "TOCAR UMA VEZ", "O loop toca uma vez e para. Pisar enquanto toca volta ao começo.", ExtraParamKind::Choice, 0.0f, 0.0f, 0.0f, 0.0f, "Off|On" },
+        { "rc5_rec_action", "RC-5 Rec Action", "DEPOIS DE GRAVAR", "O que vem depois de gravar: já gravar por cima, como sai de fábrica, ou só tocar.", ExtraParamKind::Choice, 0.0f, 0.0f, 0.0f, 0.0f, "Rec > Dub|Rec > Play" },
+        { "rc5_dub_mode", "RC-5 Dub Mode", "MODO DA CAMADA", "Somar junta o novo ao que existe. Trocar apaga o antigo por onde passa.", ExtraParamKind::Choice, 0.0f, 0.0f, 0.0f, 0.0f, "Overdub|Replace" },
+        { "rc5_auto_rec", "RC-5 Auto Rec", "GRAVAÇÃO AUTOMÁTICA", "Ao pisar, o pedal espera você tocar para começar a gravar.", ExtraParamKind::Choice, 0.0f, 0.0f, 0.0f, 0.0f, "Off|On" },
+        { "rc5_start", "RC-5 Start Mode", "INÍCIO", "O loop entra na hora ou aumentando aos poucos.", ExtraParamKind::Choice, 0.0f, 0.0f, 0.0f, 0.0f, "Immediate|Fade In" },
+        { "rc5_stop_mode", "RC-5 Stop Mode", "FINAL", "O loop para na hora, sumindo aos poucos ou quando a frase termina.", ExtraParamKind::Choice, 0.0f, 0.0f, 0.0f, 0.0f, "Immediate|Fade Out|Loop End" },
+        { "rc5_fade", "RC-5 Fade Time", "DURAÇÃO DO FADE", "Quantos compassos dura o aumento do início ou a queda do final.", ExtraParamKind::Choice, 2.0f, 0.0f, 0.0f, 0.0f, DSP::rhythm::kFadeChoices },
+        { "rc5_measure", "RC-5 Measure", "COMPASSOS", "Livre: a frase termina quando você pisar. Com um número, ela fecha sozinha depois desses compassos.", ExtraParamKind::Choice, 0.0f, 0.0f, 0.0f, 0.0f, DSP::rhythm::kMeasureChoices },
+        { "rc5_reverb", "RC-5 Rhythm Reverb", "REVERB DO RITMO", "Ambiência só da bateria.", ExtraParamKind::Knob, 30.0f, 0.0f, 0.0f, 0.0f, nullptr, 0.0f, 100.0f, "int" },
+        { "rc5_variation", "RC-5 Rhythm Variation", "VARIAÇÃO", "Cada levada tem duas partes, A e B.", ExtraParamKind::Choice, 0.0f, 0.0f, 0.0f, 0.0f, "A|B" },
+        { "rc5_var_change", "RC-5 Variation Change", "TROCA DA VARIAÇÃO", "A variação muda no próximo compasso ou quando o loop recomeça.", ExtraParamKind::Choice, 0.0f, 0.0f, 0.0f, 0.0f, "Measure|Loop End" },
+        { "rc5_kit", "RC-5 Rhythm Kit", "KIT", "Som da bateria.", ExtraParamKind::Choice, 0.0f, 0.0f, 0.0f, 0.0f, DSP::rhythm::kKitChoices },
+        { "rc5_beat", "RC-5 Rhythm Beat", "FÓRMULA DE COMPASSO", "De 2/4 a 15/8. Só muda com a memória vazia.", ExtraParamKind::Choice, 2.0f, 0.0f, 0.0f, 0.0f, DSP::rhythm::kBeatChoices },
+        { "rc5_rhythm_start", "RC-5 Rhythm Start", "ENTRADA DO RITMO", "Com o ritmo em pronto: a bateria entra com o loop, no fim da gravação ou antes do loop.", ExtraParamKind::Choice, 0.0f, 0.0f, 0.0f, 0.0f, "Loop Start|Rec End|Before Loop" },
+        { "rc5_rhythm_stop", "RC-5 Rhythm Stop", "SAÍDA DO RITMO", "A bateria segue sozinha, para com o loop ou para no fim da gravação.", ExtraParamKind::Choice, 0.0f, 0.0f, 0.0f, 0.0f, "Off|Loop Stop|Rec End" },
+        { "rc5_rec_count", "RC-5 Rec Count", "CONTAGEM PARA GRAVAR", "Conta um compasso antes de gravar.", ExtraParamKind::Choice, 0.0f, 0.0f, 0.0f, 0.0f, "Off|1 Measure" },
+        { "rc5_play_count", "RC-5 Play Count", "CONTAGEM PARA TOCAR", "Conta um compasso antes de tocar.", ExtraParamKind::Choice, 0.0f, 0.0f, 0.0f, 0.0f, "Off|1 Measure" },
+        { "rc5_fill", "RC-5 Rhythm Fill", "VIRADA", "Faz uma virada quando a variação muda.", ExtraParamKind::Choice, 0.0f, 0.0f, 0.0f, 0.0f, "Off|On" },
+        { "rc5_part1", "RC-5 Rhythm Part 1", "PARTE 1", "Bumbo, ou o tambor grave nas levadas de percussão.", ExtraParamKind::Choice, 1.0f, 0.0f, 0.0f, 0.0f, "Off|On" },
+        { "rc5_part2", "RC-5 Rhythm Part 2", "PARTE 2", "Caixa, aro ou tambor agudo.", ExtraParamKind::Choice, 1.0f, 0.0f, 0.0f, 0.0f, "Off|On" },
+        { "rc5_part3", "RC-5 Rhythm Part 3", "PARTE 3", "Chimbal, condução ou chocalho.", ExtraParamKind::Choice, 1.0f, 0.0f, 0.0f, 0.0f, "Off|On" },
+        { "rc5_part4", "RC-5 Rhythm Part 4", "PARTE 4", "Percussão extra.", ExtraParamKind::Choice, 0.0f, 0.0f, 0.0f, 0.0f, "Off|On" },
+        { "rc5_tone_low", "RC-5 Rhythm Tone Low", "GRAVES DO RITMO", "Graves da bateria, de -10 a +10.", ExtraParamKind::Knob, 0.0f, 0.0f, 0.0f, 0.0f, nullptr, -10.0f, 10.0f, "int" },
+        { "rc5_tone_high", "RC-5 Rhythm Tone High", "AGUDOS DO RITMO", "Agudos da bateria, de -10 a +10.", ExtraParamKind::Knob, 0.0f, 0.0f, 0.0f, 0.0f, nullptr, -10.0f, 10.0f, "int" }
     }} },
     // ---------------------------------------------------------------- BF-3 Flanger
     { PedalID::BF3, "bf3_bypass", "BF-3", "Flanger", "", "Flanger", 0xff8577b8u, 0u, 0xff17181bu,

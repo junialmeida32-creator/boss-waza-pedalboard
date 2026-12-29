@@ -47,6 +47,9 @@ public:
         }
     }
 
+    /** Near-black rubber instead of the usual charcoal (loop station). */
+    void setBlackRubber(bool isBlack) noexcept { blackRubber = isBlack; }
+
     void setMomentaryMode(bool isMomentary) noexcept
     {
         if (momentaryMode != isMomentary)
@@ -155,9 +158,8 @@ public:
         const float cornerR      = std::max(4.0f, 8.5f * s);
 
         // 1. Pure flat-vector matte-charcoal rubber pad (#454648 — exact 1:1 Pinterest BOSS pad)
-        g.setColour(shouldDrawButtonAsHighlighted && !shouldDrawButtonAsDown
-                        ? juce::Colour(0xff4c4e52)
-                        : juce::Colour(0xff454648));
+        const bool lifted = shouldDrawButtonAsHighlighted && !shouldDrawButtonAsDown;
+        g.setColour(blackRubber ? juce::Colour(lifted ? 0xff27292cu : 0xff1f2123u) : juce::Colour(lifted ? 0xff4c4e52u : 0xff454648u));
         g.fillRoundedRectangle(rubberBounds, cornerR);
 
         // 2. The app's J emblem moulded into the rubber (hollow embossed lines), centred in the upper part
@@ -169,7 +171,7 @@ public:
             const auto  box  = juce::Rectangle<float>(d, d).withCentre({ rubberBounds.getCentreX(), cy });
             const float lw   = std::max(0.85f, 1.95f * s);
             JLogo::drawEmblem(g, box.translated(0.0f, lw * 0.6f), juce::Colour(0x30ffffff), true, lw);
-            JLogo::drawEmblem(g, box, juce::Colour(0xff2b2c2e), true, lw);
+            JLogo::drawEmblem(g, box, juce::Colour(blackRubber ? 0xff0b0c0du : 0xff2b2c2eu), true, lw);
         }
 
         // 3. Minimal flat-vector Waza Craft imprint on lower half (only on Waza models, clean monochrome)
@@ -198,6 +200,7 @@ private:
     bool showWazaBadge    = true;
     bool topThirdBossLogo = false;
     bool momentaryMode    = false;
+    bool blackRubber      = false;
     void ensureRubberTextureCached(juce::Rectangle<float> targetBounds)
     {
         const int w = std::max(64, static_cast<int>(std::ceil(targetBounds.getWidth() * 2.0f)));

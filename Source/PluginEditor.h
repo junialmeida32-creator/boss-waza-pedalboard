@@ -264,7 +264,7 @@ private:
     BossBD2Sim::UI::LooperScreen looperScreen;
     BossBD2Sim::UI::Ex4Screen ex4Screen;
     [[nodiscard]] BossBD2Sim::UI::ExtraPedalView& multiView() const; // the EX-4's
-    [[nodiscard]] BossBD2Sim::UI::LooperScreen readLooperScreen() const;
+    [[nodiscard]] BossBD2Sim::UI::ExtraPedalView& looperView() const;
     void updateExtraPedals();
     bool quickEditorOpen = false;
     [[nodiscard]] juce::Rectangle<float> getQuickDisplayArea() const;

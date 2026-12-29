@@ -62,6 +62,41 @@ inline juce::String choice (const juce::String& en)
     return en;
 }
 
+/** Options of the loop station. Its words are short and depend on the control, so they have their own list. */
+inline juce::String looperChoice (const juce::String& paramId, const juce::String& en)
+{
+    if (paramId == "rc5_beat_pattern")
+    {
+        static const std::pair<const char*, const char*> families[] = {
+            { "SimpleBeat", "Básico" }, { "GrooveBeat", "Groove" }, { "SideStick", "Aro" }, { "PercusBeat", "Percussão" },
+            { "LatinBeat", "Latino" },  { "DanceBeat", "Dance" },   { "Metronome", "Metrônomo" }, { "Blank", "Silêncio" } };
+        const auto family = en.trimCharactersAtEnd ("0123456789");
+        const auto number = en.substring (family.length());
+        juce::String name = family;
+        for (const auto& [from, to] : families)
+            if (family == from)
+                name = juce::String::fromUTF8 (to);
+        return number.isEmpty() ? name : name + " " + number;
+    }
+    if (paramId == "rc5_measure" && en != "Free")
+        return en;
+    static const std::pair<const char*, const char*> table[] = {
+        { "Rec > Dub", "Gravar camada" }, { "Rec > Play", "Só tocar" },   { "Overdub", "Somar" },          { "Replace", "Trocar" },
+        { "Immediate", "Na hora" },       { "Fade In", "Aos poucos" },    { "Fade Out", "Sumindo" },       { "Free", "Livre" },
+        { "Measure", "No compasso" },     { "Loop Start", "Com o loop" }, { "Rec End", "Fim da gravação" }, { "Before Loop", "Antes do loop" },
+        { "Loop Stop", "Com o loop" },    { "Loop End", "No fim do loop" }, { "Ready", "Pronto" },         { "1 Measure", "1 compasso" },
+        { "Brush", "Vassourinha" },       { "Cajon", "Cajón" } };
+    for (const auto& [from, to] : table)
+        if (en == from)
+            return juce::String::fromUTF8 (to);
+    return choice (en);
+}
+
+inline juce::String choiceFor (const juce::String& paramId, const juce::String& en)
+{
+    return paramId.startsWith ("rc5_") ? looperChoice (paramId, en) : choice (en);
+}
+
 // Factory preset names are stored in sessions in English (and matched on load),
 // so they are translated only for display.
 inline juce::String presetName (const juce::String& en)
