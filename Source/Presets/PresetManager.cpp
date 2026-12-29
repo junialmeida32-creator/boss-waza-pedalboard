@@ -1826,6 +1826,24 @@ void PresetManager::buildFactoryPresets()
         { "Boutique Vox Chime (IR-2 Diamond)",       "Complete Rigs (Amp & IR)", true, 36, {} },
         { "NAM-1 Neural Amp Studio Rig",             "Complete Rigs (Amp & IR)", true, 37, {} }
     };
+    jassert(static_cast<int>(factoryPresets.size()) == kNumCoreFactoryPresets);
+
+    int index = kNumCoreFactoryPresets;
+    for (const auto& song : getSongPresets())
+        factoryPresets.push_back({ juce::String::fromUTF8(song.song) + " - " + juce::String::fromUTF8(song.artist),
+                                   kSongCategory, true, index++, {} });
+}
+
+const SongPreset* PresetManager::getSongForFactoryIndex(int factoryIndex)
+{
+    const auto& songs = getSongPresets();
+    const int i       = factoryIndex - kNumCoreFactoryPresets;
+    return i >= 0 && i < static_cast<int>(songs.size()) ? &songs[static_cast<std::size_t>(i)] : nullptr;
+}
+
+const SongPreset* PresetManager::getCurrentSong() const
+{
+    return currentIsFactory ? getSongForFactoryIndex(currentFactoryIndex) : nullptr;
 }
 
 void PresetManager::setUserIrPath(const juce::String& path, bool notify)
@@ -1942,17 +1960,21 @@ bool PresetManager::loadFactoryPreset(int factoryIndex, bool preserveRouting)
     if (factoryIndex < 0 || factoryIndex >= static_cast<int>(factoryPresets.size()))
         return false;
 
-    const auto& pairs = getFactoryPresetOverrides(factoryIndex);
+    const auto* song  = getSongForFactoryIndex(factoryIndex);
+    const auto& pairs = song != nullptr ? song->values : getFactoryPresetOverrides(factoryIndex);
     std::vector<ParamPair> overrides;
     overrides.reserve(pairs.size());
     for (const auto& kv : pairs)
         overrides.push_back({ kv.first, kv.second });
-    overrides.push_back({ "outputGain", kFactoryOutputGainDb[static_cast<std::size_t>(factoryIndex)] });
+    overrides.push_back({ "outputGain", song != nullptr ? song->outputGainDb
+                                                         : kFactoryOutputGainDb[static_cast<std::size_t>(factoryIndex)] });
 
     applyParameterSetWithDefaults(overrides, preserveRouting);
 
     const auto& info      = factoryPresets[static_cast<std::size_t>(factoryIndex)];
     currentFactoryIndex   = factoryIndex;
+    if (song == nullptr)
+        hostProgramIndex = factoryIndex;
     currentIsFactory      = true;
     currentPresetName     = info.name;
     currentPresetCategory = info.category;
@@ -2163,6 +2185,8 @@ bool PresetManager::applyXmlState(const juce::XmlElement& xml, bool preserveRout
                 if (fp.name == currentPresetName)
                 {
                     currentFactoryIndex = fp.factoryIndex;
+                    if (fp.factoryIndex < kNumCoreFactoryPresets)
+                        hostProgramIndex = fp.factoryIndex;
                     break;
                 }
             }

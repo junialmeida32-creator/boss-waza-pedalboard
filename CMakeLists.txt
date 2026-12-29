@@ -122,6 +122,10 @@ target_sources(BossBD2Sim
         Source/PluginEditor.h
         Source/Presets/PresetManager.cpp
         Source/Presets/PresetManager.h
+        Source/Presets/SongPresets.cpp
+        Source/Presets/SongPresets.h
+        Source/Presets/SongPresetList.inc
+        Source/Presets/BassSongPresetList.inc
         Source/UI/BD2LookAndFeel.cpp
         Source/UI/BD2LookAndFeel.h
         Source/UI/BoardQuickEditor.h
@@ -252,6 +256,8 @@ add_executable(BossBD2Tests
     Tests/DSPTests.cpp
     Source/Presets/PresetManager.cpp
     Source/Presets/PresetManager.h
+    Source/Presets/SongPresets.cpp
+    Source/Presets/SongPresets.h
     Source/DSP/Amp/AmpDsp.h
     Source/DSP/Amp/IAmpModel.h
     Source/DSP/Amp/BossKatanaAmp.cpp

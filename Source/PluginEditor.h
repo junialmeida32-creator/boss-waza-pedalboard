@@ -205,6 +205,7 @@ private:
     [[nodiscard]] bool isPedalActive(BossBD2Sim::PedalID id) const;
     void showPresetSelectorMenu();
     void showPresetActionsMenu();
+    void showCurrentSongInfo();
     void showSlotMoveMenu(int srcSlotIdx);
     void showIr200MemoryMenu();
     void applyIr200Memory(int memIndex);
