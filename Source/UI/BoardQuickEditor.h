@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ControlHelp.h"
+
 #include "../DSP/PedalID.h"
 #include "PtBR.h"
 #include "BD2LookAndFeel.h"
@@ -39,17 +41,17 @@ public:
 
         styleButton(closeBtn, juce::Colour(0xff222832), juce::Colour(0xffc9d2de));
         closeBtn.setButtonText("X");
-        closeBtn.setTooltip("Fechar o editor");
+        closeBtn.setTooltip(juce::String::fromUTF8("FECHAR\nFechar o editor."));
         closeBtn.onClick = [this] { if (onClose) onClose(); };
         addAndMakeVisible(closeBtn);
 
         styleButton(soloBtn, juce::Colour(0xff1e3754), juce::Colour(0xffd2e8ff));
         soloBtn.setButtonText("ABRIR SOZINHO");
-        soloBtn.setTooltip(juce::String::fromUTF8 ("Abre este pedal em tela cheia, com todos os controles do original."));
+        soloBtn.setTooltip(juce::String::fromUTF8("ABRIR SOZINHO\nAbre este pedal em tela cheia, com todos os controles do original."));
         soloBtn.onClick = [this] { if (onOpenSolo) onOpenSolo(pedal); };
         addAndMakeVisible(soloBtn);
 
-        powerBtn.setTooltip("Liga ou desliga o pedal (o mesmo que pisar no footswitch).");
+        powerBtn.setTooltip(juce::String::fromUTF8("PEDAL\nLiga ou desliga o pedal, como pisar no botão dele."));
         powerBtn.onClick = [this] { togglePower(); };
         addAndMakeVisible(powerBtn);
     }
@@ -125,6 +127,7 @@ public:
                 c->box.setColour(juce::ComboBox::textColourId, juce::Colour(0xffe8eef6));
                 c->box.setColour(juce::ComboBox::arrowColourId, juce::Colour(0xff9aa6b8));
                 c->attachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(apvts, spec.paramId, c->box);
+                c->box.setTooltip(ControlHelp::tipFor(spec.paramId));
                 addAndMakeVisible(c->box);
                 choices.push_back(std::move(c));
             }
@@ -140,7 +143,13 @@ public:
                 BossBD2Sim::UI::BD2LookAndFeel::setKnobStyle(k->slider, face.knob);
                 k->slider.setMouseCursor(juce::MouseCursor::UpDownResizeCursor);
                 k->slider.setDoubleClickReturnValue(true, param->convertFrom0to1(param->getDefaultValue()));
-                k->slider.setTooltip(k->label + juce::String::fromUTF8(" · arraste para cima ou para baixo, duplo clique volta ao padrão"));
+                {
+                    auto tip = ControlHelp::tipFor(spec.paramId);
+                    if (tip.isEmpty())
+                        tip = k->label;
+                    k->slider.setTooltip(tip + juce::String::fromUTF8(" Duplo clique volta ao padrão."));
+                    k->slider.getProperties().set("paramId", juce::String(spec.paramId));
+                }
                 k->attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, spec.paramId, k->slider);
                 k->slider.onValueChange = [this] { repaint(); };
                 addAndMakeVisible(k->slider);

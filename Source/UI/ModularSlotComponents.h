@@ -107,9 +107,9 @@ public:
         addAndMakeVisible(moveBtn);
         addAndMakeVisible(removeBtn);
 
-        soloBtn.setTooltip("Ver este pedal sozinho");
-        moveBtn.setTooltip("Arraste para trocar de slot (ou clique para mover)");
-        removeBtn.setTooltip("Tirar da pedaleira");
+        soloBtn.setTooltip(juce::String::fromUTF8("ABRIR SOZINHO\nAbre este pedal sozinho, em tela cheia."));
+        moveBtn.setTooltip(juce::String::fromUTF8("MOVER\nArraste para trocar de slot (ou clique para mover)."));
+        removeBtn.setTooltip(juce::String::fromUTF8("TIRAR\nTirar da pedaleira."));
 
         soloBtn.onClick = [this]
         {

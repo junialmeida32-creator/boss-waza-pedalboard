@@ -116,18 +116,54 @@ public:
         g.drawRoundedRectangle(r.reduced(1.0f), radius - 1.0f, 1.0f);
     }
 
+    // Tooltip text is "TITLE\nBody\nAgora: value": a heading, what the control does, and its
+    // current value. Single-line tips are drawn as plain body text.
+    // Bounds of the control being explained, in the tooltip parent's pixels (set by the editor's
+    // tooltip window just before it asks for the tip's bounds).
+    juce::Rectangle<int> tipAnchor;
+    juce::Rectangle<int> tipArea; // the app window, so tips stay inside it
+
+    static juce::TextLayout makeTipLayout(const juce::String& tipText, float maxW)
+    {
+        auto lines = juce::StringArray::fromLines(tipText);
+        juce::AttributedString s;
+        s.setJustification(juce::Justification::topLeft);
+        s.setLineSpacing(2.0f);
+        for (int i = 0; i < lines.size(); ++i)
+        {
+            const bool title = (i == 0 && lines.size() > 1);
+            const bool value = lines[i].startsWith("Agora:");
+            const auto font  = title ? juce::Font(juce::FontOptions(11.5f).withStyle("Bold"))
+                                     : juce::Font(juce::FontOptions(12.5f).withStyle(value ? "Bold" : "Regular"));
+            const auto col   = title ? juce::Colour(0xff8fc3ff) : value ? juce::Colour(0xffffd27a) : juce::Colour(0xffeef2f7);
+            s.append(lines[i] + (i < lines.size() - 1 ? "\n" : ""), font, col);
+        }
+        juce::TextLayout tl;
+        tl.createLayout(s, maxW);
+        return tl;
+    }
+
     juce::Rectangle<int> getTooltipBounds(const juce::String& tipText,
                                           juce::Point<int> screenPos,
                                           juce::Rectangle<int> parentArea) override
     {
-        juce::AttributedString s;
-        s.setJustification(juce::Justification::centredLeft);
-        s.append(tipText, juce::Font(juce::FontOptions(12.5f).withStyle("Medium")), juce::Colour(0xffedf3fc));
-        juce::TextLayout tl;
-        tl.createLayout(s, 300.0f);
+        const auto tl = makeTipLayout(tipText, 270.0f);
         const int w = static_cast<int>(std::ceil(tl.getWidth())) + 30;
         const int h = static_cast<int>(std::ceil(tl.getHeight())) + 20;
+
+        // Anchored to the control under the mouse: centred under it, or above when there's no room.
+        if (tipArea.contains(screenPos) && tipArea.getWidth() > w + 20 && tipArea.getHeight() > h + 20)
+            parentArea = parentArea.getIntersection(tipArea);
         juce::Rectangle<int> b(screenPos.x + 12, screenPos.y + 20, w, h);
+        {
+            const auto cb = tipAnchor;
+            if (cb.expanded(4).contains(screenPos) && cb.getWidth() < 400 && cb.getHeight() < 300)
+            {
+                b = juce::Rectangle<int>(w, h).withCentre(juce::Point<int>(cb.getCentreX(), 0)).withY(cb.getBottom() + 8);
+                if (b.getBottom() > parentArea.getBottom() - 6)
+                    b = b.withY(cb.getY() - h - 8);
+            }
+        }
         return b.constrainedWithin(parentArea.reduced(6));
     }
 
@@ -139,18 +175,11 @@ public:
         g.fillAll(juce::Colours::transparentBlack);
         drawCasePanel(g, bounds, 8.0f);
 
-        // Accent mark on the left, like the coloured strip under each pedal in the library.
         g.setColour(juce::Colour(0xff4c9dff));
-        g.fillRoundedRectangle(7.0f, 8.0f, 3.0f, static_cast<float>(height) - 16.0f, 1.5f);
+        g.fillRoundedRectangle(7.0f, 9.0f, 3.0f, static_cast<float>(height) - 18.0f, 1.5f);
 
-        juce::AttributedString s;
-        s.setJustification(juce::Justification::centredLeft);
-        s.append(text, juce::Font(juce::FontOptions(12.5f).withStyle("Medium")), juce::Colour(0xffeef2f7));
-        juce::TextLayout tl;
-        tl.createLayout(s, static_cast<float>(width - 30));
-        tl.draw(g, juce::Rectangle<float>(18.0f, 10.0f,
-                                          static_cast<float>(width - 30),
-                                          static_cast<float>(height - 20)));
+        const auto tl = makeTipLayout(text, static_cast<float>(width - 30));
+        tl.draw(g, juce::Rectangle<float>(18.0f, 10.0f, static_cast<float>(width - 30), static_cast<float>(height - 20)));
     }
 
     void drawPopupMenuBackground(juce::Graphics& g, int width, int height) override
