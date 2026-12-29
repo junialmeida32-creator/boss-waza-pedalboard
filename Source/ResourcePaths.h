@@ -39,7 +39,7 @@ inline juce::File getBundleResourcesDir()
     const auto exe = juce::File::getSpecialLocation(juce::File::currentExecutableFile);
     // macOS bundle: <Bundle>/Contents/MacOS/<bin> -> ../Resources
     // Windows VST3: <Bundle>.vst3/Contents/x86_64-win/<bin> -> ../Resources
-    // Windows Standalone: <Dir>/Boss Waza Pedalboard.exe -> ./Resources
+    // Windows Standalone: <Dir>/JP.exe -> ./Resources
     const auto siblingRes = exe.getParentDirectory().getChildFile("Resources");
     if (siblingRes.getChildFile("NAM").isDirectory() || siblingRes.getChildFile("IR").isDirectory())
         return siblingRes;

@@ -100,7 +100,7 @@ juce_add_plugin(BossBD2Sim
     PLUGIN_MANUFACTURER_CODE JAAu
     PLUGIN_CODE BD2S
     FORMATS ${BOSS_PLUGIN_FORMATS}
-    PRODUCT_NAME "Boss Waza Pedalboard"
+    PRODUCT_NAME "JP"
     COPY_PLUGIN_AFTER_BUILD ${BOSS_COPY_PLUGIN_AFTER_BUILD}
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
@@ -109,7 +109,7 @@ juce_add_plugin(BossBD2Sim
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     AU_MAIN_TYPE kAudioUnitType_Effect
     MICROPHONE_PERMISSION_ENABLED TRUE
-    MICROPHONE_PERMISSION_TEXT "O Boss Waza Pedalboard precisa acessar a entrada de audio para processar sua guitarra."
+    MICROPHONE_PERMISSION_TEXT "O JP precisa acessar a entrada de audio para processar sua guitarra."
     ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Resources/AppIcon.png"
     ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/Resources/AppIcon.png"
 )
@@ -124,6 +124,10 @@ target_sources(BossBD2Sim
         Source/Presets/PresetManager.h
         Source/UI/BD2LookAndFeel.cpp
         Source/UI/BD2LookAndFeel.h
+        Source/UI/BoardQuickEditor.h
+        Source/UI/PtBR.h
+        Source/UI/CaseTextures.h
+        Source/UI/JLogo.h
         Source/UI/AmpCabPanelComponent.h
         Source/UI/FootswitchButton.h
         Source/UI/GraphicEQSliderBank.h
@@ -208,7 +212,7 @@ target_compile_definitions(BossBD2Sim
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0
         JUCE_DISPLAY_SPLASH_SCREEN=0
-        BOSS_BUILD_CODENAME="Complete Studio - 26 Pedals - IR-200 - NAM-1"
+        BOSS_BUILD_CODENAME="Pedaleira completa - 26 pedais - IR-200 - NAM-1"
 )
 
 if(MSVC)

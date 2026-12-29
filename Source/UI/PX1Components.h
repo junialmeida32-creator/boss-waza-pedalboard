@@ -20,15 +20,15 @@ struct PX1ModelInfo
 };
 
 inline constexpr std::array<PX1ModelInfo, 9> kPX1ModelCatalog {{
-    { "OD-1", "OverDrive",   "OverDrive",   2, "LEVEL",  "OVER DRIVE", ""       },
-    { "PH-1", "Phaser",      "Phaser",      3, "RATE",   "DEPTH",      "RES"    },
-    { "BF-2", "Flanger",     "Flanger",     3, "MANUAL", "DEPTH",      "RATE"   },
-    { "VB-2", "Vibrato",     "Vibrato",     3, "RATE",   "DEPTH",      "RISE"   },
-    { "PN-2", "Tremolo/Pan", "Tremolo/Pan", 3, "RATE",   "DEPTH",      "PAN"    },
-    { "SG-1", "Slow Gear",   "Slow Gear",   3, "SENS",   "ATTACK",     "LEVEL"  },
-    { "TW-1", "T Wah",       "T-Wah",       3, "SENS",   "PEAK",       "DIR"    },
-    { "OC-2", "Octave",      "Octave",      3, "DIRECT", "OCT 1",      "OCT 2"  },
-    { "DS-1", "Distortion",  "Distortion",  3, "TONE",   "LEVEL",      "DIST"   }
+    { "OD-1", "OverDrive",   "OverDrive",   2, "VOLUME", "DRIVE",      ""       },
+    { "PH-1", "Phaser",      "Phaser",      3, "VELOC.", "PROFUND.",   "RESSON." },
+    { "BF-2", "Flanger",     "Flanger",     3, "MANUAL", "PROFUND.",   "VELOC."  },
+    { "VB-2", "Vibrato",     "Vibrato",     3, "VELOC.", "PROFUND.",   "SUBIDA"  },
+    { "PN-2", "Tremolo/Pan", "Tremolo/Pan", 3, "VELOC.", "PROFUND.",   "PAN"     },
+    { "SG-1", "Slow Gear",   "Slow Gear",   3, "SENSIB.", "ATAQUE",    "VOLUME"  },
+    { "TW-1", "T Wah",       "T-Wah",       3, "SENSIB.", "PICO",      "DIRE\xc3\x87\xc3\x83O" },
+    { "OC-2", "Octave",      "Octave",      3, "DIRETO", "OITAVA 1",   "OITAVA 2" },
+    { "DS-1", "Distortion",  "Distortion",  3, "TOM",    "VOLUME",     "DIST."   }
 }};
 
 /**
@@ -455,7 +455,7 @@ private:
             g.setColour(fg.withAlpha(0.60f));
             g.drawRoundedRectangle(cell.toFloat(), 2.5f * s, 1.0f);
             g.setColour(fg);
-            g.drawFittedText(labels[i], cell, juce::Justification::centred, 1, 0.72f);
+            g.drawFittedText(juce::String::fromUTF8(labels[i]), cell, juce::Justification::centred, 1, 0.72f);
         }
     }
 
@@ -518,7 +518,7 @@ private:
             g.setFont(juce::Font(juce::FontOptions(12.0f * s).withStyle("Bold")));
             const juce::String txt = active
                                          ? juce::String(juce::roundToInt(vals[i] * 100.0f))
-                                         : juce::String(names[i]);
+                                         : juce::String::fromUTF8(names[i]);
             g.drawFittedText(txt, lblRect.toNearestInt(), juce::Justification::centred, 1, 0.72f);
 
             // Vector circular dial
@@ -533,7 +533,7 @@ private:
             g.drawLine(cx, dialY, cx + std::sin(ang) * (dialR * 0.82f), dialY - std::cos(ang) * (dialR * 0.82f), 1.9f * s);
         }
 
-        paintFooterBar(g, lcd, s, "< PAGE", "MENU", "PAGE >", pureWhite);
+        paintFooterBar(g, lcd, s, "< P\xc3\x81G.", "MENU", "P\xc3\x81G. >", pureWhite);
     }
 
     void paintMenuScreen(juce::Graphics& g,
@@ -551,7 +551,7 @@ private:
             const auto hdr = lcd.reduced(3.0f * s, 2.0f * s).withHeight(13.0f * s).toNearestInt();
             g.setColour(secCol);
             g.setFont(juce::Font(juce::FontOptions(10.5f * s).withStyle("Bold")));
-            g.drawFittedText("SELECT EFFECT", hdr, juce::Justification::centred, 1, 0.75f);
+            g.drawFittedText("ESCOLHER EFEITO", hdr, juce::Justification::centred, 1, 0.75f);
 
             const auto body = lcd.withTrimmedTop(15.0f * s).withTrimmedBottom(22.0f * s).reduced(2.0f * s, 1.0f * s);
             const auto leftArrow  = body.withWidth(body.getWidth() * 0.22f).toNearestInt();
@@ -576,7 +576,7 @@ private:
             const float barH = 20.0f * s;
             const auto bar   = lcd.withTop(lcd.getBottom() - barH).reduced(3.0f * s, 1.5f * s);
             const float w2   = bar.getWidth() * 0.5f;
-            const char* btns[2] = { "EXIT", "LOAD" };
+            const char* btns[2] = { "SAIR", "CARREGAR" };
             g.setFont(juce::Font(juce::FontOptions(12.0f * s).withStyle("Bold")));
             for (int i = 0; i < 2; ++i)
             {
@@ -601,7 +601,7 @@ private:
 
         g.setColour(secCol);
         g.setFont(juce::Font(juce::FontOptions(10.0f * s).withStyle("Bold")));
-        g.drawText("SELECT EFFECT", hdr.withTrimmedLeft(50.0f * s).toNearestInt(), juce::Justification::centredLeft, false);
+        g.drawText("ESCOLHER EFEITO", hdr.withTrimmedLeft(50.0f * s).toNearestInt(), juce::Justification::centredLeft, false);
 
         const auto body     = lcd.withTrimmedTop(16.0f * s).withTrimmedBottom(22.0f * s).reduced(4.0f * s, 1.0f * s);
         const auto leftCol  = body.withWidth(body.getWidth() * 0.40f);
@@ -649,7 +649,7 @@ private:
         g.drawFittedText(focused.shortName, cardInner.withTrimmedTop(cardInner.getHeight() * 0.56f),
                          juce::Justification::centred, 1, 0.72f);
 
-        paintFooterBar(g, lcd, s, "<", "EXIT", "LOAD >", pureWhite);
+        paintFooterBar(g, lcd, s, "<", "SAIR", "CARREGAR >", pureWhite);
     }
 
     void paintSwapScreen(juce::Graphics& g,
@@ -661,7 +661,7 @@ private:
         const auto hdr = lcd.reduced(4.0f * s, 2.5f * s).withHeight(15.0f * s);
         g.setColour(pureWhite);
         g.setFont(juce::Font(juce::FontOptions(10.5f * s).withStyle("Bold")));
-        g.drawText("CTL / SWAP SETTING", hdr.toNearestInt(), juce::Justification::centred, false);
+        g.drawText("AJUSTE CTL / TROCA", hdr.toNearestInt(), juce::Justification::centred, false);
 
         const auto body = lcd.withTrimmedTop(19.0f * s).withTrimmedBottom(22.0f * s).reduced(4.0f * s, 1.0f * s);
         const float w3  = body.getWidth() / 3.0f;
@@ -686,15 +686,15 @@ private:
         g.fillRoundedRectangle(midBox, 2.5f * s);
         g.setColour(juce::Colour(0xff080c1a));
         g.setFont(juce::Font(juce::FontOptions(10.5f * s).withStyle("Bold")));
-        g.drawText("SWAP A<->B", midBox.toNearestInt(), juce::Justification::centred, false);
+        g.drawText("TROCAR A<->B", midBox.toNearestInt(), juce::Justification::centred, false);
 
         const auto posBox = body.withTop(body.getY() + body.getHeight() * 0.66f);
         g.setColour(iceBlue);
         g.setFont(juce::Font(juce::FontOptions(11.0f * s).withStyle("Bold")));
-        g.drawText(juce::String("POS: ") + (currentPosition == 0 ? "PRE-DRIVE" : "POST-DRIVE"),
+        g.drawText(juce::String("POS.: ") + (currentPosition == 0 ? "ANTES DO DRIVE" : "DEPOIS DO DRIVE"),
                    posBox.toNearestInt(), juce::Justification::centred, false);
 
-        paintFooterBar(g, lcd, s, "< PAGE", "MENU", "PAGE >", pureWhite);
+        paintFooterBar(g, lcd, s, "< P\xc3\x81G.", "MENU", "P\xc3\x81G. >", pureWhite);
     }
 
     Screen screen         = Screen::Splash;
