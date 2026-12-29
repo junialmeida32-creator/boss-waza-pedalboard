@@ -1,4 +1,5 @@
 #include "BossOverdrive.h"
+#include "LoudnessTables.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -45,6 +46,7 @@ void BossOverdrive::prepare(double sampleRate, int /*maxBlockSize*/, int numChan
 
 void BossOverdrive::reset()
 {
+    loudnessTrim.reset();
     levelSmooth.setCurrentAndTargetValue(levelNorm);
     driveSmooth.setCurrentAndTargetValue(driveNorm);
     toneSmooth.setCurrentAndTargetValue(toneNorm);
@@ -170,8 +172,12 @@ void BossOverdrive::process(juce::AudioBuffer<float>& buffer)
     if (nCh <= 0 || nSamples <= 0)
         return;
 
+    const std::size_t curve = (variant == Variant::OD1) ? 0u : ((variant == Variant::SD1W && customMode) ? 2u : 1u);
+    loudnessTrim.beginBlock(LoudnessTables::kOverdrive[curve], driveNorm, nSamples);
+
     for (int i = 0; i < nSamples; ++i)
     {
+        const float trim = loudnessTrim.next();
         const float m   = mixSmooth.getNextValue();
         const float drv = driveSmooth.getNextValue();
         const float ton = toneSmooth.getNextValue();
@@ -179,7 +185,7 @@ void BossOverdrive::process(juce::AudioBuffer<float>& buffer)
         for (int ch = 0; ch < nCh; ++ch)
         {
             const float dry = buffer.getSample(ch, i);
-            const float wet = processSample(ch, dry, drv, ton, lvl);
+            const float wet = processSample(ch, dry, drv, ton, lvl) * trim;
             buffer.setSample(ch, i, dry + m * (wet - dry));
         }
     }

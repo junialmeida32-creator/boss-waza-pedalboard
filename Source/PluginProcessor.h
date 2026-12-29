@@ -1,5 +1,6 @@
 #pragma once
 
+#include "UI/LevelMeter.h"
 #include "DSP/BossAC2.h"
 #include "DSP/BossBassDynamics.h"
 #include "DSP/BossCEB3.h"
@@ -20,6 +21,7 @@
 #include "DSP/BossRV6.h"
 #include "DSP/BossDM2w.h"
 #include "DSP/ModularPedalboard.h"
+#include "DSP/OutputLimiter.h"
 #include "DSP/PedalID.h"
 #include "Presets/PresetManager.h"
 
@@ -155,6 +157,9 @@ public:
     {
         return outputLevelLinear.load(std::memory_order_relaxed);
     }
+    /** UI thread, once per refresh: loudest input / output since the last call (feeds the header meters). */
+    [[nodiscard]] float takeInputPeak() noexcept  { return inputPeakTap.take(); }
+    [[nodiscard]] float takeOutputPeak() noexcept { return outputPeakTap.take(); }
     void requestDspReset() noexcept
     {
         pendingDspReset.store(true, std::memory_order_release);
@@ -250,6 +255,8 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> outputGainSmooth;
     std::atomic<float> inputLevelLinear       { 0.0f };
     std::atomic<float> outputLevelLinear      { 0.0f };
+    BossBD2Sim::DSP::OutputLimiter outputLimiter;
+    BossBD2Sim::UI::PeakTap inputPeakTap, outputPeakTap;
     std::atomic<bool>  pendingDspReset        { false };
     int lastEditorWidth                       = 1470;
     int lastEditorHeight                      = 1080;

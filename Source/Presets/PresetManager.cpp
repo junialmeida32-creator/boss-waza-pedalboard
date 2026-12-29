@@ -827,6 +827,18 @@ const std::vector<std::pair<const char*, float>>& getFactoryPresetOverrides(int 
     return kPresets[idx];
 }
 
+/**
+ * OUTPUT knob (dB) of each factory preset, by factory index. Measured so that every preset is about as loud
+ * as the bare instrument (BS.1770 weighting, -12 dBFS peaks; bass signal for the bass rigs).
+ */
+constexpr std::array<float, 38> kFactoryOutputGainDb {{
+    0.0f, -3.1f, -3.0f, -3.0f, -1.2f, -3.9f, -0.7f, 0.6f,
+    -3.4f, -7.1f, 2.0f, -1.1f, -1.4f, 1.2f, -1.0f, -2.6f,
+    -0.6f, -2.8f, -0.9f, 0.8f, -2.8f, -0.5f, -3.8f, 1.3f,
+    -3.1f, -0.8f, 3.6f, 1.2f, 8.7f, -4.6f, -3.5f, -3.9f,
+    -1.4f, 0.0f, -3.0f, -1.6f, -3.1f, -2.9f
+}};
+
 } // namespace
 
 juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
@@ -1935,6 +1947,7 @@ bool PresetManager::loadFactoryPreset(int factoryIndex, bool preserveRouting)
     overrides.reserve(pairs.size());
     for (const auto& kv : pairs)
         overrides.push_back({ kv.first, kv.second });
+    overrides.push_back({ "outputGain", kFactoryOutputGainDb[static_cast<std::size_t>(factoryIndex)] });
 
     applyParameterSetWithDefaults(overrides, preserveRouting);
 

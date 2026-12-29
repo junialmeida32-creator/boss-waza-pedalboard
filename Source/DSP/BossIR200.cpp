@@ -1,4 +1,5 @@
 #include "BossIR200.h"
+#include "LoudnessTables.h"
 
 #include <algorithm>
 #include <cmath>
@@ -53,6 +54,7 @@ void BossIR200::prepare(double sampleRate, int maxBlockSize, int numChannels)
 
 void BossIR200::reset()
 {
+    loudnessTrim.reset();
     for (int ch = 0; ch < 2; ++ch)
     {
         inputHpf[static_cast<std::size_t>(ch)].reset();
@@ -443,6 +445,8 @@ void BossIR200::process(juce::AudioBuffer<float>& buffer)
     if (chunkCap <= 0)
         return;
 
+    loudnessTrim.beginBlock(LoudnessTables::kIr200[static_cast<std::size_t>(activeAmpType)], targetGain, totalSamples);
+
     float ambFeedback = 0.42f;
     float ambDamp     = 0.35f;
     if (targetAmbType == AmbienceType::Studio)
@@ -516,7 +520,7 @@ void BossIR200::process(juce::AudioBuffer<float>& buffer)
         for (int i = 0; i < chunkSize; ++i)
         {
             const float mix = irMixSmooth.getNextValue();
-            const float lvl = 0.15f + 1.35f * levelSmooth.getNextValue();
+            const float lvl = (0.15f + 1.35f * levelSmooth.getNextValue()) * loudnessTrim.next();
             const float amb = ambSmooth.getNextValue() * 0.32f;
             const float wet = bypassWetSmooth.getNextValue();
 

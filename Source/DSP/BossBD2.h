@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AnalogModels.h"
+#include "LoudnessTrim.h"
 #include "IPedalEffect.h"
 
 #include <array>
@@ -130,6 +131,7 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smoothedInputTrimLinear;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smoothedActiveMix;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smoothedWazaMix;
+    LoudnessTrim loudnessTrim;
 
     // Stage templates
     DiscreteGainStage::Params stage1Params;

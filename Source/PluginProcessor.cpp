@@ -532,6 +532,7 @@ void BossBD2SimAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBl
     pendingLatency.store(lastReportedLatency, std::memory_order_release);
     setLatencySamples(lastReportedLatency);
 
+    outputLimiter.prepare(sampleRate);
     outputGainSmooth.reset(sampleRate, 0.010);
     const float initOutDb = (outputGainParam != nullptr) ? outputGainParam->load(std::memory_order_relaxed) : 0.0f;
     outputGainSmooth.setCurrentAndTargetValue(juce::Decibels::decibelsToGain(initOutDb));
@@ -609,6 +610,7 @@ void BossBD2SimAudioProcessor::processChunk(juce::AudioBuffer<float>& buffer)
     for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
         inPeak = std::max(inPeak, buffer.getMagnitude(ch, 0, buffer.getNumSamples()));
     inputLevelLinear.store(inPeak, std::memory_order_relaxed);
+    inputPeakTap.pushBlock(buffer);
 
     if (tu3wPedal != nullptr)
     {
@@ -1005,10 +1007,13 @@ void BossBD2SimAudioProcessor::processChunk(juce::AudioBuffer<float>& buffer)
         }
     }
 
+    outputLimiter.process(buffer);
+
     float outPeak = 0.0f;
     for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
         outPeak = std::max(outPeak, buffer.getMagnitude(ch, 0, buffer.getNumSamples()));
     outputLevelLinear.store(outPeak, std::memory_order_relaxed);
+    outputPeakTap.pushBlock(buffer);
 
     if (activeLatency != lastReportedLatency)
     {

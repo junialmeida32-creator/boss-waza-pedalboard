@@ -1,4 +1,5 @@
 #include "BossBD2.h"
+#include "LoudnessTables.h"
 
 #include <algorithm>
 #include <cmath>
@@ -174,6 +175,7 @@ void BossBD2::updateLatencyForActiveMode() noexcept
 
 void BossBD2::reset()
 {
+    loudnessTrim.reset();
     if (oversampling2x != nullptr)
         oversampling2x->reset();
     if (oversampling4x != nullptr)
@@ -376,6 +378,8 @@ void BossBD2::process(juce::AudioBuffer<float>& buffer)
         runNonlinearCascade(baseBlock);
     }
 
+    loudnessTrim.beginBlock(LoudnessTables::kBd2[targetWaza == WazaMode::Custom ? 1 : 0], targetGain, numSamples);
+
     // 3. Base-rate Post-Processing: Tone Stack (~820 Hz pivot), S/C Anti-Fizz, Level & Soft Ceiling
     for (int i = 0; i < numSamples; ++i)
     {
@@ -388,6 +392,7 @@ void BossBD2::process(juce::AudioBuffer<float>& buffer)
         const float lowGain  = 1.0f - 0.55f * std::max(0.0f, tilt) + 0.25f * std::max(0.0f, -tilt);
         const float highGain = 1.0f + 0.65f * std::max(0.0f, tilt) - 0.72f * std::max(0.0f, -tilt);
         const float levelGain = std::pow(levelVal, 1.6f) * 2.2f;
+        const float trim      = loudnessTrim.next();
 
         for (int ch = 0; ch < numChannels; ++ch)
         {
@@ -406,7 +411,7 @@ void BossBD2::process(juce::AudioBuffer<float>& buffer)
             digital = lpfStd + wazaMix * (lpfCust - lpfStd);
 
             // Level + soft digital clipping protection
-            digital = applySoftDigitalCeiling(digital * levelGain);
+            digital = applySoftDigitalCeiling(digital * levelGain) * trim;
 
             // Clickless latency-aligned bypass crossfade
             const float dry = dryBuffer.getSample(ch, i);

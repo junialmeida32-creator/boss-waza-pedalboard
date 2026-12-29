@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Amp/AmpDsp.h"
+#include "LoudnessTrim.h"
 #include "IPedalEffect.h"
 
 #include <array>
@@ -119,6 +120,7 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> trebleSmooth;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> ambienceSmooth;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> bypassWetSmooth;
+    LoudnessTrim loudnessTrim;
 
     juce::AudioBuffer<float> dryBuffer;
 };

@@ -60,11 +60,14 @@ private:
         double processRate = 48000.0; // rate the network runs at (host rate, or its training rate)
         bool resample      = false;   // true when host rate != training rate and the model can't adapt
         int modelChunkCap  = 512;     // max frames per dsp->process() call at processRate
+        float loudnessGain = 1.0f;    // makes every capture about as loud as its input
         LoadedModel* nextRetired = nullptr;
     };
 
     /** Message thread: picks the processing rate for the current host rate and resets the network. */
     void configureModel(LoadedModel& model) const;
+    /** Message thread: plays a short guitar-like phrase through the network and returns its make-up gain. */
+    static float measureLoudnessGain(LoadedModel& model);
     /** Audio thread: clears resampler state when a model is swapped in. */
     void resetResampler(const LoadedModel& model) noexcept;
     /** Audio thread: runs the network on n host-rate samples in inScratch, writes n samples to outScratch. */

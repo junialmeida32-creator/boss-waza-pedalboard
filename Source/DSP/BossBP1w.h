@@ -1,6 +1,7 @@
 #pragma once
 
 #include "IPedalEffect.h"
+#include "LoudnessTrim.h"
 #include <juce_dsp/juce_dsp.h>
 #include <array>
 
@@ -58,6 +59,7 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> driveGainSmooth;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> levelGainSmooth;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> wetMixSmooth;
+    LoudnessTrim loudnessTrim;
 
     juce::AudioBuffer<float> dryBuffer;
 };

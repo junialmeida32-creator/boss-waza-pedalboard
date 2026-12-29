@@ -1,4 +1,5 @@
 #include "BossBP1w.h"
+#include "LoudnessTables.h"
 #include <algorithm>
 #include <cmath>
 
@@ -34,6 +35,7 @@ void BossBP1w::prepare(double sampleRate, int maxBlockSize, int numChannels)
 
 void BossBP1w::reset()
 {
+    loudnessTrim.reset();
     for (int ch = 0; ch < 2; ++ch)
     {
         inputShapeFilter[static_cast<size_t>(ch)].reset();
@@ -128,11 +130,12 @@ void BossBP1w::process(juce::AudioBuffer<float>& buffer)
 
     const bool isNat = (mode == Mode::NAT);
     const bool isCe  = (mode == Mode::CE);
+    loudnessTrim.beginBlock(LoudnessTables::kBp1w[static_cast<std::size_t>(mode)], gainNorm, numSamples);
 
     for (int i = 0; i < numSamples; ++i)
     {
         const float drive  = driveGainSmooth.getNextValue();
-        const float outG   = levelGainSmooth.getNextValue();
+        const float outG   = levelGainSmooth.getNextValue() * loudnessTrim.next();
         const float wetMix = wetMixSmooth.getNextValue();
 
         for (int ch = 0; ch < numChannels; ++ch)

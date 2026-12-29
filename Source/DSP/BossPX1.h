@@ -1,6 +1,7 @@
 #pragma once
 
 #include "IPedalEffect.h"
+#include "LoudnessTrim.h"
 #include <juce_dsp/juce_dsp.h>
 #include <array>
 
@@ -83,6 +84,7 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> p3Smooth;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> wetMixSmooth;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> modelFadeSmooth;
+    std::array<LoudnessTrim, static_cast<std::size_t>(Model::kNumModels)> loudnessTrims; // per model: two run while switching
 
     juce::AudioBuffer<float> dryBuffer;
     juce::AudioBuffer<float> crossfadeBuffer;

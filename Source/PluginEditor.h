@@ -805,14 +805,21 @@ private:
     int lastOversamplingMode   = -1;
     float lastTrimDb           = 0.0f;
     float lastOutputGainDb     = 0.0f;
-    float footerInLevel        = 0.0f;
-    float footerOutLevel       = 0.0f;
+    BossBD2Sim::UI::MeterBallistics inputMeter, outputMeter;
+    bool lastMeterMuted        = false;
     bool lastStandaloneMuted   = true;
     bool proEditOpen           = false;
     bool lastStereoMono        = false;
     bool lastTempoSync         = false;
     int lastTempoSubdiv        = 0;
     double lastDisplayedBpm    = 120.0;
+    // Top bar wells, in the editor's 980-wide logical space. Painting and repainting share them, so a
+    // well that moves cannot leave its live value outside the redrawn area.
+    inline static const juce::Rectangle<float> kHeaderMeterWell { 338.0f, 44.0f, 262.0f, 26.0f };
+    inline static const juce::Rectangle<float> kHeaderOutPill   { 610.0f, 44.0f, 112.0f, 26.0f };
+    inline static const juce::Rectangle<float> kHeaderTrimPill  { 732.0f, 44.0f, 144.0f, 26.0f };
+    void repaintHeaderArea(juce::Rectangle<float> logicalArea);
+
     void updateMuteLoopbackButton(bool force = false);
     void showIr2TypeMenu();
     void selectCompareSlot(int slot);

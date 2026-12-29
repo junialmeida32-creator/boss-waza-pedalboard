@@ -1,4 +1,5 @@
 #include "BossIR2.h"
+#include "LoudnessTables.h"
 
 #include <algorithm>
 #include <cmath>
@@ -105,6 +106,7 @@ void BossIR2::prepare(double sampleRate, int maxBlockSize, int numChannels)
 
 void BossIR2::reset()
 {
+    loudnessTrim.reset();
     for (int ch = 0; ch < 2; ++ch)
     {
         inputHpf[ch].reset();
@@ -246,6 +248,8 @@ void BossIR2::process(juce::AudioBuffer<float>& buffer)
 
     const float chBDriveBoost = targetChannelB ? 1.32f : 1.0f;
     const float chBLevelBoost = targetChannelB ? 1.15f : 1.0f;
+    const auto trimCurve      = static_cast<std::size_t>(static_cast<int>(activeType) + (targetChannelB ? kNumTypes : 0));
+    loudnessTrim.beginBlock(LoudnessTables::kIr2[trimCurve], targetGain, numSamples);
 
     for (int offset = 0; offset < numSamples; offset += chunkCap)
     {
@@ -267,7 +271,7 @@ void BossIR2::process(juce::AudioBuffer<float>& buffer)
                 updateToneStack(bVal, mVal, tVal);
 
             const float drive = (modelDriveMin + gVal * gVal * (modelDriveMax - modelDriveMin)) * chBDriveBoost;
-            const float outGain = (0.15f + lvlVal * 1.45f) * modelCabTrim * chBLevelBoost;
+            const float outGain = (0.15f + lvlVal * 1.45f) * modelCabTrim * chBLevelBoost * loudnessTrim.next();
             const float ambWet  = ambVal * 0.34f;
 
             for (int ch = 0; ch < channels; ++ch)

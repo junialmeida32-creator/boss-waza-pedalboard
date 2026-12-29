@@ -1,4 +1,5 @@
 #include "AmpCabStage.h"
+#include "../LoudnessTables.h"
 
 #include <algorithm>
 #include <cmath>
@@ -59,6 +60,7 @@ void AmpCabStage::prepare(double sampleRate, int maxBlockSize, int numChannels)
 
 void AmpCabStage::reset()
 {
+    loudnessTrim.reset();
     katana.reset();
     jc120.reset();
     ac22lx.reset();
@@ -268,13 +270,20 @@ void AmpCabStage::processPowerAndCab(juce::AudioBuffer<float>& buffer)
 
             model(activeModel).processPowerAmp(sub);
 
+            // 6 Katana voicings, JC-120, AC-22LX, Acoustic Singer, then the 3 Katana-Bass types
+            const int curve = (activeModel == 0) ? activeVoicing
+                            : (activeModel == 4) ? 9 + std::clamp(target.bassType, 0, 2)
+                                                 : 5 + activeModel;
+            loudnessTrim.beginBlock(LoudnessTables::kAmpStage[static_cast<std::size_t>(curve)], target.gain, n);
+
             for (int i = 0; i < n; ++i)
             {
-                const float m = powerMix.getNextValue();
+                const float m    = powerMix.getNextValue();
+                const float trim = loudnessTrim.next();
                 for (int ch = 0; ch < useCh; ++ch)
                 {
                     const float dry = dryScratch.getSample(ch, i);
-                    sub.setSample(ch, i, dry + m * (sub.getSample(ch, i) - dry));
+                    sub.setSample(ch, i, dry + m * (sub.getSample(ch, i) * trim - dry));
                 }
             }
         }
