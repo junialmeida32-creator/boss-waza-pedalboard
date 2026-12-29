@@ -43,6 +43,12 @@ inline juce::String choice (const juce::String& en)
         { "Metronome", "Metrônomo" },         { "Baiao", "Baião" },
         { "Waltz 3/4", "Valsa 3/4" },         { "Ballad 6/8", "Balada 6/8" },
         { "Blues Shuffle", "Blues shuffle" },
+        { "Analog", "Analógico" },            { "Tape", "Fita" },         { "Warm", "Quente" },
+        { "Reverse", "Reverso" },             { "+Reverb", "Com reverb" }, { "Modulate", "Modulado" },
+        { "Gate/Pan", "Gate e pan" },         { "Fall", "Descida" },      { "Rise", "Subida" },
+        { "Step", "Degraus" },                { "Boost", "Reforço" },     { "Series", "Em fila" },
+        { "1-2 / 3-4", "Dois caminhos: 1-2 e 3-4" },
+        { "1 (2 / 3) 4", "2 e 3 lado a lado" }, { "1-2 (3 / 4)", "3 e 4 lado a lado" },
     };
     for (const auto& [from, to] : table)
         if (en == from)

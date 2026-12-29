@@ -3,10 +3,12 @@
 #include "../DSP/BossRC5.h"
 #include "../DSP/ExtraPedalSpecs.h"
 #include "BD2LookAndFeel.h"
+#include "Ex4UI.h"
 #include "FootswitchButton.h"
 #include "JLogo.h"
 #include "PtBR.h"
 
+#include <array>
 #include <functional>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -41,9 +43,21 @@ inline juce::String extraValueText(const juce::String& paramId, float v)
         return juce::String(juce::roundToInt(v)) + " BPM";
     if (unit == "notch")
         return v < 0.005f ? juce::String("desligado") : hz(70.0 * std::pow(500.0 / 70.0, static_cast<double>(v)));
+    if (unit == "dlytime")
+        return delayTimeText(v);
     if (unit == "midhz")
         return hz(240.0 * std::pow(26.25, static_cast<double>(v)));
     return {};
+}
+
+/** The same, for knobs whose meaning depends on other parameters (the EX-4's blocks). */
+inline juce::String extraValueText(juce::AudioProcessorValueTreeState& apvts, const juce::String& paramId, float v)
+{
+    if (const auto ref = Ex4Ref::of(paramId); ref.knob >= 0)
+        return Ex4Model(apvts).knobText(ref.block, ref.knob, v);
+    if (paramId == "ex4_level")
+        return juce::String(juce::roundToInt(v * 100.0f)); // the same scale as the blocks' knobs
+    return extraValueText(paramId, v);
 }
 
 /** Mirror-chrome control plate of the X series. */
@@ -243,7 +257,7 @@ public:
     ExtraPedalView(APVTS& state, const ExtraPedalSpec& s, juce::LookAndFeel& lnf, DSP::BossRC5& rc,
                    const std::function<void(juce::Component&, const juce::String&)>& tag,
                    const std::function<void(juce::Slider&, double)>& configureKnob)
-        : spec(s), apvts(state), looper(rc)
+        : spec(s), apvts(state), looper(rc), ex4(state), tagControl(tag)
     {
         using KS = BD2LookAndFeel::KnobStyle;
         setInterceptsMouseClicks(false, true); // the pedal's body still belongs to the board
@@ -317,6 +331,8 @@ public:
             keepBoardStill(jump);
             addAndMakeVisible(jump);
         }
+        if (spec.shape == ExtraBody::Multi)
+            buildMulti(configureKnob);
         footswitch.setShowWazaBadge(false);
         addAndMakeVisible(footswitch);
         for (auto* c : getChildren())
@@ -338,7 +354,18 @@ public:
         };
         for (auto& k : knobs)
             put(k->slider, k->q.x, k->q.y, k->q.size, k->q.size);
-        if (spec.shape == ExtraBody::Compact)
+        if (spec.shape == ExtraBody::Multi)
+        {
+            put(lcd, kEx4Lcd[0], kEx4Lcd[1] - kArtTop, kEx4Lcd[2], kEx4Lcd[3]);
+            for (int i = 0; i < kNumFxBlocks; ++i)
+                put(*buttons[static_cast<std::size_t>(i)], 66.0f + 53.0f * static_cast<float>(i), 207.0f, 48.0f, 26.0f);
+            put(typeBtn, 288.0f, 207.0f, 86.0f, 26.0f);
+            put(structureBtn, 296.0f, 336.0f, 78.0f, 28.0f);
+            for (int k = 0; k < kFxKnobs; ++k)
+                put(blockKnobs[static_cast<std::size_t>(k)], 76.0f + 72.0f * static_cast<float>(k % 3), k < 3 ? 255.0f : 325.0f, 48.0f, 48.0f);
+            put(level, 311.0f, 255.0f, 48.0f, 48.0f);
+        }
+        if (spec.shape == ExtraBody::Compact || spec.shape == ExtraBody::Multi)
             put(footswitch, 74.0f, 434.0f, 292.0f, 238.0f);
         else if (spec.shape == ExtraBody::Treadle)
         {
@@ -362,6 +389,11 @@ public:
         const float s = static_cast<float>(getWidth()) / 440.0f;
         g.addTransform(juce::AffineTransform::scale(s));
         g.setColour(juce::Colour(plateInk(spec)));
+        if (spec.shape == ExtraBody::Multi)
+        {
+            paintMultiLabels(g);
+            return;
+        }
         g.setFont(juce::Font(juce::FontOptions(10.0f).withStyle("Bold")));
         for (auto& k : knobs)
             if (k->q.kind == ExtraParamKind::Choice)
@@ -381,6 +413,13 @@ public:
     [[nodiscard]] juce::String readout() const
     {
         juce::StringArray parts;
+        if (spec.shape == ExtraBody::Multi)
+        {
+            for (int k = 0; k < kFxKnobs && parts.size() < 4; ++k)
+                if (const auto& q = ex4.knob(selected, k); q.label != nullptr)
+                    parts.add(juce::String::fromUTF8(q.label) + ": " + ex4.knobText(selected, k));
+            return juce::String(selected + 1) + " " + juce::String::fromUTF8(ex4.type(selected).name) + "  |  " + parts.joinIntoString("  |  ");
+        }
         for (const auto& k : knobs)
         {
             if (parts.size() == 4)
@@ -396,6 +435,48 @@ public:
     }
 
     [[nodiscard]] static bool keepsBoardStill(const juce::Component& c) { return c.getProperties().contains("playedByFoot"); }
+
+    // --- EX-4 -----------------------------------------------------------------------------------
+    [[nodiscard]] int getSelectedBlock() const noexcept { return selected; }
+
+    /** The FX buttons: the first press selects the block, the next ones turn it on and off. */
+    void pressBlock(int block)
+    {
+        if (block != selected)
+            bindBlock(block);
+        else
+            ex4.toggle(block);
+    }
+
+    /** A touch on the display, here or in the editor under the board. */
+    void touchDisplay(juce::Point<float> onLcd, juce::Component& source)
+    {
+        const int hit = ex4TouchAt(onLcd, ex4.structure());
+        if (hit == kEx4TouchName)
+            ex4.showTypeMenu(selected, source);
+        else if (hit >= 0)
+            pressBlock(hit);
+    }
+
+    [[nodiscard]] Ex4Screen readMultiScreen(bool on) const { return Ex4Screen::read(ex4, selected, on); }
+
+    /** Labels, tooltips and button lights follow the effects; call it when the screen changes. */
+    void refreshMulti(const Ex4Screen& v)
+    {
+        for (int i = 0; i < kNumFxBlocks; ++i)
+        {
+            auto& b         = *buttons[static_cast<std::size_t>(i)];
+            const auto tint = fxGroupColour(kFxTypes[static_cast<std::size_t>(v.type[static_cast<std::size_t>(i)])].group);
+            const bool lit  = v.on && v.blockOn[static_cast<std::size_t>(i)];
+            b.setColour(juce::TextButton::buttonColourId, lit ? tint.withMultipliedBrightness(0.9f) : juce::Colour(0xff2a2c30));
+            b.setColour(juce::TextButton::textColourOffId, lit ? juce::Colour(0xff101318) : juce::Colour(0xffb9c1cc));
+            b.outline = i == v.selected;
+            b.repaint();
+        }
+        if (std::exchange(shownType, v.type[static_cast<std::size_t>(selected)]) != v.type[static_cast<std::size_t>(selected)])
+            describeKnobs();
+        repaint();
+    }
 
     /** One press of a looper function, turning the pedal on first if needed. */
     void press(DSP::BossRC5::Button b, bool down)
@@ -431,6 +512,7 @@ private:
     struct FootButton final : public juce::TextButton
     {
         std::function<void(bool)> onPress;
+        bool outline = false;
         void paintButton(juce::Graphics& g, bool over, bool down) override
         {
             const auto r  = getLocalBounds().toFloat().reduced(0.5f);
@@ -441,6 +523,11 @@ private:
             g.fillRoundedRectangle(r, c);
             g.setColour(juce::Colours::black.withAlpha(0.6f));
             g.drawRoundedRectangle(r, c, 1.0f);
+            if (outline)
+            {
+                g.setColour(juce::Colours::white);
+                g.drawRoundedRectangle(r.reduced(0.5f), c, std::max(1.2f, r.getHeight() * 0.07f));
+            }
             g.setColour(findColour(textColourOffId));
             g.setFont(juce::Font(juce::FontOptions(r.getHeight() * (getButtonText().length() > 6 && r.getWidth() < r.getHeight() * 2.0f ? 0.28f : 0.36f)).withStyle("Bold")));
             g.drawFittedText(getButtonText(), getLocalBounds().reduced(1), juce::Justification::centred, 1, 0.7f);
@@ -481,16 +568,125 @@ private:
         addAndMakeVisible(*btn);
         buttons.push_back(std::move(btn));
     }
+    /** The display as a touch surface; the board paints what it shows. */
+    struct TouchScreen final : public juce::Component, public juce::SettableTooltipClient
+    {
+        std::function<void(juce::Point<float>)> onTouch;
+        void mouseUp(const juce::MouseEvent& e) override
+        {
+            if (onTouch && !e.mouseWasDraggedSinceMouseDown())
+                onTouch(e.position * (kEx4Lcd[2] / static_cast<float>(std::max(1, getWidth()))));
+        }
+    };
+
+    void buildMulti(const std::function<void(juce::Slider&, double)>& configureKnob)
+    {
+        lcd.setTooltip(juce::String::fromUTF8("J-EX \xc2\xb7 TELA\nToque num bloco para escolher, e de novo para ligar ou desligar. Toque no nome do efeito para trocar."));
+        lcd.setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        lcd.onTouch = [this](juce::Point<float> p)
+        {
+            // On the board the display is too small to aim at the name; the editor under it opens instead.
+            if (getWidth() >= 260 || ex4TouchAt(p, ex4.structure()) < kNumFxBlocks)
+                touchDisplay(p, lcd);
+        };
+        addAndMakeVisible(lcd);
+        for (int i = 0; i < kNumFxBlocks; ++i)
+        {
+            auto b = std::make_unique<FootButton>();
+            b->setButtonText("FX" + juce::String(i + 1));
+            styleButton(*b);
+            b->setTooltip(juce::String::fromUTF8("J-EX \xc2\xb7 BLOCO ") + juce::String(i + 1)
+                          + "\nPrimeiro toque escolhe o bloco. Outro toque liga ou desliga.");
+            b->onClick = [this, i] { pressBlock(i); };
+            addAndMakeVisible(*b);
+            buttons.push_back(std::move(b));
+        }
+        styleButton(typeBtn);
+        typeBtn.setButtonText("EFEITO");
+        typeBtn.setTooltip(juce::String::fromUTF8("J-EX \xc2\xb7 EFEITO\nAbre a lista de efeitos para o bloco escolhido."));
+        typeBtn.onClick = [this] { ex4.showTypeMenu(selected, typeBtn); };
+        keepBoardStill(typeBtn);
+        addAndMakeVisible(typeBtn);
+        styleButton(structureBtn);
+        structureBtn.setButtonText("MUDAR");
+        tagControl(structureBtn, "ex4_structure");
+        structureBtn.onClick = [this] { ex4.nextStructure(); };
+        addAndMakeVisible(structureBtn);
+
+        auto dress = [&](juce::Slider& s, double def)
+        {
+            configureKnob(s, def);
+            BD2LookAndFeel::setKnobStyle(s, BD2LookAndFeel::KnobStyle::BossBlackSilverCap);
+            addAndMakeVisible(s);
+        };
+        for (auto& k : blockKnobs)
+            dress(k, 0.5);
+        dress(level, 0.5);
+        levelAttachment = std::make_unique<APVTS::SliderAttachment>(apvts, "ex4_level", level);
+        tagControl(level, "ex4_level");
+        bindBlock(0);
+    }
+
+    void bindBlock(int block)
+    {
+        selected = block;
+        for (int k = 0; k < kFxKnobs; ++k)
+        {
+            const auto i = static_cast<std::size_t>(k);
+            blockAttachments[i].reset();
+            blockAttachments[i] = std::make_unique<APVTS::SliderAttachment>(apvts, ex4Knob(block, k), blockKnobs[i]);
+        }
+        shownType = ex4.typeIndex(block);
+        describeKnobs();
+    }
+
+    void describeKnobs()
+    {
+        for (int k = 0; k < kFxKnobs; ++k)
+        {
+            auto& s       = blockKnobs[static_cast<std::size_t>(k)];
+            const auto& q = ex4.knob(selected, k);
+            tagControl(s, ex4Knob(selected, k)); // the tip is written from the effect in the block
+            s.setTooltip(ex4KnobTip(ex4, selected, k));
+            s.setDoubleClickReturnValue(true, q.def);
+            s.setEnabled(q.label != nullptr);
+            s.setAlpha(q.label != nullptr ? 1.0f : 0.35f);
+        }
+        repaint();
+    }
+
+    void paintMultiLabels(juce::Graphics& g) const
+    {
+        g.setFont(juce::Font(juce::FontOptions(10.0f).withStyle("Bold")));
+        auto label = [&g](const juce::String& text, float centre, float y)
+        {
+            g.drawFittedText(text, juce::Rectangle<float>(centre - 35.0f, y + kArtTop, 70.0f, 13.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
+        };
+        for (int k = 0; k < kFxKnobs; ++k)
+            if (const auto* text = ex4.knob(selected, k).label)
+                label(juce::String::fromUTF8(text), 100.0f + 72.0f * static_cast<float>(k % 3), k < 3 ? 239.0f : 309.0f);
+        label("VOL. GERAL", 335.0f, 239.0f);
+        label(juce::String::fromUTF8("LIGAÇÃO"), 335.0f, 318.0f);
+    }
+
     /** Controls played in real time must not move away by opening the editor under the board. */
     static void keepBoardStill(juce::Component& c) { c.getProperties().set("playedByFoot", true); }
 
     APVTS& apvts;
     DSP::BossRC5& looper;
+    Ex4Model ex4;
+    std::function<void(juce::Component&, const juce::String&)> tagControl;
+    int selected = 0, shownType = -1; // EX-4: block under the knobs
+    TouchScreen lcd;
+    std::array<juce::Slider, kFxKnobs> blockKnobs;
+    juce::Slider level;
     std::vector<std::unique_ptr<Knob>> knobs;
     std::vector<std::unique_ptr<FootButton>> buttons;
     std::unique_ptr<TreadleControl> treadle;
     FootswitchButton footswitch;
-    FootButton drums, jump;
+    FootButton drums, jump, typeBtn, structureBtn;
+    std::array<std::unique_ptr<APVTS::SliderAttachment>, kFxKnobs> blockAttachments;
+    std::unique_ptr<APVTS::SliderAttachment> levelAttachment;
     PowerArea power;
     bool jumpDown = false;
     std::unique_ptr<juce::ParameterAttachment> jumpAttachment;

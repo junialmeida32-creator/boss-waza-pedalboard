@@ -242,7 +242,7 @@ inline constexpr std::array<ExtraPedalSpec, kNumExtraPedals> kExtraPedals {{
     // ---------------------------------------------------------------- RE-2 Space Echo
     { PedalID::RE2, "re2_bypass", "RE-2", "Eco de Fita", "", "Eco de Fita", 0xff24282au, 0xff2f7a58u, 0xfff2f5f8u,
       ExtraBody::Compact, ExtraKnob::BlackSilver, true, 7, {{
-        { "re2_rate", "RE-2 Repeat Rate", "VELOCIDADE", "Velocidade do motor da fita. Mais à direita, ecos mais curtos.", ExtraParamKind::Knob, 0.5f, 70.0f, 112.0f, 56.0f },
+        { "re2_rate", "RE-2 Repeat Rate", "VELOC.", "Velocidade do motor da fita. Mais à direita, ecos mais curtos.", ExtraParamKind::Knob, 0.5f, 70.0f, 112.0f, 56.0f },
         { "re2_wow", "RE-2 Wow Flutter", "OSCILAÇÃO", "Quanto a fita treme, como uma máquina gasta.", ExtraParamKind::Knob, 0.3f, 147.0f, 112.0f, 56.0f },
         { "re2_intensity", "RE-2 Intensity", "REPETIÇÕES", "Quantas vezes o eco volta. No máximo ele se realimenta sozinho.", ExtraParamKind::Knob, 0.45f, 224.0f, 112.0f, 56.0f },
         { "re2_tone", "RE-2 Tone", "TOM", "Ecos mais graves ou mais agudos.", ExtraParamKind::Knob, 0.5f, 301.0f, 112.0f, 56.0f },

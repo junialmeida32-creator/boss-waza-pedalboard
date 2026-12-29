@@ -4499,6 +4499,217 @@ static bool testExtraPedals()
     return true;
 }
 
+/** EX-4: every effect in a block, the four ways to connect them, and changes while playing. */
+static bool testEffectsExpander()
+{
+    using namespace BossBD2Sim;
+    using namespace BossBD2Sim::DSP;
+    auto fail = [](const juce::String& what)
+    {
+        std::cerr << "[FAIL] EX-4: " << what << "\n";
+        return false;
+    };
+    const auto hosts = juce::StringArray::fromTokens(juce::String(kFxHostChoices), "|", "");
+    if (hosts.size() != kNumFxTypes)
+        return fail("the list of effects and the host's list differ in length");
+    for (int t = 0; t < kNumFxTypes; ++t)
+        if (hosts[t] != kFxTypes[static_cast<std::size_t>(t)].host)
+            return fail(hosts[t] + " is out of order");
+
+    const auto& spec = *getExtraPedalSpec(PedalID::EX4);
+    auto param  = [](int block, int which) { return kEx4FirstBlockParam + block * kEx4ParamsPerBlock + which; };
+    for (int b = 0; b < kNumFxBlocks; ++b)
+    {
+        if (juce::String(spec.params[static_cast<std::size_t>(param(b, 0))].id) != "ex4_b" + juce::String(b + 1) + "_on")
+            return fail("parameter order");
+        const auto& type = kFxTypes[static_cast<std::size_t>(spec.params[static_cast<std::size_t>(param(b, 1))].def)];
+        for (int k = 0; k < kFxKnobs; ++k)
+            if (const auto& q = type.knobs[static_cast<std::size_t>(k)];
+                q.label != nullptr && std::abs(q.def - spec.params[static_cast<std::size_t>(param(b, 2 + k))].def) > 0.001f)
+                return fail(juce::String("starting position of ") + type.host);
+    }
+
+    auto load = [&](ExtraPedal& ex, int block, int type)
+    {
+        ex.setParam(param(block, 1), static_cast<float>(type));
+        for (int k = 0; k < kFxKnobs; ++k)
+            ex.setParam(param(block, 2 + k), kFxTypes[static_cast<std::size_t>(type)].knobs[static_cast<std::size_t>(k)].def);
+    };
+    auto make = [&](double rate, int size, int channels)
+    {
+        auto ex = createExtraPedal(PedalID::EX4);
+        for (int b = 0; b < kNumFxBlocks; ++b)
+            ex->setParam(param(b, 0), 0.0f);
+        ex->setBypassed(false);
+        ex->prepare(rate, size, channels);
+        return ex;
+    };
+    auto peak = [](const juce::AudioBuffer<float>& b, int from)
+    {
+        float m = 0.0f;
+        for (int ch = 0; ch < b.getNumChannels(); ++ch)
+            for (int i = from; i < b.getNumSamples(); ++i)
+            {
+                const float x = std::abs(b.getSample(ch, i));
+                if (!std::isfinite(x))
+                    return 1.0e9f;
+                m = std::max(m, x);
+            }
+        return m;
+    };
+
+    // All blocks off: the untouched sound, in every structure.
+    const auto in = sineBuffer(220.0, 0.25f, 0.4);
+    for (int structure = 0; structure < 4; ++structure)
+    {
+        auto ex = make(kSampleRate, 256, 2);
+        ex->setParam(1, static_cast<float>(structure));
+        const auto out = runExtra(*ex, in);
+        for (int i = 9600; i < in.getNumSamples(); ++i)
+            if (std::abs(out.getSample(0, i) - in.getSample(0, i)) > 1.0e-3f)
+                return fail("structure " + juce::String(structure) + " changes the sound with its blocks off");
+    }
+
+    // Every effect, one after the other in the same block, at three sample rates and mono as well.
+    struct Run { double rate; int size, channels; };
+    for (const Run r : { Run { 44100.0, 64, 1 }, Run { 48000.0, 480, 2 }, Run { 96000.0, 333, 2 } })
+    {
+        auto ex = make(r.rate, r.size, r.channels);
+        ex->setParam(param(1, 0), 1.0f);
+        double phase = 0.0;
+        for (int t = 0; t < kNumFxTypes; ++t)
+        {
+            load(*ex, 1, t);
+            float top = 0.0f;
+            const int blocks = static_cast<int>(0.5 * r.rate) / r.size;
+            for (int n = 0; n < blocks; ++n)
+            {
+                juce::AudioBuffer<float> b(r.channels, r.size);
+                for (int i = 0; i < r.size; ++i, phase += 220.0 / r.rate)
+                    for (int ch = 0; ch < r.channels; ++ch)
+                        b.setSample(ch, i, 0.2f * static_cast<float>(1.0 - 2.0 * (phase - std::floor(phase)))); // sawtooth: something for every filter
+                ex->process(b);
+                const float m = peak(b, 0);
+                if (n > blocks / 4)
+                    top = std::max(top, m);
+                if (m > 4.0f)
+                    return fail(juce::String(kFxTypes[static_cast<std::size_t>(t)].host) + " peaks at " + juce::String(m) + " (" + juce::String(r.rate) + " Hz)");
+            }
+            if (top < 0.02f)
+                return fail(juce::String(kFxTypes[static_cast<std::size_t>(t)].host) + " is silent (" + juce::String(r.rate) + " Hz)");
+        }
+    }
+
+    // Changing effect or structure while a note rings must not click: compare the largest
+    // sample-to-sample step with that of the same note through the pedal at rest.
+    {
+        auto ex = make(kSampleRate, 256, 2);
+        ex->setParam(param(0, 0), 1.0f);
+        load(*ex, 0, hosts.indexOf("Chorus"));
+        const auto note = sineBuffer(110.0, 0.25f, 0.8);
+        float step = 0.0f, last = 0.0f;
+        for (int pos = 0, n = 0; pos + 256 <= note.getNumSamples(); pos += 256, ++n)
+        {
+            if (n == 60)
+                load(*ex, 0, hosts.indexOf("Parametric EQ"));
+            if (n == 90)
+                ex->setParam(1, 1.0f);
+            if (n == 120)
+                ex->setParam(param(0, 0), 0.0f);
+            juce::AudioBuffer<float> b(2, 256);
+            for (int ch = 0; ch < 2; ++ch)
+                b.copyFrom(ch, 0, note, 0, pos, 256);
+            ex->process(b);
+            for (int i = 0; i < 256; ++i)
+            {
+                if (n > 20)
+                    step = std::max(step, std::abs(b.getSample(0, i) - last));
+                last = b.getSample(0, i);
+            }
+        }
+        if (step > 0.02f) // the note itself moves 0.0036 a sample
+            return fail("a change of effect clicks (step " + juce::String(step, 4) + ")");
+    }
+
+    std::cout << "[PASS] EX-4 (" << kNumFxTypes << " effects at 44.1/48/96 kHz, four structures, changes while playing)\n";
+    return true;
+}
+
+/** BF-3, PH-3, FZ-2, DD-8 and RE-2: the echo falls where the knob says and the rest does something. */
+static bool testSecondWave()
+{
+    using namespace BossBD2Sim;
+    using namespace BossBD2Sim::DSP;
+    auto fail = [](const juce::String& what)
+    {
+        std::cerr << "[FAIL] SecondWave: " << what << "\n";
+        return false;
+    };
+    // A click through a delay: position of the loudest moment after the click itself, in seconds.
+    auto echoAt = [](PedalID id, std::initializer_list<std::pair<int, float>> params)
+    {
+        auto pedal = createExtraPedal(id);
+        const auto& spec = *getExtraPedalSpec(id);
+        for (int i = 0; i < spec.numParams; ++i)
+            pedal->setParam(i, spec.params[static_cast<std::size_t>(i)].def);
+        for (const auto& [i, v] : params)
+            pedal->setParam(i, v);
+        pedal->setBypassed(false);
+        pedal->prepare(kSampleRate, 256, 2);
+        juce::AudioBuffer<float> in(2, static_cast<int>(kSampleRate * 2.0));
+        in.clear();
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < 48; ++i)
+                in.setSample(ch, 9600 + i, 0.5f * static_cast<float>(std::sin(std::numbers::pi * i / 24.0)));
+        const auto out = runExtra(*pedal, in);
+        int best = 0;
+        float top = 0.0f;
+        for (int i = 9600 + 480; i < out.getNumSamples(); ++i)
+            if (std::abs(out.getSample(0, i)) > top)
+            {
+                top  = std::abs(out.getSample(0, i));
+                best = i;
+            }
+        return top > 0.01f ? (best - 9600) / kSampleRate : -1.0;
+    };
+    const double half = echoAt(PedalID::DD8, { { 1, 0.0f }, { 2, 0.5f } }); // 200 ms
+    if (std::abs(half - 0.2) > 0.004)
+        return fail("DD-8 echo at " + juce::String(half * 1000.0, 1) + " ms instead of 200");
+    const double head1 = echoAt(PedalID::RE2, { { 1, 0.0f }, { 2, 0.0f }, { 6, 0.0f } });
+    const double head2 = echoAt(PedalID::RE2, { { 1, 0.0f }, { 2, 0.0f }, { 6, 1.0f } });
+    if (head1 <= 0.0 || std::abs(head2 / head1 - 2.0) > 0.25)
+        return fail("RE-2 heads at " + juce::String(head1 * 1000.0, 1) + " and " + juce::String(head2 * 1000.0, 1) + " ms");
+
+    // The modulation and the fuzz change the note, and every mode of each stays in range.
+    const auto in = sineBuffer(220.0, 0.25f, 1.5);
+    for (const auto id : { PedalID::BF3, PedalID::PH3, PedalID::FZ2, PedalID::DD8, PedalID::RE2 })
+    {
+        const auto& spec = *getExtraPedalSpec(id);
+        const auto last  = spec.numParams - 1; // the mode selector
+        const int modes  = juce::StringArray::fromTokens(juce::String(spec.params[static_cast<std::size_t>(last)].choices), "|", "").size();
+        for (int m = 0; m < modes; ++m)
+        {
+            auto pedal = createExtraPedal(id);
+            for (int i = 0; i < spec.numParams; ++i)
+                pedal->setParam(i, spec.params[static_cast<std::size_t>(i)].def);
+            pedal->setParam(last, static_cast<float>(m));
+            pedal->setBypassed(false);
+            pedal->prepare(kSampleRate, 256, 2);
+            const auto out = runExtra(*pedal, in);
+            float top = 0.0f, change = 0.0f;
+            for (int i = 4800; i < in.getNumSamples(); ++i)
+            {
+                top    = std::max(top, std::abs(out.getSample(0, i)));
+                change = std::max(change, std::abs(out.getSample(0, i) - in.getSample(0, i)));
+            }
+            if (!(top < 2.0f) || change < 0.02f)
+                return fail(juce::String(spec.hostPrefix) + " mode " + juce::String(m + 1) + " (peak " + juce::String(top) + ", change " + juce::String(change) + ")");
+        }
+    }
+    std::cout << "[PASS] SecondWave (echo times, tape heads, every mode of the five pedals)\n";
+    return true;
+}
+
 static bool testLooper()
 {
     using namespace BossBD2Sim;
@@ -5037,6 +5248,8 @@ int main()
     allPassed &= testHeaderLevelMeter();
     allPassed &= testHostRatesAndBlockSizes();
     allPassed &= testExtraPedals();
+    allPassed &= testEffectsExpander();
+    allPassed &= testSecondWave();
     allPassed &= testLooper();
     allPassed &= (testNamSampleRateConversion() == 1);
 

@@ -262,6 +262,8 @@ private:
     mutable std::array<juce::Image, BossBD2Sim::kNumExtraPedals> extraChassisCache; // drawn on first use
     std::array<bool, BossBD2Sim::kNumExtraPedals> lastExtraActive {};
     BossBD2Sim::UI::LooperScreen looperScreen;
+    BossBD2Sim::UI::Ex4Screen ex4Screen;
+    [[nodiscard]] BossBD2Sim::UI::ExtraPedalView& multiView() const; // the EX-4's
     [[nodiscard]] BossBD2Sim::UI::LooperScreen readLooperScreen() const;
     void updateExtraPedals();
     bool quickEditorOpen = false;

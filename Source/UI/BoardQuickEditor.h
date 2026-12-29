@@ -83,6 +83,7 @@ public:
             case P::IR200: return { 31.0f, 115.0f, 242.0f, 88.0f };
             case P::NAM:   return { 58.0f, 105.0f, 324.0f, 98.0f };
             case P::RC5:   return { kLooperLcd[0] - 1.0f, kLooperLcd[1] - 1.0f, kLooperLcd[2] + 2.0f, kLooperLcd[3] + 2.0f };
+            case P::EX4:   return { kEx4Lcd[0] - 1.0f, kEx4Lcd[1] - 1.0f, kEx4Lcd[2] + 2.0f, kEx4Lcd[3] + 2.0f };
             default:       return {};
         }
     }
@@ -101,18 +102,22 @@ public:
 
     // Gain-reduction meter value for CP-1X / BC-1X / NS-1X, in the board meter's units.
     std::function<float()> getMeterValue;
+    // Block of the EX-4 that is under its knobs.
+    std::function<int()> getSelectedBlock;
 
     void showPedal(BossBD2Sim::PedalID id)
     {
-        if (id == pedal && !knobs.empty())
+        const int block = id == BossBD2Sim::PedalID::EX4 && getSelectedBlock ? getSelectedBlock() : 0;
+        if (id == pedal && !knobs.empty() && block == ex4Block)
             return;
+        ex4Block = block;
 
         clearControls();
         pedal = id;
         meta  = BossBD2Sim::getPedalMetadata(id);
         const auto face = faceFor(id);
 
-        for (const auto& spec : getSpecs(id))
+        for (const auto& spec : id == BossBD2Sim::PedalID::EX4 ? getEx4Specs(ex4Block) : getSpecs(id))
         {
             auto* param = apvts.getParameter(spec.paramId);
             if (param == nullptr)
@@ -201,6 +206,8 @@ public:
         buildDisplayButtons();
         refreshPower();
         refreshPx1Labels();
+        ex4Type = -1;
+        refreshEx4Knobs();
         resized();
         repaint();
     }
@@ -268,6 +275,8 @@ public:
         // Knob captions and values
         for (const auto& k : knobs)
         {
+            if (k->label.isEmpty())
+                continue;
             const auto r = k->slider.getBounds();
             g.setColour(juce::Colour(0xffc9d2de));
             g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
@@ -329,6 +338,14 @@ public:
 
     void mouseDown(const juce::MouseEvent& e) override
     {
+        if (pedal == BossBD2Sim::PedalID::EX4 && displayArea.contains(e.getPosition()) && onDisplayAction)
+        {
+            const auto lcd = artToDisplay({ kEx4Lcd[0], kEx4Lcd[1], kEx4Lcd[2], kEx4Lcd[3] });
+            const auto pt  = (e.position - lcd.getPosition()) * (kEx4Lcd[2] / std::max(1.0f, lcd.getWidth()));
+            if (const int hit = ex4TouchAt(pt, Ex4Model(apvts).structure()); hit >= 0)
+                onDisplayAction(pedal, hit, hit == kEx4TouchName && displayBtns.size() > 4 ? static_cast<juce::Component&>(*displayBtns[4]) : *this);
+            return;
+        }
         if (pedal != BossBD2Sim::PedalID::IR200 || !displayArea.contains(e.getPosition()))
             return;
 
@@ -747,15 +764,16 @@ private:
         const int areaW = colX - 14 - areaX;
         const int cols  = n <= 4 ? n : (n + 1) / 2;
         const int rows  = (n + cols - 1) / cols;
+        const bool multi = pedal == BossBD2Sim::PedalID::EX4; // 3 + 3 as on the pedal, volume on the right
         const int cellW = std::min(120, areaW / cols);
         const int cellH = (h - 16) / rows;
         const int dia   = juce::jlimit(34, 74, std::min(cellW - 24, cellH - 44));
         knobCellW       = cellW;
         for (int i = 0; i < n; ++i)
         {
-            const int r       = i / cols;
-            const int inRow   = std::min(cols, n - r * cols);
-            const int c       = i % cols;
+            const int r       = multi ? (i < 3 || i == 6 ? 0 : 1) : i / cols;
+            const int inRow   = multi ? cols : std::min(cols, n - r * cols);
+            const int c       = multi ? (i == 6 ? 3 : i % 3) : i % cols;
             const int rowX    = areaX + (areaW - cellW * inRow) / 2;
             const int blockY  = 10 + r * cellH + (cellH - (dia + 32)) / 2;
             knobs[static_cast<std::size_t>(i)]->slider.setBounds(rowX + c * cellW + (cellW - dia) / 2, blockY, dia, dia);
@@ -786,6 +804,13 @@ private:
                      { "PARAR", "Para o loop.", nullptr },
                      { "DESFAZER", "Tira a última camada, ou traz de volta.", nullptr },
                      { "APAGAR", "Apaga o loop inteiro.", nullptr } };
+
+        else if (pedal == P::EX4)
+            defs = { { "FX1", "Escolhe o bloco 1. Outro toque liga ou desliga.", nullptr },
+                     { "FX2", "Escolhe o bloco 2. Outro toque liga ou desliga.", nullptr },
+                     { "FX3", "Escolhe o bloco 3. Outro toque liga ou desliga.", nullptr },
+                     { "FX4", "Escolhe o bloco 4. Outro toque liga ou desliga.", nullptr },
+                     { "TROCAR EFEITO", "Abre a lista de efeitos para o bloco escolhido.", nullptr } };
 
         for (int i = 0; i < static_cast<int>(defs.size()); ++i)
         {
@@ -927,7 +952,7 @@ private:
         return specs;
     }
 
-    static juce::String formatValue(const KnobControl& k)
+    juce::String formatValue(const KnobControl& k) const
     {
         if (k.param == nullptr)
             return {};
@@ -939,7 +964,7 @@ private:
             const float db = (v - 0.5f) * 30.0f;
             return (db > 0.05f ? "+" : "") + juce::String(db, 1) + " dB";
         }
-        if (const auto text = extraValueText(k.param->getParameterID(), v); text.isNotEmpty())
+        if (const auto text = extraValueText(apvts, k.param->getParameterID(), v); text.isNotEmpty())
             return text;
         // 0..1 knobs read like the pedal's own 0..10 scale; others use the parameter's text (dB, Hz).
         if (juce::approximatelyEqual (range.start, 0.0f) && juce::approximatelyEqual (range.end, 1.0f))
@@ -992,9 +1017,60 @@ private:
             repaint();
         }
         refreshPx1Labels();
+        if (pedal == BossBD2Sim::PedalID::EX4)
+        {
+            showPedal(pedal); // another block may have been chosen on the pedal
+            refreshEx4Knobs();
+        }
         refreshFaceModeButtons();
         if (isFaceMode() && getMeterValue && !faceMeterArea.isEmpty())
             repaint(faceMeterArea.expanded(6));
+    }
+
+    // One block of the EX-4 at a time: its six knobs, then the pedal's volume and structure.
+    static std::vector<Spec> getEx4Specs(int block)
+    {
+        static constexpr const char* kIds[4][6] = {
+            { "ex4_b1_p1", "ex4_b1_p2", "ex4_b1_p3", "ex4_b1_p4", "ex4_b1_p5", "ex4_b1_p6" },
+            { "ex4_b2_p1", "ex4_b2_p2", "ex4_b2_p3", "ex4_b2_p4", "ex4_b2_p5", "ex4_b2_p6" },
+            { "ex4_b3_p1", "ex4_b3_p2", "ex4_b3_p3", "ex4_b3_p4", "ex4_b3_p5", "ex4_b3_p6" },
+            { "ex4_b4_p1", "ex4_b4_p2", "ex4_b4_p3", "ex4_b4_p4", "ex4_b4_p5", "ex4_b4_p6" }
+        };
+        std::vector<Spec> specs;
+        for (const char* id : kIds[juce::jlimit(0, 3, block)])
+            specs.push_back({ id, "" });
+        specs.push_back({ "ex4_level", "VOLUME GERAL" });
+        specs.push_back({ "ex4_structure", "LIGAÇÃO DOS BLOCOS" });
+        return specs;
+    }
+
+    // The effect in the block names its knobs; those it does not use disappear.
+    void refreshEx4Knobs()
+    {
+        if (pedal != BossBD2Sim::PedalID::EX4 || knobs.size() < 7)
+            return;
+        const Ex4Model model(apvts);
+        for (int b = 0; b < BossBD2Sim::kNumFxBlocks && b < static_cast<int>(displayBtns.size()); ++b)
+        {
+            auto& btn       = *displayBtns[static_cast<std::size_t>(b)];
+            const auto tint = fxGroupColour(model.type(b).group);
+            const bool on   = model.isOn(b);
+            btn.setColour(juce::TextButton::buttonColourId, on ? tint.withMultipliedBrightness(0.85f) : juce::Colour(0xff222a36));
+            btn.setColour(juce::TextButton::textColourOffId, on ? juce::Colour(0xff101318) : juce::Colour(0xffaab4c2));
+        }
+        if (std::exchange(ex4Type, model.typeIndex(ex4Block)) == model.typeIndex(ex4Block))
+            return;
+        for (int i = 0; i < BossBD2Sim::kFxKnobs; ++i)
+        {
+            auto& k       = *knobs[static_cast<std::size_t>(i)];
+            const auto& q = model.knob(ex4Block, i);
+            k.label       = q.label != nullptr ? juce::String::fromUTF8(q.label) : juce::String();
+            k.slider.setVisible(q.label != nullptr);
+            k.slider.setDoubleClickReturnValue(true, q.def);
+            k.slider.setTooltip(ex4KnobTip(model, ex4Block, i) + juce::String::fromUTF8(" Duplo clique volta ao padrão."));
+        }
+        resized();
+        repaint();
     }
 
     // The PX-1's three knobs change meaning with the selected effect.
@@ -1043,6 +1119,7 @@ private:
 
     juce::AudioProcessorValueTreeState& apvts;
     BossBD2Sim::PedalID pedal = BossBD2Sim::PedalID::Empty;
+    int ex4Block = 0, ex4Type = -1;
     const BossBD2Sim::PedalMetadata* meta = nullptr;
     QuickKnobLnf knobLnf;
     std::vector<std::unique_ptr<KnobControl>> knobs;
