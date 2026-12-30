@@ -2200,7 +2200,14 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
 
     pedalNextBtn.onClick = [this, setRouting] { setRouting(nextSoloRouteIndex(1)); };
 
-    pedalSelectBtn.onClick = [this] { showPedalSelectorMenu(); };
+    pedalSelectBtn.onClick = [this]
+    {
+        // "Ver um pedal" and "+ PEDAIS" are one place now: the showroom, on the pedal on screen.
+        const int r = lastRoutingMode;
+        if (r != static_cast<int>(BossBD2Sim::PedalRoute::AllChain))
+            libraryDrawer.selectPedal(BossBD2Sim::routeIndexToPedalID(r));
+        setLibraryDrawerOpen(true, -1, false);
+    };
 
     libraryToggleBtn.onClick = [this]
     {
@@ -2448,7 +2455,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     routeChainBtn.setTooltip(juce::String::fromUTF8("PEDALEIRA\nMostra os 8 pedais da pedaleira na ordem do sinal."));
     ampViewBtn.setTooltip(juce::String::fromUTF8("AMPS\nAbre o painel de amplificadores, gabinetes, IRs e NAM."));
     pedalPrevBtn.setTooltip(juce::String::fromUTF8("PEDAL ANTERIOR\nSeleciona o pedal anterior para visualização solo."));
-    pedalSelectBtn.setTooltip(juce::String::fromUTF8("VER UM PEDAL\nEscolhe um dos pedais da pedaleira para ver e editar sozinho."));
+    pedalSelectBtn.setTooltip(juce::String::fromUTF8("PEDAIS\nAbre a coleção de pedais, mostrando este de perto."));
     pedalNextBtn.setTooltip(juce::String::fromUTF8("PRÓXIMO PEDAL\nSeleciona o próximo pedal para visualização solo."));
     proEditToggleBtn.setTooltip(juce::String::fromUTF8("CONTROLES AVANÇADOS\nMostra ou oculta controles extras (estéreo, sincronia de tempo e amp)."));
     proEditStereoBtn.setTooltip(juce::String::fromUTF8("ESTÉREO / MONO\nAlterna o processamento de saída entre estéreo e mono."));
@@ -2472,7 +2479,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     };
     styleInfoButton();
     addAndMakeVisible(infoBtn);
-    libraryToggleBtn.setTooltip(juce::String::fromUTF8("+ PEDAIS\nAbre a biblioteca para adicionar ou trocar pedais nos 8 slots."));
+    libraryToggleBtn.setTooltip(juce::String::fromUTF8("PEDAIS\nTodos os pedais num lugar só: clique num para ver de perto, abrir sozinho ou colocar na pedaleira."));
     presetPrevBtn.setTooltip(juce::String::fromUTF8("PRESET ANTERIOR\nCarrega o preset anterior da lista."));
     presetNameBtn.setTooltip(juce::String::fromUTF8("PRESETS\nAbre o menu de presets de fábrica e do usuário."));
     presetNextBtn.setTooltip(juce::String::fromUTF8("PRÓXIMO PRESET\nCarrega o próximo preset da lista."));
@@ -2611,6 +2618,34 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
             setLibraryDrawerOpen(false);
         else
             libraryDrawer.refreshSlotStatus(pm.getCurrentSlots(), libraryTargetSlot);
+    };
+    libraryDrawer.onPlaceInSlot = [this](BossBD2Sim::PedalID id, int slot)
+    {
+        auto& pm = audioProcessor.getPresetManager();
+        pm.assignPedalToSlot(slot, id);
+        updatePedalLayoutAndVisibility();
+        updateUtilityBarLabels();
+        if (closeLibraryOnSelect)
+            setLibraryDrawerOpen(false);
+        else
+            libraryDrawer.refreshSlotStatus(pm.getCurrentSlots(), libraryTargetSlot);
+    };
+    libraryDrawer.onRemoveFromSlot = [this](int slot)
+    {
+        auto& pm = audioProcessor.getPresetManager();
+        pm.removePedalFromSlot(slot);
+        updatePedalLayoutAndVisibility();
+        updateUtilityBarLabels();
+        libraryDrawer.refreshSlotStatus(pm.getCurrentSlots(), libraryTargetSlot);
+    };
+    libraryDrawer.onOpenSolo = [this](BossBD2Sim::PedalID pid)
+    {
+        ampViewOpen = false;
+        const int routeIdx = BossBD2Sim::pedalIdToRouteIndex(pid);
+        setLibraryDrawerOpen(false);
+        if (routeIdx >= 0)
+            if (auto* param = audioProcessor.getAPVTS().getParameter("pedalRouting"))
+                param->setValueNotifyingHost(param->convertTo0to1(static_cast<float>(routeIdx)));
     };
     overlayCatcher.onClick = [this](juce::Point<float> p) { handleOverlayClick(p.roundToInt()); };
     addChildComponent(overlayCatcher);
@@ -5399,9 +5434,12 @@ void BossBD2AudioProcessorEditor::updatePedalLayoutAndVisibility()
     // Persistent Row 1 & Row 2 header controls (amps moved into dedicated IR-2 / IR-200 / NAM-1 pedals)
     routeChainBtn.setVisible(true);
     ampViewBtn.setVisible(false);
-    pedalPrevBtn.setVisible(true);
-    pedalSelectBtn.setVisible(true);
-    pedalNextBtn.setVisible(true);
+    {
+        const bool soloView = lastRoutingMode != static_cast<int>(BossBD2Sim::PedalRoute::AllChain);
+        pedalPrevBtn.setVisible(soloView);
+        pedalSelectBtn.setVisible(soloView);
+        pedalNextBtn.setVisible(soloView);
+    }
     oversamplingBtn.setVisible(false); // moved into the AJUSTES menu
     settingsBtn.setVisible(true);
     {
@@ -8675,11 +8713,14 @@ void BossBD2AudioProcessorEditor::paint(juce::Graphics& g)
         g.drawRoundedRectangle(viewTray, 6.0f, 1.0f);
 
         // Row 1 Center: Recessed Logic LCD Pedal Selector Well
-        const juce::Rectangle<float> pedalWell(110.0f, 6.0f, 248.0f, 26.0f);
-        g.setColour(juce::Colour(0xff11141a));
-        g.fillRoundedRectangle(pedalWell, 6.0f);
-        g.setColour(juce::Colour(0xff2e3542));
-        g.drawRoundedRectangle(pedalWell, 6.0f, 1.0f);
+        if (pedalSelectBtn.isVisible()) // only on a single pedal's screen
+        {
+            const juce::Rectangle<float> pedalWell(110.0f, 6.0f, 248.0f, 26.0f);
+            g.setColour(juce::Colour(0xff11141a));
+            g.fillRoundedRectangle(pedalWell, 6.0f);
+            g.setColour(juce::Colour(0xff2e3542));
+            g.drawRoundedRectangle(pedalWell, 6.0f, 1.0f);
+        }
 
         // Row 2 Left: Recessed Logic LCD Preset Well
         const juce::Rectangle<float> presetWell(12.0f, 44.0f, 316.0f, 26.0f);
@@ -8828,17 +8869,9 @@ void BossBD2AudioProcessorEditor::paintOverChildren(juce::Graphics& g)
 
     if (libraryOpen)
     {
+        // The showroom covers the whole board; nothing to dim. (Hover balloon below stays off:
+        // the showroom shows the pedal itself.)
         const int drawerX = kLogicalW - 260;
-        // Lighter while a pedal is being dragged so the target slots are easy to see.
-        g.setColour(isDragAndDropActive() ? juce::Colour(0x30080b10) : juce::Colour(0x99080b10));
-        g.fillRect(0, 76, drawerX, kLogicalH - 76);
-
-        juce::ColourGradient drawerShadow(
-            juce::Colour(0x00000000), static_cast<float>(drawerX - 24), 0.0f,
-            juce::Colour(0x88000000), static_cast<float>(drawerX), 0.0f,
-            false);
-        g.setGradientFill(drawerShadow);
-        g.fillRect(drawerX - 24, 76, 24, kLogicalH - 76);
 
         // Floating genie-animated hover balloon preview to the left of the Library drawer
         if (const auto* meta = isDragAndDropActive() ? nullptr : BossBD2Sim::getPedalMetadata(hoveredLibraryPedal))
@@ -9128,7 +9161,7 @@ void BossBD2AudioProcessorEditor::resized()
         emptySlotCards[static_cast<std::size_t>(s)]->setBounds(rect);
         slotHoverBars[static_cast<std::size_t>(s)]->setBounds(rect.getCentreX() - 48, rect.getY() - 3, 96, 22);
     }
-    libraryDrawer.setBounds(kLogicalW - 260, 76, 260, kLogicalH - 76);
+    libraryDrawer.setBounds(0, 76, kLogicalW, kLogicalH - 76); // one showroom over the board
     pedalSelector.setBounds(110, 38, 320, 540);
 
     const bool showProBar = proEditOpen && !ampViewOpen && !pedalSelectorOpen;

@@ -245,7 +245,7 @@ private:
     std::unique_ptr<juce::FileChooser> namFileChooser;
     juce::TextButton oversamplingBtn  { "OS: 4x" };
     juce::TextButton muteLoopbackBtn  { "ENTRADA: MUDA" };
-    juce::TextButton libraryToggleBtn { "+ PEDAIS" };
+    juce::TextButton libraryToggleBtn { "PEDAIS" };
     juce::TextButton settingsBtn      { "AJUSTES" };
 
     // Side navigation arrows in single-pedal mode
