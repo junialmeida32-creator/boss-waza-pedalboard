@@ -231,9 +231,25 @@ enum : int
     OutLevel = 0, Structure = 1,
     MemLevel = kEx4FirstBlockParam + kNumFxBlocks * kEx4ParamsPerBlock, Bpm, Key, Order, Lane1, Lane2, Lane3, Lane4,
     ALevel, BLevel, Balance, Spread, NsOn, NsPlace, NsThreshold, NsRelease, FvPosition, FvPlace,
-    EqOn, EqLow, EqMid, EqMidHz, EqHigh, EqLowCut, EqHighCut, FswMode, FswFunction, Count
+    EqOn, EqLow, EqMid, EqMidHz, EqHigh, EqLowCut, EqHighCut, FswMode, FswFunction,
+    // Master block, second suppressor and curve of the foot volume
+    SeamLevel, Carryover, TempoHold, AllBypass, NsDetect, Ns2On, Ns2Place, Ns2Threshold, Ns2Release, Ns2Detect, FvCurve, FvMin, FvMax,
+    // Send/return, input and the pedals that can be plugged in
+    SrOn, SrPlace, SrMode, SrSend, SrReturn, SrAdjust, SrInvert, SrEnabled, InGain, InType, Exp, ExpHold, Ctl1, Ctl2, IntTime, WaveRate, WaveShape,
+    FirstAssign, Count = FirstAssign + 8 * 6,
+    // Not parameters: told by the processor. Serial counts the memories read, Cut those that must not carry sound over.
+    Serial = Count, Cut, Pdl1, Pdl2, CountWithState
 };
 }
+
+/** ASSIGN: eight links from a pedal to a setting. */
+inline constexpr int kEx4Assigns = 8;
+enum class Ex4AssignField : int { On, Source, Target, Mode, Min, Max, Count };
+enum class Ex4Source : int { Down, Up, Ctl1, Ctl2, Exp, Internal, Wave };
+constexpr int ex4AssignParam(int assign, Ex4AssignField f) noexcept { return ex4p::FirstAssign + assign * static_cast<int>(Ex4AssignField::Count) + static_cast<int>(f); }
+/** A target below kEx4FirstParamTarget is something the pedal does; from there on it is a parameter. */
+enum class Ex4Function : int { None, MemoryUp, MemoryDown, Manual, Tap, Count };
+inline constexpr int kEx4FirstParamTarget = 10;
 
 /** How the original names its five ways of wiring the blocks. The position is saved: only append. */
 enum class Ex4Wiring : int { Serial1, Parallel1, Serial2, Parallel2, Parallel3 };

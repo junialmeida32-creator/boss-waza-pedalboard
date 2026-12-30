@@ -320,7 +320,8 @@ public:
         for (int i = 0; i < 2; ++i)
         {
             auto f     = std::make_unique<Foot>(i == 1, place == Place::Desk);
-            f->onPress = [this, i] { control.foot(i); changed(); };
+            f->onPress   = [this, i] { control.foot(i); changed(); };
+            f->onRelease = [this, i] { control.footUp(i); changed(); };
             tip(*f, *f, i == 0 ? "PEDAL \xe2\x96\xbc / 1" : "PEDAL \xe2\x96\xb2 / 2",
                 "No modo memória troca de memória. No modo manual liga e desliga o FX1 e o FX2. Com a pedaleira desligada, liga.");
             feet.push_back(std::move(f));
@@ -514,7 +515,7 @@ private:
     struct Foot final : public juce::Component, public juce::SettableTooltipClient
     {
         Foot(bool isUp, bool flatButton) : up(isUp), flat(flatButton) { setMouseCursor(juce::MouseCursor::PointingHandCursor); }
-        std::function<void()> onPress;
+        std::function<void()> onPress, onRelease;
         void setLights(juce::uint32 a, juce::uint32 b)
         {
             if (a == upper && b == lower)
@@ -547,7 +548,11 @@ private:
             onPress(); // at once, as a foot expects
             repaint();
         }
-        void mouseUp(const juce::MouseEvent&) override { repaint(); }
+        void mouseUp(const juce::MouseEvent&) override
+        {
+            onRelease();
+            repaint();
+        }
         bool up, flat;
         juce::uint32 upper = 0u, lower = 0u;
     };
@@ -591,11 +596,20 @@ private:
                 return;
             panel.control.selectParam(dragged);
             start = panel.control.getModel().normalised(dragged);
+            done  = 0;
         }
         void mouseDrag(const juce::MouseEvent& e) override
         {
-            if (dragged.isEmpty() || dragged == "luzes" || !e.mouseWasDraggedSinceMouseDown())
+            if (dragged.isEmpty() || !e.mouseWasDraggedSinceMouseDown())
                 return;
+            if (Ex4Controller::isOwn(dragged))
+            {
+                const int steps = (e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY()) / 10;
+                if (const int by = steps - std::exchange(done, steps); by != 0)
+                    panel.control.wheel(at(e) - (e.position - e.mouseDownPosition) * (320.0f / static_cast<float>(std::max(1, getWidth()))), by);
+                panel.changed();
+                return;
+            }
             auto& m      = panel.control.getModel();
             float v      = start + static_cast<float>(e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY()) / (static_cast<float>(getWidth()) * (e.mods.isShiftDown() ? 1.6f : 0.4f));
             const int n  = m.positions(dragged);
@@ -613,7 +627,7 @@ private:
         }
         void mouseDoubleClick(const juce::MouseEvent& e) override
         {
-            if (const auto id = tooSmall() ? juce::String() : panel.control.paramAt(at(e)); id.isNotEmpty() && id != "luzes")
+            if (const auto id = tooSmall() ? juce::String() : panel.control.paramAt(at(e)); id.isNotEmpty() && !Ex4Controller::isOwn(id))
             {
                 panel.control.getModel().reset(id);
                 panel.changed();
@@ -635,6 +649,7 @@ private:
         Ex4Panel& panel;
         juce::String dragged;
         float start = 0.0f, wheel = 0.0f;
+        int done = 0;
     };
 
     Ex4Controller& control;

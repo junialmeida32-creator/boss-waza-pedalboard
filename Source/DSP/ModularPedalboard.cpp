@@ -52,6 +52,7 @@ ModularPedalboard::ModularPedalboard()
         pool[static_cast<std::size_t>(static_cast<int>(id) - 1)] = std::move(engine);
     }
     looper = dynamic_cast<BossRC5*>(getPedal(PedalID::RC5));
+    sendReturn = dynamic_cast<SendReturnHost*>(getPedal(PedalID::EX4));
     if (ns1xPedal != nullptr)
         ns1xPedal->setExternalKey(&keyInputBuffer);
 }
@@ -171,6 +172,30 @@ void ModularPedalboard::processSlotConfiguration(
         if (loop && s == 4)
             ampStage.processPreamp(buffer);
 
+        if (slots[s] == PedalID::EX4 && sendReturn != nullptr)
+        {
+            // With its send/return in use, the next pedal of the board plays inside it. The amp's preamp cannot be in between.
+            std::size_t next = s + 1;
+            const auto end   = loop && s < 4 ? std::size_t { 4 } : slots.size();
+            while (next < end && slots[next] == PedalID::Empty)
+                ++next;
+            const bool owned = sendReturn->ownsNextPedal() && next < end;
+            inLoop           = owned ? slots[next] : PedalID::Empty;
+            sendReturn->setLoop(owned ? +[](void* self, juce::AudioBuffer<float>& audio)
+                                        {
+                                            auto& board = *static_cast<ModularPedalboard*>(self);
+                                            if (board.inLoop == PedalID::NAM)
+                                                board.ampStage.processNamOnly(audio);
+                                            else if (auto* pedal = board.getPedal(board.inLoop))
+                                                pedal->process(audio);
+                                        }
+                                      : nullptr,
+                                this);
+            getPedal(PedalID::EX4)->process(buffer);
+            if (owned)
+                s = next;
+            continue;
+        }
         if (slots[s] == PedalID::NAM)
             ampStage.processNamOnly(buffer);
         else if (auto* pedal = getPedal(slots[s]))

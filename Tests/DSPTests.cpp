@@ -28,11 +28,13 @@
 #include "UI/LevelMeter.h"
 #include "Presets/LoopMemories.h"
 #include "Presets/Ex4Memories.h"
+#include "Presets/Ex4Pedals.h"
 
 #include <cmath>
 #include <cstdint>
 #include <iostream>
 #include <numbers>
+#include <numeric>
 #include <memory>
 #include <vector>
 
@@ -4561,6 +4563,105 @@ static bool testEffectsExpander()
         return m;
     };
 
+    // Send/return: the next pedal of the board plays inside, once, wherever the block sits.
+    {
+        ModularPedalboard board;
+        board.prepare(kSampleRate, 256, 2);
+        std::array<PedalID, kNumModularSlots> slots {};
+        slots[0] = PedalID::EX4;
+        slots[2] = PedalID::OC2;
+        auto* ex   = board.getExtraPedal(static_cast<int>(PedalID::EX4) - kFirstExtraPedalId);
+        AmpCabSettings amp;
+        board.setAmpCabSettings(amp);
+        board.setInitialSlots(slots);
+        board.getOC2()->setBypassed(false);
+        for (int b = 0; b < kNumFxBlocks; ++b)
+            ex->setParam(param(b, 0), 0.0f);
+        ex->setParam(ex4p::MemLevel, 0.5f);
+        ex->setBypassed(false);
+        const auto play = [&](int enabled, int on, int invert)
+        {
+            ex->setParam(ex4p::SrEnabled, static_cast<float>(enabled));
+            ex->setParam(ex4p::SrOn, static_cast<float>(on));
+            ex->setParam(ex4p::SrInvert, static_cast<float>(invert));
+            board.reset();
+            auto b = sineBuffer(220.0, 0.25f, 0.4);
+            for (int at = 0; at + 256 <= b.getNumSamples(); at += 256)
+            {
+                juce::AudioBuffer<float> part(b.getArrayOfWritePointers(), b.getNumChannels(), at, 256);
+                board.process(part, slots);
+            }
+            return b;
+        };
+        const auto apart = play(0, 1, 0), inside = play(1, 1, 0), without = play(1, 0, 0), turned = play(1, 1, 1);
+        const auto far = [&](const juce::AudioBuffer<float>& a, const juce::AudioBuffer<float>& b, float sign)
+        {
+            float m = 0.0f;
+            for (int i = 9728; i < 18000; ++i)
+                m = std::max(m, std::abs(a.getSample(0, i) - sign * b.getSample(0, i)));
+            return m;
+        };
+        if (far(apart, inside, 1.0f) > 0.01f)
+            return fail("the pedal in the loop sounds different by " + juce::String(far(apart, inside, 1.0f)));
+        if (far(inside, turned, -1.0f) > 0.01f)
+            return fail("the return is not inverted");
+        if (far(inside, without, 1.0f) < 0.02f)
+            return fail("the loop did not switch off");
+    }
+    // Links that follow a pedal, the clean sound, and the echo after a change of memory.
+    {
+        auto ex = make(kSampleRate, 256, 2);
+        ex->setParam(ex4AssignParam(0, Ex4AssignField::On), 1.0f);
+        ex->setParam(ex4AssignParam(0, Ex4AssignField::Source), static_cast<float>(Ex4Source::Exp));
+        ex->setParam(ex4AssignParam(0, Ex4AssignField::Mode), 1.0f);
+        ex->setParam(ex4AssignParam(0, Ex4AssignField::Target), static_cast<float>(kEx4FirstParamTarget + ex4p::FvPosition));
+        ex->setParam(ex4AssignParam(0, Ex4AssignField::Max), 1.0f);
+        ex->setParam(ex4p::Exp, 0.0f);
+        const auto tone = sineBuffer(220.0, 0.25f, 0.4);
+        if (peak(runExtra(*ex, tone), 14000) > 0.002f)
+            return fail("the expression pedal does not close the volume");
+        ex->setParam(ex4p::Exp, 1.0f);
+        if (std::abs(peak(runExtra(*ex, tone), 14000) - 0.25f) > 0.01f)
+            return fail("the expression pedal does not open the volume");
+
+        const auto tail = [&](float carry)
+        {
+            auto e = make(kSampleRate, 256, 2);
+            load(*e, 0, 61);
+            e->setParam(param(0, 0), 1.0f);
+            runExtra(*e, tone);
+            if (carry < 0.5f)
+                e->setParam(ex4p::Cut, 1.0f);
+            juce::AudioBuffer<float> quiet(2, 48000);
+            quiet.clear();
+            return peak(runExtra(*e, quiet), 2400);
+        };
+        if (tail(1.0f) < 0.02f || tail(0.0f) > 0.001f)
+            return fail("the echo after a change of memory");
+
+        auto bare = make(kSampleRate, 256, 2);
+        load(*bare, 0, 17);
+        bare->setParam(param(0, 0), 1.0f);
+        bare->setParam(ex4p::AllBypass, 1.0f);
+        const auto same = runExtra(*bare, tone);
+        for (int i = 4800; i < tone.getNumSamples(); ++i)
+            if (std::abs(same.getSample(0, i) - tone.getSample(0, i)) > 1.0e-5f)
+                return fail("the clean sound is not untouched");
+    }
+    // The second suppressor closes one path only.
+    {
+        auto ex = make(kSampleRate, 256, 2);
+        ex->setParam(ex4p::Structure, static_cast<float>(Ex4Wiring::Parallel1));
+        ex->setParam(ex4p::Ns2On, 1.0f);
+        ex->setParam(ex4p::Ns2Place, 8.0f);
+        ex->setParam(ex4p::Ns2Threshold, 1.0f);
+        ex->reset();
+        const auto soft  = sineBuffer(220.0, 0.02f, 0.6);
+        const float half = peak(runExtra(*ex, soft), 24000);
+        if (std::abs(half - 0.01f) > 0.001f)
+            return fail("the second suppressor: " + juce::String(half, 4));
+    }
+
     // All blocks off: the untouched sound, in every structure.
     const auto in = sineBuffer(220.0, 0.25f, 0.4);
     for (int structure = 0; structure < 5; ++structure)
@@ -4836,6 +4937,75 @@ static bool testEx4Memories()
     again.initialise(17);
     if (again.getName(17) != again.getName(Memories::kNumUser + 17) || again.valuesOf(17) != Memories::factoryValues(17))
         return fail("initialising");
+
+    // Range, order, tempo hold and links.
+    again.setRange(10, 12);
+    again.select(12);
+    again.step(1);
+    if (again.getCurrent() != 10)
+        return fail("the range of memories");
+    again.setRange(0, Memories::kNumMemories - 1);
+    std::array<int, 128> order {};
+    std::iota(order.begin(), order.end(), 0);
+    std::rotate(order.begin(), order.begin() + 1, order.begin() + 3); // 2, 3, 1
+    again.select(0);
+    if (!again.reorder(order) || again.getCurrent() != 2 || again.getName(0) != again.getName(Memories::kNumUser + 1) || again.valuesOf(2) != Memories::factoryValues(0) || again.isEdited())
+        return fail("the order of the memories");
+    for (int i = 0; i < 3; ++i)
+        again.initialise(i);
+    const auto set   = [&](const juce::String& id, float v) { auto* q = apvts.getParameter(id); q->setValueNotifyingHost(q->convertTo0to1(v)); };
+    const auto plain = [&](const char* id) { return apvts.getRawParameterValue(id)->load(); };
+    set("ex4_tempo_hold", 1.0f);
+    again.write(5, "SEGURA");
+    set("ex4_bpm", 97.0f);
+    again.select(5);
+    if (std::abs(plain("ex4_bpm") - 97.0f) > 0.01f || again.isEdited())
+        return fail("tempo hold");
+    {
+        Presets::Ex4Pedals pedals(apvts, again);
+        const auto index = [](const char* id)
+        {
+            const auto& spec = *getExtraPedalSpec(PedalID::EX4);
+            for (int i = 0; i < spec.numParams; ++i)
+                if (juce::String(spec.params[static_cast<std::size_t>(i)].id) == id)
+                    return i;
+            return -1;
+        };
+        if (index("ex4_as1_on") != ex4p::FirstAssign || index("ex4_as8_max") != ex4p::Count - 1 || index("ex4_ctl2") != ex4p::Ctl2 || index("ex4_ns2_place") != ex4p::Ns2Place)
+            return fail("the list of parameters and its positions differ");
+        set("ex4_b1_on", 1.0f);
+        set("ex4_as1_on", 1.0f);
+        set("ex4_as1_source", 0.0f);
+        set("ex4_as1_mode", 0.0f);
+        set("ex4_as1_target", static_cast<float>(kEx4FirstParamTarget + index("ex4_b1_on")));
+        pedals.press(0);
+        const bool off = plain("ex4_b1_on") < 0.5f;
+        pedals.press(0);
+        if (!off || plain("ex4_b1_on") < 0.5f)
+            return fail("a link that toggles a block");
+        again.setSystemAssign(0, true);
+        again.select(7);
+        if (plain("ex4_as1_on") < 0.5f)
+            return fail("a link of the pedal was lost with the memory");
+        again.setSystemAssign(0, false);
+        again.select(8);
+        if (plain("ex4_as1_on") > 0.5f)
+            return fail("a link of a memory stayed on in the next one");
+        pedals.tap(10000.0);
+        for (int i = 1; i < 6; ++i)
+            pedals.tap(10000.0 + 600.0 * i);
+        if (std::abs(plain("ex4_bpm") - 100.0f) > 0.6f)
+            return fail("tapping the tempo");
+    }
+    // Back to the first day, with what was there kept beside it.
+    again.write(3, "GUARDADA");
+    if (!again.factoryReset() || again.getName(3) != again.getName(Memories::kNumUser + 3) || again.isEdited())
+        return fail("back to the factory");
+    const juce::File kept = dir.getSiblingFile(dir.getFileName() + " (antes de restaurar)");
+    if (!kept.getChildFile("U004.json").existsAsFile())
+        return fail("no copy of the memories was kept");
+    kept.deleteRecursively();
+    dir.createDirectory();
 
     // A damaged file gives the factory's sound, never values out of range.
     dir.getChildFile("U002.json").replaceWithText("{ \"name\": \"Z\", \"ex4_b1_type\": 99999, \"ex4_bpm\": -5 }");

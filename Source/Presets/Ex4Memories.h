@@ -5,6 +5,7 @@
 #include "LoopMemories.h"
 
 #include <array>
+#include <atomic>
 #include <map>
 #include <vector>
 
@@ -53,8 +54,101 @@ public:
     {
         current = clamp(i);
         loaded  = valuesOf(current);
+        const auto keep = [this](const juce::String& id) { loaded[id] = apvts.getRawParameterValue(id)->load(); };
+        if (loaded["ex4_tempo_hold"] >= 0.5f)
+            keep("ex4_bpm");
+        for (int a = 0; a < kEx4Assigns; ++a) // links that belong to the pedal, not to the memory
+            if (isSystemAssign(a))
+                for (int f = 0; f < static_cast<int>(Ex4AssignField::Count); ++f)
+                    keep(getExtraPedalSpec(PedalID::EX4)->params[static_cast<std::size_t>(ex4AssignParam(a, static_cast<Ex4AssignField>(f)))].id);
+        if (loaded["ex4_carryover"] < 0.5f)
+            ++cut;
+        ++serial;
         for (const auto& [id, v] : loaded)
             put(id, v);
+    }
+    /** The next or the previous one, inside the range chosen in the menu. */
+    void step(int by)
+    {
+        const int lo = getFirst(), n = getLast() - lo + 1;
+        const int at = current < lo || current > getLast() ? (by > 0 ? -1 : n) : current - lo;
+        select(lo + (((at + by) % n) + n) % n);
+    }
+    [[nodiscard]] int getFirst() const { return juce::jlimit(0, kNumMemories - 1, static_cast<int>(getOption("primeira"))); }
+    [[nodiscard]] int getLast() const { return juce::jlimit(getFirst(), kNumMemories - 1, static_cast<int>(getOption("ultima", static_cast<float>(kNumMemories - 1)))); }
+    void setRange(int first, int last)
+    {
+        setOption("primeira", static_cast<float>(juce::jlimit(0, kNumMemories - 1, first)));
+        setOption("ultima", static_cast<float>(juce::jlimit(getFirst(), kNumMemories - 1, last)));
+    }
+    [[nodiscard]] bool isSystemAssign(int a) const { return getOption(("sistema" + juce::String(a + 1)).toRawUTF8()) >= 0.5f; }
+    void setSystemAssign(int a, bool system) { setOption(("sistema" + juce::String(a + 1)).toRawUTF8(), system ? 1.0f : 0.0f); }
+
+    /** Puts the person's memories in another order: place i receives what is now in order[i]. */
+    bool reorder(const std::array<int, 128>& order)
+    {
+        std::map<int, std::pair<Values, juce::String>> moved;
+        for (int i = 0; i < kNumUser; ++i)
+            if (const int from = order[static_cast<std::size_t>(i)]; from != i)
+                moved[i] = { valuesOf(from), getName(from) };
+        bool ok = true;
+        for (const auto& [i, what] : moved)
+            ok = store(i, what.first, what.second) && ok;
+        if (!isFactory(current))
+            for (int i = 0; i < kNumUser; ++i)
+                if (order[static_cast<std::size_t>(i)] == current)
+                {
+                    current = i;
+                    break;
+                }
+        return ok;
+    }
+
+    /** Everything back to the first day. What the person had goes to the folder beside it, so it is not lost. */
+    bool factoryReset()
+    {
+        const auto backup = folder.getSiblingFile(folder.getFileName() + " (antes de restaurar)").getNonexistentSibling();
+        if (folder.isDirectory() && !folder.moveFileTo(backup))
+            return false;
+        gear = juce::var();
+        for (int i = 0; i < kNumUser; ++i)
+            names[static_cast<std::size_t>(i)] = factoryName(i);
+        const auto& spec = *getExtraPedalSpec(PedalID::EX4);
+        for (int i = 0; i < spec.numParams; ++i)
+            put(spec.params[static_cast<std::size_t>(i)].id, spec.params[static_cast<std::size_t>(i)].def);
+        select(0);
+        return true;
+    }
+
+    // --- for the engine: read once per block by the audio thread ----------------------------------
+    [[nodiscard]] float getSerial() const noexcept { return static_cast<float>(serial.load(std::memory_order_relaxed) & 0xffff); }
+    [[nodiscard]] float getCut() const noexcept { return static_cast<float>(cut.load(std::memory_order_relaxed) & 0xffff); }
+    [[nodiscard]] float getFoot(int side) const noexcept { return feet[static_cast<std::size_t>(side)].load(std::memory_order_relaxed) ? 1.0f : 0.0f; }
+    void setFoot(int side, bool isDown) noexcept { feet[static_cast<std::size_t>(side)] = isDown; }
+
+    static void move(juce::RangedAudioParameter& p, float normalised)
+    {
+        p.beginChangeGesture();
+        p.setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, normalised));
+        p.endChangeGesture();
+    }
+
+    // --- ten instruments (INPUT SETTING) ----------------------------------------------------------
+    static constexpr int kNumInputs = 10;
+    [[nodiscard]] int getInput() const { return juce::jlimit(0, kNumInputs - 1, static_cast<int>(getOption("entrada"))); }
+    void keepInput()
+    {
+        const auto n = juce::String(getInput() + 1);
+        setOption(("ganho" + n).toRawUTF8(), apvts.getRawParameterValue("ex4_in_gain")->load());
+        setOption(("tipo" + n).toRawUTF8(), apvts.getRawParameterValue("ex4_in_type")->load());
+    }
+    void selectInput(int i)
+    {
+        keepInput();
+        setOption("entrada", static_cast<float>(juce::jlimit(0, kNumInputs - 1, i)));
+        const auto n = juce::String(getInput() + 1);
+        put("ex4_in_gain", getOption(("ganho" + n).toRawUTF8(), 0.5f));
+        put("ex4_in_type", getOption(("tipo" + n).toRawUTF8()));
     }
     /** Memory i of a session that is being opened: it brings its own knobs. */
     void restoreIndex(int i)
@@ -202,9 +296,11 @@ public:
     }
 
     /** Choices of the panel itself, the same for every memory. */
-    [[nodiscard]] float getOption(const char* name) const { return static_cast<float>(gear.getProperty(juce::String("_") + name, 0.0)); }
+    [[nodiscard]] float getOption(const char* name, float otherwise = 0.0f) const { return static_cast<float>(gear.getProperty(juce::String("_") + name, otherwise)); }
     void setOption(const char* name, float v)
     {
+        if (gear.hasProperty(juce::String("_") + name) && juce::exactlyEqual(getOption(name), v))
+            return;
         root()->setProperty(juce::String("_") + name, v);
         saveGear();
     }
@@ -225,7 +321,7 @@ public:
         saveGear();
     }
 
-    /** What belongs to a memory: everything but the pedal's own volume, output equaliser, foot pedal and switches. */
+    /** What belongs to a memory: everything but what belongs to the pedal: its volume, output equaliser, input, external pedals and switches. */
     template <typename Fn>
     static void forEachSetting(Fn&& fn)
     {
@@ -234,7 +330,8 @@ public:
         {
             const auto& q = spec.params[static_cast<std::size_t>(i)];
             const juce::String id(q.id);
-            if (id != "ex4_level" && id != "ex4_fv_position" && !id.startsWith("ex4_eq_") && !id.startsWith("ex4_fsw_"))
+            if (id != "ex4_level" && id != "ex4_fv_position" && !id.startsWith("ex4_eq_") && !id.startsWith("ex4_fsw_")
+                && !id.startsWith("ex4_sys_") && !id.startsWith("ex4_in_") && !id.startsWith("ex4_ctl") && id != "ex4_exp")
                 fn(q);
         }
     }
@@ -261,11 +358,8 @@ private:
     {
         auto* p            = apvts.getParameter(id);
         const float wanted = p->convertTo0to1(value);
-        if (std::abs(p->getValue() - wanted) < 1.0e-6f)
-            return;
-        p->beginChangeGesture();
-        p->setValueNotifyingHost(wanted);
-        p->endChangeGesture();
+        if (std::abs(p->getValue() - wanted) >= 1.0e-6f)
+            move(*p, wanted);
     }
 
     bool store(int i, const Values& values, const juce::String& name)
@@ -289,6 +383,8 @@ private:
     juce::var gear;
     Values loaded;
     int current = 0;
+    std::atomic<int> serial { 0 }, cut { 0 };
+    std::array<std::atomic<bool>, 2> feet {};
 };
 
 } // namespace BossBD2Sim::Presets
