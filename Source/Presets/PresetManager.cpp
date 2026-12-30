@@ -2204,6 +2204,24 @@ bool PresetManager::applyXmlState(const juce::XmlElement& xml, bool preserveRout
         }
     }
 
+    // The first EX-4 had two more structures where the original's SERIAL2 and PARALLEL2 are now:
+    // 1 (2 / 3) 4 and 1-2 (3 / 4). Both are a PARALLEL1 with the blocks in other lanes.
+    if (const auto it = parsedValues.find("ex4_structure"); it != parsedValues.end() && parsedValues.count("ex4_order") == 0)
+    {
+        const int old = juce::roundToInt(it->second);
+        if (old == 2 || old == 3)
+        {
+            it->second = 1.0f;
+            parsedValues["ex4_b1_lane"] = 0.0f;
+            parsedValues["ex4_b2_lane"] = old == 2 ? 1.0f : 0.0f;
+            parsedValues["ex4_b3_lane"] = old == 2 ? 2.0f : 1.0f;
+            parsedValues["ex4_b4_lane"] = old == 2 ? 3.0f : 2.0f;
+        }
+        else if (old == 1) // 1-2 beside 3-4
+            for (int b = 0; b < 4; ++b)
+                parsedValues["ex4_b" + std::to_string(b + 1) + "_lane"] = b < 2 ? 1.0f : 2.0f;
+    }
+
     std::vector<ParamPair> overrides;
     overrides.reserve(parsedValues.size());
     for (const auto& kv : parsedValues)

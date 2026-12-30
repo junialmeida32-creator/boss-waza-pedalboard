@@ -83,7 +83,6 @@ public:
             case P::IR200: return { 31.0f, 115.0f, 242.0f, 88.0f };
             case P::NAM:   return { 58.0f, 105.0f, 324.0f, 98.0f };
             case P::RC5:   return { kLooperLcd[0] - 1.0f, kLooperLcd[1] - 1.0f, kLooperLcd[2] + 2.0f, kLooperLcd[3] + 2.0f };
-            case P::EX4:   return { kEx4Lcd[0] - 1.0f, kEx4Lcd[1] - 1.0f, kEx4Lcd[2] + 2.0f, kEx4Lcd[3] + 2.0f };
             default:       return {};
         }
     }
@@ -91,33 +90,31 @@ public:
     [[nodiscard]] bool hasDisplay() const noexcept { return !displayArea.isEmpty(); }
     [[nodiscard]] static bool pedalHasDisplay(BossBD2Sim::PedalID id) noexcept { return !displayRegionFor(id).isEmpty(); }
     // Pedals with a screen use a taller panel so the display can be shown big.
-    [[nodiscard]] bool wantsTallLayout() const noexcept { return pedalHasDisplay(pedal); }
+    [[nodiscard]] bool wantsTallLayout() const noexcept { return pedalHasDisplay(pedal) || ex4Panel != nullptr; }
     [[nodiscard]] juce::Rectangle<int> getDisplayArea() const noexcept { return displayArea; }
     [[nodiscard]] juce::Rectangle<float> getDisplaySource() const noexcept { return regionForCurrent(); }
 
     // Every other pedal is shown as its own faceplate: the editor takes the pedal's colour,
     // with its name printed as on the pedal, the indicator LED, its knobs laid out across the
     // panel (meters and the EQ faders where the pedal has them).
-    [[nodiscard]] bool isFaceMode() const noexcept { return meta != nullptr && !pedalHasDisplay(pedal); }
+    [[nodiscard]] bool isFaceMode() const noexcept { return meta != nullptr && !pedalHasDisplay(pedal) && pedal != BossBD2Sim::PedalID::EX4; }
 
     // Gain-reduction meter value for CP-1X / BC-1X / NS-1X, in the board meter's units.
     std::function<float()> getMeterValue;
-    // Block of the EX-4 that is under its knobs.
-    std::function<int()> getSelectedBlock;
+    // The EX-4 brings its own panel: the same display and knobs as the pedal, larger.
+    std::function<Ex4Controller*()> getEx4;
 
     void showPedal(BossBD2Sim::PedalID id)
     {
-        const int block = id == BossBD2Sim::PedalID::EX4 && getSelectedBlock ? getSelectedBlock() : 0;
-        if (id == pedal && !knobs.empty() && block == ex4Block)
+        if (id == pedal && (!knobs.empty() || ex4Panel != nullptr))
             return;
-        ex4Block = block;
 
         clearControls();
         pedal = id;
         meta  = BossBD2Sim::getPedalMetadata(id);
         const auto face = faceFor(id);
 
-        for (const auto& spec : id == BossBD2Sim::PedalID::EX4 ? getEx4Specs(ex4Block) : getSpecs(id))
+        for (const auto& spec : getSpecs(id))
         {
             auto* param = apvts.getParameter(spec.paramId);
             if (param == nullptr)
@@ -206,8 +203,11 @@ public:
         buildDisplayButtons();
         refreshPower();
         refreshPx1Labels();
-        ex4Type = -1;
-        refreshEx4Knobs();
+        if (id == BossBD2Sim::PedalID::EX4 && getEx4)
+        {
+            ex4Panel = std::make_unique<Ex4Panel>(*getEx4(), Ex4Panel::Place::Desk);
+            addAndMakeVisible(*ex4Panel);
+        }
         resized();
         repaint();
     }
@@ -248,7 +248,7 @@ public:
         g.setColour(accent.withAlpha(0.55f));
         g.drawRoundedRectangle(b.reduced(0.5f), 12.0f, 1.2f);
 
-        if (meta == nullptr)
+        if (meta == nullptr || ex4Panel != nullptr)
             return;
 
         g.setColour(accent.brighter(0.4f));
@@ -307,7 +307,12 @@ public:
     void resized() override
     {
         displayArea = {};
-        if (isFaceMode())
+        if (ex4Panel != nullptr)
+        {
+            layoutRightColumn();
+            ex4Panel->setBounds(0, 0, 782, 234);
+        }
+        else if (isFaceMode())
             layoutFace();
         else
             layoutTall(regionForCurrent());
@@ -338,14 +343,6 @@ public:
 
     void mouseDown(const juce::MouseEvent& e) override
     {
-        if (pedal == BossBD2Sim::PedalID::EX4 && displayArea.contains(e.getPosition()) && onDisplayAction)
-        {
-            const auto lcd = artToDisplay({ kEx4Lcd[0], kEx4Lcd[1], kEx4Lcd[2], kEx4Lcd[3] });
-            const auto pt  = (e.position - lcd.getPosition()) * (kEx4Lcd[2] / std::max(1.0f, lcd.getWidth()));
-            if (const int hit = ex4TouchAt(pt, Ex4Model(apvts).structure()); hit >= 0)
-                onDisplayAction(pedal, hit, hit == kEx4TouchName && displayBtns.size() > 4 ? static_cast<juce::Component&>(*displayBtns[4]) : *this);
-            return;
-        }
         if (pedal != BossBD2Sim::PedalID::IR200 || !displayArea.contains(e.getPosition()))
             return;
 
@@ -764,16 +761,15 @@ private:
         const int areaW = colX - 14 - areaX;
         const int cols  = n <= 4 ? n : (n + 1) / 2;
         const int rows  = (n + cols - 1) / cols;
-        const bool multi = pedal == BossBD2Sim::PedalID::EX4; // 3 + 3 as on the pedal, volume on the right
         const int cellW = std::min(120, areaW / cols);
         const int cellH = (h - 16) / rows;
         const int dia   = juce::jlimit(34, 74, std::min(cellW - 24, cellH - 44));
         knobCellW       = cellW;
         for (int i = 0; i < n; ++i)
         {
-            const int r       = multi ? (i < 3 || i == 6 ? 0 : 1) : i / cols;
-            const int inRow   = multi ? cols : std::min(cols, n - r * cols);
-            const int c       = multi ? (i == 6 ? 3 : i % 3) : i % cols;
+            const int r       = i / cols;
+            const int inRow   = std::min(cols, n - r * cols);
+            const int c       = i % cols;
             const int rowX    = areaX + (areaW - cellW * inRow) / 2;
             const int blockY  = 10 + r * cellH + (cellH - (dia + 32)) / 2;
             knobs[static_cast<std::size_t>(i)]->slider.setBounds(rowX + c * cellW + (cellW - dia) / 2, blockY, dia, dia);
@@ -805,13 +801,6 @@ private:
                      { "DESFAZER", "Tira a última camada, ou traz de volta.", nullptr },
                      { "APAGAR", "Apaga o loop inteiro.", nullptr },
                      { "MEMÓRIAS", "As 99 memórias e todos os ajustes do pedal.", nullptr } };
-
-        else if (pedal == P::EX4)
-            defs = { { "FX1", "Escolhe o bloco 1. Outro toque liga ou desliga.", nullptr },
-                     { "FX2", "Escolhe o bloco 2. Outro toque liga ou desliga.", nullptr },
-                     { "FX3", "Escolhe o bloco 3. Outro toque liga ou desliga.", nullptr },
-                     { "FX4", "Escolhe o bloco 4. Outro toque liga ou desliga.", nullptr },
-                     { "TROCAR EFEITO", "Abre a lista de efeitos para o bloco escolhido.", nullptr } };
 
         for (int i = 0; i < static_cast<int>(defs.size()); ++i)
         {
@@ -945,7 +934,8 @@ private:
             case P::NAM:   return { { "nam_input_db", "ENTRADA" }, { "nam_bass", "GRAVES" }, { "nam_mid", "MÉDIOS" }, { "nam_treble", "AGUDOS" }, { "nam_output_db", "SAÍDA" } };
             case P::RC5:   return { { "rc5_level", "NÍVEL DO LOOP" }, { "rc5_rhythm_level", "NÍVEL DO RITMO" }, { "rc5_tempo", "TEMPO" }, { "rc5_reverb", "REVERB DO RITMO" },
                                     { "rc5_rhythm", "RITMO" }, { "rc5_beat_pattern", "LEVADA" }, { "rc5_kit", "KIT" } };
-            default:       break;
+                case P::EX4:   return {}; // see ex4Panel
+        default:       break;
         }
         std::vector<Spec> specs;
         if (const auto* x = BossBD2Sim::getExtraPedalSpec(id))
@@ -1020,60 +1010,11 @@ private:
             repaint();
         }
         refreshPx1Labels();
-        if (pedal == BossBD2Sim::PedalID::EX4)
-        {
-            showPedal(pedal); // another block may have been chosen on the pedal
-            refreshEx4Knobs();
-        }
+        if (ex4Panel != nullptr)
+            ex4Panel->refresh();
         refreshFaceModeButtons();
         if (isFaceMode() && getMeterValue && !faceMeterArea.isEmpty())
             repaint(faceMeterArea.expanded(6));
-    }
-
-    // One block of the EX-4 at a time: its six knobs, then the pedal's volume and structure.
-    static std::vector<Spec> getEx4Specs(int block)
-    {
-        static constexpr const char* kIds[4][6] = {
-            { "ex4_b1_p1", "ex4_b1_p2", "ex4_b1_p3", "ex4_b1_p4", "ex4_b1_p5", "ex4_b1_p6" },
-            { "ex4_b2_p1", "ex4_b2_p2", "ex4_b2_p3", "ex4_b2_p4", "ex4_b2_p5", "ex4_b2_p6" },
-            { "ex4_b3_p1", "ex4_b3_p2", "ex4_b3_p3", "ex4_b3_p4", "ex4_b3_p5", "ex4_b3_p6" },
-            { "ex4_b4_p1", "ex4_b4_p2", "ex4_b4_p3", "ex4_b4_p4", "ex4_b4_p5", "ex4_b4_p6" }
-        };
-        std::vector<Spec> specs;
-        for (const char* id : kIds[juce::jlimit(0, 3, block)])
-            specs.push_back({ id, "" });
-        specs.push_back({ "ex4_level", "VOLUME GERAL" });
-        specs.push_back({ "ex4_structure", "LIGAÇÃO DOS BLOCOS" });
-        return specs;
-    }
-
-    // The effect in the block names its knobs; those it does not use disappear.
-    void refreshEx4Knobs()
-    {
-        if (pedal != BossBD2Sim::PedalID::EX4 || knobs.size() < 7)
-            return;
-        const Ex4Model model(apvts);
-        for (int b = 0; b < BossBD2Sim::kNumFxBlocks && b < static_cast<int>(displayBtns.size()); ++b)
-        {
-            auto& btn       = *displayBtns[static_cast<std::size_t>(b)];
-            const auto tint = fxGroupColour(model.type(b).group);
-            const bool on   = model.isOn(b);
-            btn.setColour(juce::TextButton::buttonColourId, on ? tint.withMultipliedBrightness(0.85f) : juce::Colour(0xff222a36));
-            btn.setColour(juce::TextButton::textColourOffId, on ? juce::Colour(0xff101318) : juce::Colour(0xffaab4c2));
-        }
-        if (std::exchange(ex4Type, model.typeIndex(ex4Block)) == model.typeIndex(ex4Block))
-            return;
-        for (int i = 0; i < BossBD2Sim::kFxKnobs; ++i)
-        {
-            auto& k       = *knobs[static_cast<std::size_t>(i)];
-            const auto& q = model.knob(ex4Block, i);
-            k.label       = q.label != nullptr ? juce::String::fromUTF8(q.label) : juce::String();
-            k.slider.setVisible(q.label != nullptr);
-            k.slider.setDoubleClickReturnValue(true, q.def);
-            k.slider.setTooltip(ex4KnobTip(model, ex4Block, i) + juce::String::fromUTF8(" Duplo clique volta ao padrão."));
-        }
-        resized();
-        repaint();
     }
 
     // The PX-1's three knobs change meaning with the selected effect.
@@ -1115,6 +1056,7 @@ private:
         choices.clear();
         displayBtnAttachments.clear();
         displayBtns.clear();
+        ex4Panel.reset();
         eqBank.reset();
         faceModeBtns.clear();
         faceModeChoice = nullptr;
@@ -1122,7 +1064,7 @@ private:
 
     juce::AudioProcessorValueTreeState& apvts;
     BossBD2Sim::PedalID pedal = BossBD2Sim::PedalID::Empty;
-    int ex4Block = 0, ex4Type = -1;
+    std::unique_ptr<Ex4Panel> ex4Panel;
     const BossBD2Sim::PedalMetadata* meta = nullptr;
     QuickKnobLnf knobLnf;
     std::vector<std::unique_ptr<KnobControl>> knobs;

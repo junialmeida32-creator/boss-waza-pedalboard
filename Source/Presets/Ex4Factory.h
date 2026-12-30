@@ -1,0 +1,158 @@
+#pragma once
+
+#include "../DSP/FxCatalog.h"
+
+#include <array>
+
+namespace BossBD2Sim::Presets
+{
+
+/**
+ * The 128 memories the EX-4 leaves the factory with: names, effects and structure as in its parameter
+ * guide. The guide does not give the positions of the knobs, so those are ours. A block reads
+ * "Effect{KNOB=0..1;KNOB=#option}" with a minus sign in front when it is off.
+ * The level brings every memory to the loudness of the plain signal.
+ */
+struct Ex4Factory
+{
+    const char* name;
+    Ex4Wiring structure;
+    const char* lanes; // b = before the split, A, B, z = after the mixer; empty for one path
+    std::array<const char*, kNumFxBlocks> blocks;
+    float bpm;
+    int key;
+    float level;
+};
+
+inline constexpr std::array<Ex4Factory, 128> kEx4Factory {{
+    { "CLEAN LEAD", Ex4Wiring::Serial1, "", {{ "Boss Comp", "T-Scream", "Delay", "Reverb" }}, 120.0f, 0, 0.444f },
+    { "DYNAMIC LEAD", Ex4Wiring::Serial1, "", {{ "Boss Comp{SUSTENT.=.4}", "Blues OD{DRIVE=.6}", "Parametric EQ{MÉDIOS=.62;FREQ. MÉD.=.5}", "Delay{TEMPO=.64;VOLUME=.4}" }}, 120.0f, 0, 0.409f },
+    { "TAPE ECHO", Ex4Wiring::Serial1, "", {{ "Tape Echo{TEMPO=.55;MODO=#3}", "Reverb{MODO=#3;VOLUME=.35}", "-Parametric EQ", "-Parametric EQ" }}, 120.0f, 0, 0.463f },
+    { "SYMPHONY", Ex4Wiring::Serial1, "", {{ "Orange Comp", "Slow Gear{SUBIDA=.55}", "Chorus{PROFUND.=.6}", "Delay{MODO=#6;TEMPO=.62;REPETIÇÕES=.4}" }}, 120.0f, 0, 0.465f },
+    { "BLACK HALL", Ex4Wiring::Serial1, "", {{ "Analog Delay{TEMPO=.6;ECO=.45}", "Reverb{MODO=#4;TEMPO=.9;TOM=.3;VOLUME=.65}", "-Parametric EQ", "-Parametric EQ" }}, 120.0f, 0, 0.467f },
+    { "60s ROCK 'N ROLL", Ex4Wiring::Serial1, "", {{ "Treble Boost{DRIVE=.45}", "Reverb{MODO=#3;VOLUME=.45}", "Tape Echo{TEMPO=.15;REPETIÇÕES=.2;REVERB=0;ECO=.45}", "-Parametric EQ" }}, 120.0f, 0, 0.465f },
+    { "TREMOLO CLEAN", Ex4Wiring::Serial1, "", {{ "Boss Comp{SUSTENT.=.35}", "Tremolo{VELOC.=.55;PROFUND.=.65}", "Parametric EQ{AGUDOS=.58}", "Reverb{MODO=#3;VOLUME=.45}" }}, 120.0f, 0, 0.383f },
+    { "FUNKY A-WAH", Ex4Wiring::Serial1, "", {{ "D-Comp", "Auto Wah{NOTA=#7;RESSON.=.6}", "Reverb{MODO=#0;VOLUME=.3}", "-Parametric EQ" }}, 104.0f, 0, 0.450f },
+    { "SHIMMER HALL", Ex4Wiring::Parallel1, "ABBz", {{ "Reverb{MODO=#4;TEMPO=.8;VOLUME=.7}", "Delay{TEMPO=.62}", "Delay{TEMPO=.74;VOLUME=.4}", "-Parametric EQ" }}, 120.0f, 0, 0.481f },
+    { "FLEX CLEAN", Ex4Wiring::Serial1, "", {{ "Clean Boost{DRIVE=.4}", "Stereo Chorus{TIPO=#2}", "Stereo Comp", "Delay{VOLUME=.35}" }}, 120.0f, 0, 0.480f },
+    { "ACOUSTIC GUITAR", Ex4Wiring::Serial1, "", {{ "Acoustic Sim", "Stereo Comp{SUSTENT.=.35}", "Parametric EQ{GRAVES=.45;AGUDOS=.6}", "Reverb{MODO=#1;VOLUME=.4}" }}, 120.0f, 0, 0.385f },
+    { "RICH&LAYERED", Ex4Wiring::Serial1, "", {{ "Boss Comp{SUSTENT.=.4}", "Tape Echo{TEMPO=.6;MODO=#6}", "Stereo Chorus{PROFUND.=.6}", "Reverb{MODO=#4;TEMPO=.7;VOLUME=.55}" }}, 120.0f, 0, 0.376f },
+    { "TRIO CHORUS", Ex4Wiring::Serial1, "", {{ "Chorus{VELOC.=.25;PROFUND.=.4}", "Chorus{VELOC.=.45;PROFUND.=.35}", "Stereo Chorus{VELOC.=.35;TIPO=#2}", "-Parametric EQ" }}, 120.0f, 0, 0.650f },
+    { "SMOOTH VIBRATO", Ex4Wiring::Serial1, "", {{ "Orange Comp", "Vibrato{VELOC.=.4;PROFUND.=.3}", "Tape Echo", "Reverb{MODO=#4;TEMPO=.7;VOLUME=.55}" }}, 120.0f, 0, 0.428f },
+    { "DETUNED DS LEAD", Ex4Wiring::Serial1, "", {{ "Lead DS{DRIVE=.6}", "Pitch Shift{VOZ 1=.5;FINO=.66;VOLUME 1=.6}", "Delay{TEMPO=.64}", "Reverb" }}, 120.0f, 0, 0.455f },
+    { "W&F BLISS", Ex4Wiring::Serial1, "", {{ "Boss Comp", "Flanger{VELOC.=.2;PROFUND.=.5;RESSON.=.35}", "Tape Echo{OSCILAÇÃO=.7}", "Reverb{MODO=#4;TEMPO=.7;VOLUME=.55}" }}, 120.0f, 0, 0.398f },
+    { "STADIUM ROCK", Ex4Wiring::Serial1, "", {{ "Chorus{VELOC.=.25;PROFUND.=.35}", "Guv DS{DRIVE=.55}", "Graphic EQ{250 Hz=.45;2 kHz=.6;VOLUME=.5}", "Reverb{MODO=#1;TEMPO=.65;VOLUME=.45}" }}, 120.0f, 0, 0.431f },
+    { "BOUNCE ARPEGGIO", Ex4Wiring::Parallel1, "bABz", {{ "Octave{OITAVA 2=0;OITAVA 1=.4}", "Pitch Shift{VOZ 1=.75;DIRETO=.4}", "Pitch Shift{VOZ 1=.6458333;DIRETO=.4}", "Tape Echo{NOTA=#5;MODO=#3;ECO=.6}" }}, 120.0f, 0, 0.622f },
+    { "CHURCH LEAD", Ex4Wiring::Serial1, "", {{ "Clean Boost{DRIVE=.6}", "Natural OD{DRIVE=.65}", "Tape Echo{TEMPO=.6}", "Reverb{MODO=#1;TEMPO=.75;VOLUME=.5}" }}, 120.0f, 0, 0.433f },
+    { "SYN-FUZZ", Ex4Wiring::Serial1, "", {{ "Muff Fuzz{DRIVE=.8}", "Ring Mod{FREQ.=.6;EFEITO=.35;DIRETO=.65}", "Delay{TEMPO=.55}", "-Parametric EQ" }}, 120.0f, 0, 0.457f },
+    { "FOREVER CLEAN", Ex4Wiring::Parallel1, "ABBz", {{ "Stereo Chorus{TIPO=#2}", "Reverb{MODO=#1;TEMPO=.9;VOLUME=.7}", "Tape Echo{TEMPO=.7;REPETIÇÕES=.6}", "Stereo Comp" }}, 120.0f, 0, 0.485f },
+    { "OC METAL", Ex4Wiring::Serial1, "", {{ "Heavy Octave{OITAVA 2=0}", "Metal DS{DRIVE=.65}", "-Parametric EQ", "-Parametric EQ" }}, 120.0f, 0, 0.515f },
+    { "DELAY WITH YOU", Ex4Wiring::Parallel1, "bABz", {{ "Parametric EQ{GRAVES=.42}", "Tape Echo{NOTA=#5;REVERB=0}", "Tape Echo{NOTA=#4;REVERB=0}", "Reverb{VOLUME=.35}" }}, 112.0f, 0, 0.465f },
+    { "CRUNCHY TREMOLO", Ex4Wiring::Serial1, "", {{ "Crunch{DRIVE=.5}", "Chorus{PROFUND.=.35}", "Tremolo{NOTA=#7}", "Tape Echo{REPETIÇÕES=.3}" }}, 110.0f, 0, 0.493f },
+    { "SLAP BACK", Ex4Wiring::Serial1, "", {{ "Tape Echo{TEMPO=.08;REPETIÇÕES=.1;REVERB=0;MODO=#0}", "Reverb{MODO=#3;VOLUME=.35}", "-Parametric EQ", "-Parametric EQ" }}, 120.0f, 0, 0.463f },
+    { "FUZZ+DS", Ex4Wiring::Parallel1, "ABBz", {{ "60s Fuzz{DRIVE=.7}", "Rat{DRIVE=.45}", "Clean Boost{DRIVE=.4}", "Reverb{MODO=#0;VOLUME=.3}" }}, 120.0f, 0, 0.526f },
+    { "LUX REVERS", Ex4Wiring::Serial1, "", {{ "Delay{MODO=#4;TEMPO=.66;VOLUME=.6}", "Reverb{MODO=#1;TEMPO=.7;VOLUME=.5}", "-Parametric EQ", "-Parametric EQ" }}, 120.0f, 0, 0.439f },
+    { "PHASE-GAZER", Ex4Wiring::Parallel1, "bABz", {{ "Boss Comp", "Muff Fuzz{DRIVE=.7}", "Overdrive{DRIVE=.4}", "Phaser{VELOC.=.3;RESSON.=.5}" }}, 120.0f, 0, 0.504f },
+    { "BIG ORCHESTRA", Ex4Wiring::Serial1, "", {{ "Pitch Shift{VOZ 1=.75;VOZ 2=.25;VOLUME 2=.5}", "Graphic EQ{2 kHz=.42;4 kHz=.4}", "Delay{TEMPO=.66}", "Reverb{MODO=#4;TEMPO=.85;VOLUME=.6}" }}, 120.0f, 0, 0.526f },
+    { "EXTMETAL FLANGER", Ex4Wiring::Parallel1, "bABz", {{ "Metal Core{DRIVE=.7}", "Tune Down{TOM=0}", "Flanger{MODO=#1;VELOC.=.2;RESSON.=.65}", "Graphic EQ{500 Hz=.4;4 kHz=.58}" }}, 120.0f, 0, 0.583f },
+    { "SLOW GEAR", Ex4Wiring::Serial1, "", {{ "Slow Gear{SUBIDA=.5}", "Overdrive{DRIVE=.45}", "-Parametric EQ", "-Parametric EQ" }}, 120.0f, 0, 0.513f },
+    { "SYNCOPAD", Ex4Wiring::Serial1, "", {{ "Reverb{MODO=#4;TEMPO=.7;VOLUME=.55}", "Slicer{PADRÃO=#5;ANDAMENTO=#1;DURAÇÃO=.6}", "Parametric EQ{AGUDOS=.45}", "Reverb{MODO=#1;VOLUME=.5}" }}, 120.0f, 0, 0.513f },
+    { "STADIUM HR", Ex4Wiring::Serial1, "", {{ "Script Phaser{VELOC.=.25}", "Guv DS{DRIVE=.6}", "Clean Boost{DRIVE=.45}", "Delay{TEMPO=.63}" }}, 120.0f, 0, 0.455f },
+    { "MEGA SHIMMER", Ex4Wiring::Parallel1, "bABz", {{ "Natural OD{DRIVE=.3}", "Reverb{MODO=#4;TEMPO=.8;VOLUME=.7}", "Reverb{MODO=#4;TEMPO=.95;TOM=.3;VOLUME=.7}", "Delay{TEMPO=.7}" }}, 120.0f, 0, 0.441f },
+    { "MILD JAZZ", Ex4Wiring::Serial1, "", {{ "Clean Boost{DRIVE=.35;TOM=.35}", "Parametric EQ{GRAVES=.55;MÉDIOS=.55;AGUDOS=.35}", "Delay{MODO=#1;TEMPO=.6;VOLUME=.3}", "Reverb{MODO=#0;VOLUME=.4}" }}, 120.0f, 0, 0.489f },
+    { "FUZZ GATE", Ex4Wiring::Serial1, "", {{ "Flanger{VELOC.=.25}", "60s Fuzz{DRIVE=.8}", "Slicer{PADRÃO=#2;ANDAMENTO=#1;DURAÇÃO=.35}", "Tape Echo{NOTA=#5}" }}, 126.0f, 0, 0.502f },
+    { "RETRO AMBIENCE", Ex4Wiring::Serial1, "", {{ "Crunch{DRIVE=.35}", "Tremolo{VELOC.=.4}", "Tape Echo{TEMPO=.6;OSCILAÇÃO=.6}", "Reverb{MODO=#3;VOLUME=.5}" }}, 120.0f, 0, 0.450f },
+    { "FUNKY ROCK", Ex4Wiring::Serial1, "", {{ "D-Comp", "Overdrive{DRIVE=.45}", "Chorus{VELOC.=.35}", "Delay{TEMPO=.5;VOLUME=.35}" }}, 120.0f, 0, 0.489f },
+    { "HEAVY OCTAVE", Ex4Wiring::Serial1, "", {{ "Heavy Octave", "Vibrato{VELOC.=.35;PROFUND.=.15}", "Fat DS{DRIVE=.65}", "-Parametric EQ" }}, 120.0f, 0, 0.480f },
+    { "DANCING TREMOLO", Ex4Wiring::Parallel1, "bABz", {{ "Boss Comp", "Crunch{DRIVE=.45}", "Tremolo{NOTA=#7;PROFUND.=.9;ONDA=.7}", "Delay{NOTA=#5}" }}, 124.0f, 0, 0.500f },
+    { "Hi-Fi CHURCH", Ex4Wiring::Serial1, "", {{ "Rack 160D", "Stereo Chorus{TIPO=#2;TOM=.75}", "Reverb{MODO=#2;VOLUME=.4}", "Reverb{MODO=#1;TEMPO=.85;VOLUME=.5}" }}, 120.0f, 0, 0.429f },
+    { "GRUNGE FUZZ", Ex4Wiring::Serial1, "", {{ "Octave{OITAVA 2=0;OITAVA 1=.35}", "Muff Fuzz{DRIVE=.8;TOM=.6}", "-Parametric EQ", "-Parametric EQ" }}, 120.0f, 0, 0.474f },
+    { "DOUBLE LAYER PH", Ex4Wiring::Parallel1, "bABz", {{ "Orange Comp", "Turbo OD{DRIVE=.5}", "Phaser{ESTÁGIOS=#2;VELOC.=.25}", "Reverb" }}, 120.0f, 0, 0.546f },
+    { "DEEP DUB ECHO", Ex4Wiring::Serial1, "", {{ "Tape Echo{TEMPO=.75;REPETIÇÕES=.72;ECO=.65;MODO=#8}", "Reverb{MODO=#3;TEMPO=.7;VOLUME=.5}", "-Parametric EQ", "-Parametric EQ" }}, 120.0f, 0, 0.383f },
+    { "RICH CHORUS", Ex4Wiring::Serial1, "", {{ "Stereo Chorus{PROFUND.=.65;TIPO=#2;EFEITO=.6}", "Delay{VOLUME=.35}", "Reverb{MODO=#2}", "-Parametric EQ" }}, 120.0f, 0, 0.437f },
+    { "JET FUZZ", Ex4Wiring::Serial1, "", {{ "Octave{OITAVA 2=0;OITAVA 1=.3}", "60s Fuzz{DRIVE=.7}", "Flanger{MODO=#1;VELOC.=.15;RESSON.=.75}", "Analog Delay{TEMPO=.6}" }}, 120.0f, 0, 0.411f },
+    { "ROCK SHIMMER", Ex4Wiring::Parallel1, "bABz", {{ "Boss Comp", "Blues OD{DRIVE=.6}", "Chorus{PROFUND.=.6}", "Delay{MODO=#6;TEMPO=.62;REPETIÇÕES=.4}" }}, 120.0f, 0, 0.519f },
+    { "ANALOG SPRING", Ex4Wiring::Serial1, "", {{ "Analog Delay{TEMPO=.45}", "Reverb{MODO=#3;VOLUME=.55}", "-Parametric EQ", "-Parametric EQ" }}, 120.0f, 0, 0.472f },
+    { "+5TH MOD LEAD", Ex4Wiring::Parallel1, "bABz", {{ "Lead DS{DRIVE=.6}", "Flanger{VELOC.=.2}", "Phaser{VELOC.=.3}", "Pitch Shift{VOZ 1=.6458333;VOLUME 1=.45}" }}, 120.0f, 0, 0.533f },
+    { "SCRIPT DRIVE", Ex4Wiring::Serial1, "", {{ "Script Phaser{VELOC.=.3}", "Overdrive{DRIVE=.55}", "Parametric EQ{MÉDIOS=.58}", "-Parametric EQ" }}, 120.0f, 0, 0.457f },
+    { "STRINGS PAD", Ex4Wiring::Serial1, "", {{ "Slow Gear{SUBIDA=.7}", "Reverb{MODO=#4;TEMPO=.9;VOLUME=.65}", "Delay{TEMPO=.7;VOLUME=.5}", "-Parametric EQ" }}, 120.0f, 0, 0.526f },
+    { "HALFSTEP LOWER", Ex4Wiring::Serial1, "", {{ "Tune Down{TOM=.9166667}", "Metal Zone{DISTORÇÃO=.45}", "Graphic EQ{125 Hz=.55;500 Hz=.45;4 kHz=.55}", "-Parametric EQ" }}, 120.0f, 0, 0.483f },
+    { "MONO ORGAN", Ex4Wiring::Parallel1, "bABz", {{ "Orange Comp{SUSTENT.=.65}", "Octave{OITAVA 2=.2;OITAVA 1=.6}", "Pitch Shift{VOZ 1=.75;DIRETO=.2}", "Rotary{GIRO=#1;DRIVE=.35}" }}, 120.0f, 0, 0.517f },
+    { "QUACKY LEAD", Ex4Wiring::Serial1, "", {{ "Touch Wah{SENSIB.=.6;RESSON.=.6}", "D-Comp", "Turbo OD{DRIVE=.55}", "Tape Echo" }}, 120.0f, 0, 0.433f },
+    { "DRILLED RIFF", Ex4Wiring::Serial1, "", {{ "Ring Mod{FREQ.=.55;EFEITO=.5;DIRETO=.5}", "Metal DS{DRIVE=.6}", "Slicer{PADRÃO=#8;ANDAMENTO=#1}", "-Parametric EQ" }}, 130.0f, 0, 0.964f },
+    { "REPEAT NOTE", Ex4Wiring::Parallel1, "AABz", {{ "Tremolo{NOTA=#9;PROFUND.=1;ONDA=1}", "Delay{NOTA=#5}", "Slow Gear", "Reverb{VOLUME=.45}" }}, 118.0f, 0, 0.517f },
+    { "LIGHT CRUNCH", Ex4Wiring::Serial1, "", {{ "Crunch{DRIVE=.35}", "Delay{VOLUME=.3;TEMPO=.55}", "-Parametric EQ", "-Parametric EQ" }}, 120.0f, 0, 0.487f },
+    { "BALLAD DELAY", Ex4Wiring::Serial1, "", {{ "Delay{NOTA=#4;REPETIÇÕES=.45}", "Reverb{MODO=#4;TEMPO=.7;VOLUME=.55}", "-Parametric EQ", "-Parametric EQ" }}, 76.0f, 0, 0.461f },
+    { "SLICE & FILTERED", Ex4Wiring::Serial1, "", {{ "Fat DS{DRIVE=.5}", "Auto Wah{NOTA=#1;PROFUND.=.8}", "Slicer{PADRÃO=#3;ANDAMENTO=#1}", "Reverb" }}, 122.0f, 0, 0.509f },
+    { "STEP & SHIMMER", Ex4Wiring::Serial1, "", {{ "Boss Comp", "Pitch Shift{VOZ 1=.75;VOLUME 1=.35}", "Phaser{ESTÁGIOS=#6;NOTA=#7}", "Delay{MODO=#6;TEMPO=.62;REPETIÇÕES=.4}" }}, 120.0f, 0, 0.381f },
+    { "SOFT PH LEAD", Ex4Wiring::Serial1, "", {{ "Phaser{VELOC.=.25;PROFUND.=.5;RESSON.=.2}", "Warm OD{DRIVE=.55}", "Stereo Comp", "Delay{TEMPO=.64}" }}, 120.0f, 0, 0.444f },
+    { "ACTION STAGE", Ex4Wiring::Serial1, "", {{ "Phaser{VELOC.=.35}", "Dist{DISTORÇÃO=.6}", "Slicer{PADRÃO=#1;ANDAMENTO=#1}", "Reverb" }}, 128.0f, 0, 0.778f },
+    { "SUPER DELAY", Ex4Wiring::Serial1, "", {{ "Giga Delay{TEMPO=.75;REPETIÇÕES=.55}", "Reverb{MODO=#1;VOLUME=.45}", "-Parametric EQ", "-Parametric EQ" }}, 120.0f, 0, 0.439f },
+    { "TEXAS CRUNCH", Ex4Wiring::Serial1, "", {{ "T-Scream{DRIVE=.4;VOLUME=.55}", "Tremolo{VELOC.=.45;PROFUND.=.35}", "Reverb{MODO=#3;VOLUME=.45}", "Boss Comp{SUSTENT.=.3}" }}, 120.0f, 0, 0.368f },
+    { "ANALOG LUXDELAY", Ex4Wiring::Parallel1, "bABz", {{ "Parametric EQ{AGUDOS=.45}", "Analog Delay{TEMPO=.45}", "Analog Delay{TEMPO=.7}", "Reverb{MODO=#2}" }}, 120.0f, 0, 0.496f },
+    { "TREMOLO VOYAGE", Ex4Wiring::Serial1, "", {{ "Overdrive{DRIVE=.4}", "Boss Comp", "Tremolo{VELOC.=.35;PROFUND.=.8}", "Reverb{MODO=#1;TEMPO=.8;VOLUME=.55}" }}, 120.0f, 0, 0.396f },
+    { "MELLOW TREMOLO", Ex4Wiring::Serial1, "", {{ "Tremolo{VELOC.=.4;PROFUND.=.45}", "Analog Delay{ECO=.4}", "Reverb{MODO=#3;TOM=.35}", "-Parametric EQ" }}, 120.0f, 0, 0.483f },
+    { "NATURAL CRUNCH", Ex4Wiring::Serial1, "", {{ "Natural OD{DRIVE=.45}", "Chorus{PROFUND.=.3}", "Delay{VOLUME=.3}", "Reverb{VOLUME=.35}" }}, 120.0f, 0, 0.506f },
+    { "SELF-REFLECT", Ex4Wiring::Parallel1, "ABBz", {{ "Delay{MODO=#4;TEMPO=.68;VOLUME=.6}", "Touch Wah", "Vibrato{PROFUND.=.35}", "Reverb{MODO=#1;TEMPO=.75;VOLUME=.5}" }}, 120.0f, 0, 0.541f },
+    { "COUNTRY CRUNCH", Ex4Wiring::Serial1, "", {{ "D-Comp{SUSTENT.=.65}", "Tremolo{VELOC.=.55;PROFUND.=.25}", "Crunch{DRIVE=.35}", "Tape Echo{TEMPO=.1;REPETIÇÕES=.15;REVERB=.2}" }}, 120.0f, 0, 0.470f },
+    { "SLICER PAD", Ex4Wiring::Parallel1, "bABz", {{ "Flanger{VELOC.=.2}", "Slicer{PADRÃO=#4;ANDAMENTO=#1}", "Slicer{PADRÃO=#9;ANDAMENTO=#1}", "Reverb{MODO=#4;TEMPO=.85;VOLUME=.65}" }}, 116.0f, 0, 0.689f },
+    { "LA LEAD SOUND", Ex4Wiring::Parallel1, "bABz", {{ "Rack 160D", "Lead DS{DRIVE=.6}", "Turbo OD{DRIVE=.55}", "Pitch Shift{VOZ 1=.5;FINO=.62;VOLUME 1=.5}" }}, 120.0f, 0, 0.504f },
+    { "PARALLEL SPACE", Ex4Wiring::Parallel1, "ABzz", {{ "Delay{TEMPO=.68;REPETIÇÕES=.5;VOLUME=.6}", "Reverb{MODO=#1;TEMPO=.9;VOLUME=.8}", "-Parametric EQ", "-Parametric EQ" }}, 120.0f, 0, 0.485f },
+    { "FUZZY LEAD", Ex4Wiring::Serial1, "", {{ "60s Fuzz{DRIVE=.75}", "Pitch Shift{VOZ 1=.75;VOLUME 1=.3}", "-Parametric EQ", "-Parametric EQ" }}, 120.0f, 0, 0.498f },
+    { "REVERSE CONCERT", Ex4Wiring::Serial1, "", {{ "Delay{MODO=#4;TEMPO=.7;VOLUME=.65}", "Delay{TEMPO=.66;VOLUME=.35}", "Reverb{MODO=#1;TEMPO=.8;VOLUME=.5}", "-Parametric EQ" }}, 120.0f, 0, 0.418f },
+    { "GARAGE PUNK", Ex4Wiring::Serial1, "", {{ "Rat{DRIVE=.6}", "Dist+{DRIVE=.4}", "Parametric EQ{MÉDIOS=.58}", "Reverb{MODO=#0;VOLUME=.3}" }}, 120.0f, 0, 0.441f },
+    { "WAVE MOD", Ex4Wiring::Serial1, "", {{ "Chorus{VELOC.=.3;PROFUND.=.65}", "Phaser{VELOC.=.2;ESTÁGIOS=#1}", "-Parametric EQ", "-Parametric EQ" }}, 120.0f, 0, 0.546f },
+    { "AOR LEAD", Ex4Wiring::Serial1, "", {{ "Lead DS{DRIVE=.6}", "Pitch Shift{VOZ 1=.5;FINO=.64;VOLUME 1=.55}", "Stereo Chorus{TIPO=#2;EFEITO=.35}", "-Parametric EQ" }}, 120.0f, 0, 0.580f },
+    { "BROKEN TOY", Ex4Wiring::Serial1, "", {{ "Ring Mod{FREQ.=.7;EFEITO=.7;DIRETO=.3}", "Vibrato{VELOC.=.7;PROFUND.=.7}", "Script Phaser{VELOC.=.7}", "-Parametric EQ" }}, 120.0f, 0, 0.465f },
+    { "HARMO IN C LEAD", Ex4Wiring::Serial1, "", {{ "Clean Boost{DRIVE=.5}", "Lead DS{DRIVE=.6}", "Harmonist{VOZ 1=.5714286;DIRETO=.7}", "Delay{TEMPO=.64;VOLUME=.4}" }}, 120.0f, 0, 0.472f },
+    { "SITAR SIM", Ex4Wiring::Serial1, "", {{ "Sitar Sim", "Boss Comp{SUSTENT.=.4}", "Pitch Shift{VOZ 1=.5;FINO=.58;VOLUME 1=.4}", "-Parametric EQ" }}, 120.0f, 0, 0.389f },
+    { "RICH SHIMMER", Ex4Wiring::Serial1, "", {{ "Stereo Chorus{PROFUND.=.6;TIPO=#2}", "Delay{MODO=#6;TEMPO=.68;REPETIÇÕES=.5;VOLUME=.6}", "-Parametric EQ", "-Parametric EQ" }}, 120.0f, 0, 0.441f },
+    { "SLICER RIFF", Ex4Wiring::Serial1, "", {{ "Slicer{PADRÃO=#6;ANDAMENTO=#1;DURAÇÃO=.45}", "Reverb{VOLUME=.35}", "-Parametric EQ", "-Parametric EQ" }}, 120.0f, 0, 0.613f },
+    { "SPIRAL FUZZ", Ex4Wiring::Parallel1, "bABz", {{ "Oct Fuzz{DRIVE=.7}", "Octave{OITAVA 2=.2;OITAVA 1=.5}", "Classic Vibe{VELOC.=.45;PROFUND.=.75}", "Script Phaser{VELOC.=.3}" }}, 120.0f, 0, 0.589f },
+    { "DEFRET ECHO", Ex4Wiring::Serial1, "", {{ "Defretter", "Slow Gear{SUBIDA=.25}", "Chorus{PROFUND.=.4}", "Tape Echo{TEMPO=.6}" }}, 120.0f, 0, 0.446f },
+    { "TRIO LEAD", Ex4Wiring::Serial1, "", {{ "Lead DS{DRIVE=.6}", "Harmonist{VOZ 1=.5714286;VOZ 2=.6428571;VOLUME 2=.5}", "-Parametric EQ", "-Parametric EQ" }}, 120.0f, 0, 0.487f },
+    { "MEGA JET FLANGER", Ex4Wiring::Serial1, "", {{ "Classic Vibe{VELOC.=.25}", "Flanger{MODO=#1;VELOC.=.1;PROFUND.=.9;RESSON.=.8}", "-Parametric EQ", "-Parametric EQ" }}, 120.0f, 0, 0.435f },
+    { "ROTOR-RIZED", Ex4Wiring::Serial1, "", {{ "Overdrive{DRIVE=.3}", "Rotary{GIRO=#1}", "Reverb{VOLUME=.35}", "Boss Comp{SUSTENT.=.35}" }}, 120.0f, 0, 0.402f },
+    { "DOUBLE FILTER", Ex4Wiring::Serial1, "", {{ "Humanizer", "Auto Wah{VELOC.=.25}", "-Parametric EQ", "-Parametric EQ" }}, 120.0f, 0, 0.507f },
+    { "CHOFIELD", Ex4Wiring::Serial1, "", {{ "Chorus{VELOC.=.35;PROFUND.=.55}", "Rat{DRIVE=.3;TOM=.4}", "Parametric EQ{MÉDIOS=.6;AGUDOS=.45}", "-Parametric EQ" }}, 120.0f, 0, 0.467f },
+    { "DEEP AMBIENT", Ex4Wiring::Serial1, "", {{ "Reverb{MODO=#1;TEMPO=.95;VOLUME=.7}", "Delay{TEMPO=.75;REPETIÇÕES=.6;VOLUME=.5}", "-Parametric EQ", "-Parametric EQ" }}, 120.0f, 0, 0.420f },
+    { "CHO+MOD DLY", Ex4Wiring::Serial1, "", {{ "Chorus{PROFUND.=.5}", "Delay{MODO=#7;TEMPO=.63;VOLUME=.5}", "-Parametric EQ", "-Parametric EQ" }}, 120.0f, 0, 0.517f },
+    { "SYNC AW+PH+DD", Ex4Wiring::Serial1, "", {{ "Auto Wah{NOTA=#4}", "Phaser{NOTA=#1}", "Delay{NOTA=#5}", "Reverb{VOLUME=.3}" }}, 120.0f, 0, 0.450f },
+    { "TOUCH FUNK", Ex4Wiring::Serial1, "", {{ "Clean Boost{DRIVE=.45}", "Touch Wah{SENSIB.=.65}", "D-Comp", "Reverb{MODO=#0;VOLUME=.25}" }}, 120.0f, 0, 0.465f },
+    { "8 bit LEAD", Ex4Wiring::Serial1, "", {{ "60s Fuzz{DRIVE=1;TOM=.7}", "Pitch Shift{VOZ 1=.75;VOLUME 1=.5;DIRETO=.5}", "Graphic EQ{63 Hz=.3;125 Hz=.35;8 kHz=.4;16 kHz=.3}", "Analog Delay{TEMPO=.35}" }}, 120.0f, 0, 0.461f },
+    { "MELODY SMOOTH", Ex4Wiring::Serial1, "", {{ "Warm OD{DRIVE=.4;TOM=.4}", "Acoustic Resonance{RESSON.=.4}", "Stereo Comp", "Reverb{MODO=#1;VOLUME=.45}" }}, 120.0f, 0, 0.454f },
+    { "RING TALK", Ex4Wiring::Parallel1, "bABz", {{ "Tremolo{VELOC.=.5}", "Ring Mod{EFEITO=.7;DIRETO=.2}", "Vibrato{PROFUND.=.5}", "Reverb{VOLUME=.45}" }}, 120.0f, 0, 0.608f },
+    { "BUBBLE TONE", Ex4Wiring::Parallel1, "bABz", {{ "Clean Boost{DRIVE=.35}", "Rotary{GIRO=#1}", "Chorus{VELOC.=.8;PROFUND.=.6}", "-Parametric EQ" }}, 120.0f, 0, 0.591f },
+    { "SPACY S-BEND", Ex4Wiring::Serial1, "", {{ "S-Bend{ALCANCE=#4;SUBIDA=.6;DESCIDA=.6}", "Vibrato{PROFUND.=.25}", "Fat DS", "Delay{TEMPO=.7;VOLUME=.55}" }}, 120.0f, 0, 0.457f },
+    { "REVERSE S-BEND", Ex4Wiring::Parallel1, "bABz", {{ "Lead DS{DRIVE=.6}", "S-Bend{ALCANCE=#1;SUBIDA=.7}", "S-Bend{ALCANCE=#4;SUBIDA=.7}", "Flanger{VELOC.=.2}" }}, 120.0f, 0, 0.480f },
+    { "SPEED DOWN", Ex4Wiring::Serial1, "", {{ "Slicer{PADRÃO=#10;ANDAMENTO=#1}", "S-Bend{ALCANCE=#0;SUBIDA=.9}", "Fat DS", "Clean Boost{DRIVE=.35}" }}, 110.0f, 0, 0.726f },
+    { "S2 DS & DIRECT", Ex4Wiring::Serial2, "ABzz", {{ "Dist{DISTORÇÃO=.55}", "Analog Delay", "-Parametric EQ", "-Parametric EQ" }}, 120.0f, 0, 0.491f },
+    { "P2 LEAD & CHORUS", Ex4Wiring::Parallel2, "bAAB", {{ "Parametric EQ{MÉDIOS=.56}", "Lead DS{DRIVE=.55}", "Delay{TEMPO=.64}", "Chorus{PROFUND.=.6}" }}, 120.0f, 0, 0.515f },
+    { "P3 AC SET", Ex4Wiring::Parallel3, "ABzz", {{ "Acoustic Sim", "Acoustic Resonance", "Tremolo{PROFUND.=.25}", "Reverb{MODO=#1;VOLUME=.45}" }}, 120.0f, 0, 0.520f },
+    { "[Ba]ROCK BASIC", Ex4Wiring::Parallel1, "AABz", {{ "X-Bass OD", "Parametric EQ{MÉDIOS=.58}", "Parametric EQ{GRAVES=.58;AGUDOS=.4}", "X-Bass Comp" }}, 120.0f, 0, 0.671f },
+    { "[Ba]SLAP BASS", Ex4Wiring::Serial1, "", {{ "X-Bass Comp{TAXA=.55}", "Graphic EQ{63 Hz=.6;500 Hz=.38;4 kHz=.62;8 kHz=.6}", "-Parametric EQ", "-Parametric EQ" }}, 120.0f, 0, 0.409f },
+    { "[Ba]PARA DRIVE", Ex4Wiring::Parallel1, "bABz", {{ "X-Bass Comp", "X-Bass OD{DRIVE=.6}", "Parametric EQ{GRAVES=.6;AGUDOS=.4}", "Bass OD{DRIVE=.25}" }}, 120.0f, 0, 0.771f },
+    { "[Ba]HM PICK", Ex4Wiring::Parallel1, "bABz", {{ "X-Bass Comp", "Bass MT{DRIVE=.6}", "Graphic EQ{63 Hz=.62;125 Hz=.58;2 kHz=.4}", "-Boss Comp" }}, 120.0f, 0, 0.734f },
+    { "[Ba]OC DRIVE", Ex4Wiring::Serial1, "", {{ "X-Bass Comp", "Bass Octave", "X-Bass OD{DRIVE=.5}", "Parametric EQ{GRAVES=.55}" }}, 120.0f, 0, 0.615f },
+    { "[Ba]FOREST", Ex4Wiring::Serial1, "", {{ "Reverb{MODO=#4;TEMPO=.85;VOLUME=.6}", "Analog Delay{TEMPO=.6}", "-Parametric EQ", "-Parametric EQ" }}, 120.0f, 0, 0.470f },
+    { "[Ba]FL DRIVE", Ex4Wiring::Serial1, "", {{ "X-Bass OD", "Bass Flanger", "Delay{MODO=#6;VOLUME=.35}", "-Parametric EQ" }}, 120.0f, 0, 0.491f },
+    { "[Ba]PH+REV", Ex4Wiring::Serial1, "", {{ "Bass Phaser", "Reverb{VOLUME=.35}", "-Parametric EQ", "-Parametric EQ" }}, 120.0f, 0, 0.463f },
+    { "[Ba]CHO DRIVE", Ex4Wiring::Parallel1, "AABz", {{ "Bass OD{DRIVE=.5}", "Graphic EQ{63 Hz=.4;1 kHz=.58}", "X-Bass OD{DRIVE=.2;MISTURA=.3}", "Chorus{PROFUND.=.35}" }}, 120.0f, 0, 0.893f },
+    { "[Ba]W ECHO", Ex4Wiring::Parallel1, "bABz", {{ "Parametric EQ{GRAVES=.46}", "Tape Echo{TEMPO=.35;REVERB=0}", "Tape Echo{TEMPO=.65;REVERB=0}", "Reverb{VOLUME=.3}" }}, 120.0f, 0, 0.483f },
+    { "[Ba]N.W. FLANGER", Ex4Wiring::Serial1, "", {{ "Bass Flanger{VELOC.=.25;RESSON.=.55}", "Parametric EQ{AGUDOS=.6}", "Graphic EQ{250 Hz=.44;4 kHz=.58}", "Reverb{VOLUME=.3}" }}, 120.0f, 0, 0.394f },
+    { "[Ba]MOTO TOWN", Ex4Wiring::Serial1, "", {{ "Bass DI{DRIVE=.35;TOM=.3}", "Parametric EQ{GRAVES=.6;AGUDOS=.3}", "-Parametric EQ", "-Parametric EQ" }}, 120.0f, 0, 0.589f },
+    { "[Ba]MYSTERY", Ex4Wiring::Serial1, "", {{ "Ring Mod{EFEITO=.4;DIRETO=.6}", "Delay{MODO=#6;TEMPO=.66}", "-Parametric EQ", "-Parametric EQ" }}, 120.0f, 0, 0.450f },
+    { "[Ba]Lo-Fi", Ex4Wiring::Serial1, "", {{ "Bass DI{DRIVE=.6;TOM=.3}", "Tape Echo{TEMPO=.3;OSCILAÇÃO=.8}", "Parametric EQ{GRAVES=.42;AGUDOS=.3}", "-Parametric EQ" }}, 120.0f, 0, 0.578f },
+    { "[Ba]OCTAVER", Ex4Wiring::Serial1, "", {{ "X-Bass Comp", "Bass Octave{OITAVA 1=.8;DIRETO=.4}", "Parametric EQ{GRAVES=.55}", "-Parametric EQ" }}, 120.0f, 0, 0.685f },
+    { "[Ba]REGGAE", Ex4Wiring::Serial1, "", {{ "Bass DI{DRIVE=.2;TOM=.25}", "Parametric EQ{GRAVES=.66;AGUDOS=.28}", "Graphic EQ{2 kHz=.35;4 kHz=.3}", "-Parametric EQ" }}, 120.0f, 0, 0.715f },
+    { "[Ba]PICCOLO", Ex4Wiring::Serial1, "", {{ "X-Bass Comp", "S-Bend{ALCANCE=#3;SUBIDA=0}", "Bass OD{DRIVE=.35}", "Reverb{VOLUME=.35}" }}, 120.0f, 0, 0.598f },
+    { "[Ba]CTB.", Ex4Wiring::Parallel1, "bABz", {{ "Acoustic Bass", "Parametric EQ{GRAVES=.6}", "Bass Defretter", "Parametric EQ{AGUDOS=.42}" }}, 120.0f, 0, 0.602f },
+    { "[Ba]FUNK-TRON", Ex4Wiring::Serial1, "", {{ "Bass Touch Wah{SENSIB.=.6;RESSON.=.6}", "Parametric EQ{GRAVES=.56}", "-Parametric EQ", "-Parametric EQ" }}, 120.0f, 0, 0.561f },
+    { "[Ba]FRETLESS", Ex4Wiring::Serial1, "", {{ "Bass Defretter", "Parametric EQ{MÉDIOS=.56}", "Reverb{VOLUME=.3}", "-Parametric EQ" }}, 120.0f, 0, 0.485f },
+    { "[Ba]FUZZ+PHASER", Ex4Wiring::Parallel1, "AABB", {{ "Bass Fuzz{DRIVE=.65}", "Bass Phaser", "Parametric EQ{GRAVES=.62}", "Parametric EQ{AGUDOS=.35}" }}, 120.0f, 0, 0.643f },
+    { "[Ba]S2 REC SET", Ex4Wiring::Serial2, "ABzz", {{ "Bass Driver DI", "Graphic EQ{63 Hz=.56;4 kHz=.55}", "-Parametric EQ", "-Parametric EQ" }}, 120.0f, 0, 0.509f },
+    { "[Ba]P2 W AMP", Ex4Wiring::Parallel2, "bAAB", {{ "X-Bass Comp", "Graphic EQ{63 Hz=.6;2 kHz=.4}", "Bass OD{DRIVE=.4}", "Reverb{VOLUME=.3}" }}, 120.0f, 0, 0.552f },
+    { "[Ba]P3 W BASS", Ex4Wiring::Parallel3, "ABzz", {{ "Parametric EQ{GRAVES=.58}", "Graphic EQ{2 kHz=.58}", "Graphic EQ", "-Boss Comp" }}, 120.0f, 0, 0.476f },
+}};
+
+} // namespace BossBD2Sim::Presets

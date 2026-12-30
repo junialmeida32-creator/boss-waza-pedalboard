@@ -27,6 +27,7 @@
 #include "Presets/PresetManager.h"
 #include "UI/LevelMeter.h"
 #include "Presets/LoopMemories.h"
+#include "Presets/Ex4Memories.h"
 
 #include <cmath>
 #include <cstdint>
@@ -4541,6 +4542,7 @@ static bool testEffectsExpander()
         auto ex = createExtraPedal(PedalID::EX4);
         for (int b = 0; b < kNumFxBlocks; ++b)
             ex->setParam(param(b, 0), 0.0f);
+        ex->setParam(ex4p::MemLevel, 0.5f); // 0 dB: the pedal starts with the volume of its first memory
         ex->setBypassed(false);
         ex->prepare(rate, size, channels);
         return ex;
@@ -4561,7 +4563,7 @@ static bool testEffectsExpander()
 
     // All blocks off: the untouched sound, in every structure.
     const auto in = sineBuffer(220.0, 0.25f, 0.4);
-    for (int structure = 0; structure < 4; ++structure)
+    for (int structure = 0; structure < 5; ++structure)
     {
         auto ex = make(kSampleRate, 256, 2);
         ex->setParam(1, static_cast<float>(structure));
@@ -4601,6 +4603,71 @@ static bool testEffectsExpander()
         }
     }
 
+    // The effects that follow the note land where they should.
+    {
+        auto pitchOf = [&](const char* effect, std::initializer_list<std::pair<int, float>> knobs, double hz, float key)
+        {
+            auto ex = make(kSampleRate, 256, 2);
+            ex->setParam(param(0, 0), 1.0f);
+            load(*ex, 0, hosts.indexOf(effect));
+            for (const auto& [k, v] : knobs)
+                ex->setParam(param(0, 2 + k), v);
+            ex->setParam(ex4p::Key, key);
+            const auto out = runExtra(*ex, sineBuffer(hz, 0.25f, 1.2));
+            int crossings = 0;
+            const int from = out.getNumSamples() / 2;
+            for (int i = from; i < out.getNumSamples(); ++i)
+                crossings += out.getSample(0, i - 1) < 0.0f && out.getSample(0, i) >= 0.0f ? 1 : 0;
+            return crossings * kSampleRate / (out.getNumSamples() - from);
+        };
+        struct Case { const char* effect; std::initializer_list<std::pair<int, float>> knobs; double hz; float key; double expected; };
+        const Case cases[] = {
+            { "Harmonist", { { 2, 0.0f } }, 220.0, 0.0f, 261.63 },                  // A in C: a third above is C
+            { "Harmonist", { { 2, 0.0f } }, 220.0, 9.0f, 277.18 },                  // A in A: a third above is C sharp
+            { "Harmonist", { { 2, 0.0f }, { 0, 0.25f } }, 261.63, 0.0f, 130.81 },   // an octave below
+            { "S-Bend", { { 0, 1.0f }, { 3, 0.0f } }, 220.0, 0.0f, 440.0 },
+            { "Pedal Bend", { { 0, 1.0f } }, 220.0, 0.0f, 440.0 },
+            { "Heavy Octave", { { 1, 0.0f }, { 2, 0.0f } }, 220.0, 0.0f, 110.0 },
+            { "Guitar Synth", { { 1, 0.0f }, { 6, 0.0f } }, 196.0, 0.0f, 196.0 }
+        };
+        for (const auto& c : cases)
+            if (const double got = pitchOf(c.effect, c.knobs, c.hz, c.key); std::abs(got / c.expected - 1.0) > 0.025)
+                return fail(juce::String(c.effect) + " plays " + juce::String(got) + " Hz instead of " + juce::String(c.expected));
+    }
+
+    // Order, lanes and the two-amplifier structures.
+    {
+        for (int i = 0; i < 24; ++i)
+            if (ex4OrderIndex(ex4Order(i)) != i)
+                return fail("block orders");
+        auto ex = make(kSampleRate, 256, 2);
+        ex->setParam(ex4p::Structure, static_cast<float>(Ex4Wiring::Parallel2));
+        ex->setParam(param(2, 0), 1.0f); // block 3 plays in lane B, which goes to the right
+        load(*ex, 2, hosts.indexOf("Graphic EQ"));
+        ex->setParam(param(2, 2 + 10), 1.0f);
+        const auto out = runExtra(*ex, in);
+        const float left = out.getRMSLevel(0, 9600, 9000), right = out.getRMSLevel(1, 9600, 9000);
+        if (left < 0.1f || right < 5.0f * left)
+            return fail("lanes A and B do not reach left and right");
+
+        // A note of the tempo sets the delay: a quarter at 120 BPM comes back after half a second.
+        auto echo = make(kSampleRate, 256, 2);
+        echo->setParam(param(0, 0), 1.0f);
+        load(*echo, 0, hosts.indexOf("Giga Delay"));
+        echo->setParam(param(0, 2 + 5), 4.0f / 9.0f);
+        juce::AudioBuffer<float> click(2, 48000);
+        click.clear();
+        click.setSample(0, 9600, 0.5f);
+        click.setSample(1, 9600, 0.5f);
+        const auto back = runExtra(*echo, click);
+        int at = 0;
+        for (int i = 12000; i < 48000; ++i)
+            if (std::abs(back.getSample(0, i)) > std::abs(back.getSample(0, at)) || at == 0)
+                at = i;
+        if (std::abs(at - 9600 - 24000) > 200)
+            return fail("quarter-note echo after " + juce::String(at - 9600) + " samples");
+    }
+
     // Changing effect or structure while a note rings must not click: compare the largest
     // sample-to-sample step with that of the same note through the pedal at rest.
     {
@@ -4632,7 +4699,7 @@ static bool testEffectsExpander()
             return fail("a change of effect clicks (step " + juce::String(step, 4) + ")");
     }
 
-    std::cout << "[PASS] EX-4 (" << kNumFxTypes << " effects at 44.1/48/96 kHz, four structures, changes while playing)\n";
+    std::cout << "[PASS] EX-4 (" << kNumFxTypes << " effects at 44.1/48/96 kHz, five structures, changes while playing)\n";
     return true;
 }
 
@@ -4712,6 +4779,114 @@ static bool testSecondWave()
 }
 
 // The loop station's 99 memories: written, read back, renamed, erased, at another rate, and in a session.
+static bool testEx4Memories()
+{
+    using namespace BossBD2Sim;
+    using Memories = Presets::Ex4Memories;
+    const auto fail = [](const std::string& what) { std::cerr << "[FAIL] Ex4Memories: " << what << "\n"; return false; };
+
+    const juce::File dir = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("Ex4Test_" + juce::Uuid().toString());
+    struct Cleanup { juce::File d; ~Cleanup() { d.deleteRecursively(); } } cleanup { dir };
+    DummyAPVTSProcessor proc;
+    auto& apvts = proc.apvts;
+    Memories mem(apvts, dir);
+
+    // Every factory memory names effects and knobs that exist, and fits the ranges.
+    for (int i = 0; i < Memories::kNumUser; ++i)
+    {
+        const auto& m = Presets::kEx4Factory[static_cast<std::size_t>(i)];
+        const auto name = mem.getName(Memories::kNumUser + i).toStdString();
+        if (name.empty() || mem.getName(Memories::kNumUser + i).length() > Memories::kNameLength)
+            return fail("bad name in memory " + std::to_string(i + 1));
+        for (const char* block : m.blocks)
+        {
+            const auto text = juce::String::fromUTF8(block).trimCharactersAtStart("-");
+            const int type  = Memories::typeCalled(text.upToFirstOccurrenceOf("{", false, false));
+            if (type < 0)
+                return fail(name + " names an unknown effect: " + block);
+            for (const auto& item : juce::StringArray::fromTokens(text.fromFirstOccurrenceOf("{", false, false).upToLastOccurrenceOf("}", false, false), ";", ""))
+                if (Memories::knobCalled(kFxTypes[static_cast<std::size_t>(type)], item.upToFirstOccurrenceOf("=", false, false)) < 0)
+                    return fail(name + " names an unknown knob: " + item.toStdString());
+        }
+        for (const auto& [id, v] : Memories::factoryValues(i))
+            if (const auto r = apvts.getParameterRange(id); v < r.start || v > r.end)
+                return fail(name + " is out of range in " + id.toStdString());
+        mem.select(Memories::kNumUser + i);
+        if (mem.isEdited())
+            return fail(name + " does not read back");
+    }
+
+    // Writing, coming back, reopening and initialising.
+    auto* knob = apvts.getParameter("ex4_b1_p1");
+    mem.select(4);
+    const float before = knob->getValue();
+    knob->setValueNotifyingHost(before > 0.5f ? 0.1f : 0.9f);
+    const float mine = knob->getValue();
+    if (!mem.isEdited() || !mem.write(17, "MEU SOM") || mem.isEdited() || mem.getCurrent() != 17)
+        return fail("writing a memory");
+    if (mem.write(Memories::kNumUser, "X"))
+        return fail("a factory memory was overwritten");
+    mem.select(4);
+    if (std::abs(knob->getValue() - before) > 1.0e-3f)
+        return fail("the memory read before changed");
+    Memories again(apvts, dir);
+    again.select(17);
+    if (again.getName(17) != "MEU SOM" || std::abs(knob->getValue() - mine) > 1.0e-3f)
+        return fail("the written memory was not found again");
+    again.initialise(17);
+    if (again.getName(17) != again.getName(Memories::kNumUser + 17) || again.valuesOf(17) != Memories::factoryValues(17))
+        return fail("initialising");
+
+    // A damaged file gives the factory's sound, never values out of range.
+    dir.getChildFile("U002.json").replaceWithText("{ \"name\": \"Z\", \"ex4_b1_type\": 99999, \"ex4_bpm\": -5 }");
+    dir.getChildFile("U003.json").replaceWithText("{ broken");
+    for (const auto& [id, v] : again.valuesOf(1))
+        if (const auto r = apvts.getParameterRange(id); v < r.start || v > r.end)
+            return fail("a damaged file went out of range in " + id.toStdString());
+    if (again.valuesOf(2) != Memories::factoryValues(2))
+        return fail("a broken file");
+
+    // Presets of the first J-EX: "1 (2 / 3) 4" is now a PARALLEL 1 with its lanes.
+    Presets::PresetManager pm(apvts, dir);
+    if (!pm.saveUserPreset("antigo"))
+        return fail("saving a preset");
+    juce::File saved;
+    for (const auto& f : dir.findChildFiles(juce::File::findFiles, true, "*"))
+        if (f.getFileName().containsIgnoreCase("antigo"))
+            saved = f;
+    if (const auto xml = juce::parseXML(saved))
+    {
+        std::function<void(juce::XmlElement&)> walk = [&](juce::XmlElement& e)
+        {
+            for (auto* c = e.getFirstChildElement(); c != nullptr;)
+            {
+                auto* next = c->getNextElement();
+                const auto id = c->getStringAttribute("id");
+                if (id == "ex4_order" || id.endsWith("_lane"))
+                    e.removeChildElement(c, true);
+                else
+                {
+                    if (id == "ex4_structure")
+                        c->setAttribute("value", 2.0);
+                    walk(*c);
+                }
+                c = next;
+            }
+        };
+        walk(*xml);
+        xml->writeTo(saved);
+    }
+    else
+        return fail("the saved preset is not there");
+    const auto value = [&](const char* id) { return juce::roundToInt(apvts.getRawParameterValue(id)->load()); };
+    if (!pm.loadPresetFromFile(saved) || value("ex4_structure") != 1 || value("ex4_b1_lane") != 0
+        || value("ex4_b2_lane") != 1 || value("ex4_b3_lane") != 2 || value("ex4_b4_lane") != 3)
+        return fail("an old preset lost its structure");
+
+    std::cout << "[PASS] Ex4Memories (128 factory memories, writing, damaged files, old presets)\n";
+    return true;
+}
+
 static bool testLoopMemories()
 {
     using BossBD2Sim::DSP::BossRC5;
@@ -5517,6 +5692,7 @@ int main()
     allPassed &= testSecondWave();
     allPassed &= testLooper();
     allPassed &= testLoopMemories();
+    allPassed &= testEx4Memories();
     allPassed &= (testNamSampleRateConversion() == 1);
 
     return allPassed ? 0 : 1;
