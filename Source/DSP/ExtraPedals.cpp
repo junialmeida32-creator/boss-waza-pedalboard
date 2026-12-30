@@ -69,7 +69,7 @@ void ExtraPedal::process(juce::AudioBuffer<float>& buffer)
     for (int pos = 0; pos < total; pos += kStep)
     {
         const int n = std::min(kStep, total - pos);
-        for (std::size_t i = 0; i < smooth.size(); ++i)
+        for (std::size_t i = 0; i < used; ++i)
         {
             smooth[i] += (target[i] - smooth[i]) * smoothCoeff;
             if (std::abs(target[i] - smooth[i]) < 1.0e-5f)

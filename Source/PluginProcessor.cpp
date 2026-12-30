@@ -940,6 +940,13 @@ void BossBD2SimAudioProcessor::processChunk(juce::AudioBuffer<float>& buffer)
         const auto& ps = extraParams[e];
         for (std::size_t i = 0; i < ps.values.size() && ps.values[i] != nullptr; ++i)
             pedal->setParam(static_cast<int>(i), ps.values[i]->load(std::memory_order_relaxed));
+        if (id == BossBD2Sim::PedalID::EX4)
+        {
+            pedal->setParam(BossBD2Sim::ex4p::Serial, ex4Memories.getSerial());
+            pedal->setParam(BossBD2Sim::ex4p::Cut, ex4Memories.getCut());
+            pedal->setParam(BossBD2Sim::ex4p::Pdl1, ex4Memories.getFoot(0));
+            pedal->setParam(BossBD2Sim::ex4p::Pdl2, ex4Memories.getFoot(1));
+        }
         pedal->setBypassed(ps.bypass->load(std::memory_order_relaxed) >= 0.5f);
         pedal->setMounted(id == viewedId || std::find(slots.begin(), slots.end(), id) != slots.end());
     }

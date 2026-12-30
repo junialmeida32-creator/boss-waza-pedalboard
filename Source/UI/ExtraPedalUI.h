@@ -177,7 +177,7 @@ class ExtraPedalView final : public juce::Component
 public:
     using APVTS = juce::AudioProcessorValueTreeState;
 
-    ExtraPedalView(APVTS& state, const ExtraPedalSpec& s, juce::LookAndFeel& lnf, DSP::BossRC5& rc, Presets::LoopMemories& memories, Presets::Ex4Memories& ex4Memories,
+    ExtraPedalView(APVTS& state, const ExtraPedalSpec& s, juce::LookAndFeel& lnf, DSP::BossRC5& rc, Presets::LoopMemories& memories, Presets::Ex4Memories& ex4Memories, Presets::Ex4Pedals& ex4Pedals,
                    const std::function<void(juce::Component&, const juce::String&)>& tag,
                    const std::function<void(juce::Slider&, double)>& configureKnob)
         : spec(s), apvts(state), looper(rc)
@@ -249,7 +249,7 @@ public:
         }
         if (spec.shape == ExtraBody::Multi)
         {
-            ex4 = std::make_unique<Ex4Controller>(apvts, ex4Memories);
+            ex4 = std::make_unique<Ex4Controller>(apvts, ex4Memories, ex4Pedals);
             ex4->onAskName = [this](const juce::String& now, std::function<void(const juce::String&)> then) { askName(now, std::move(then)); };
             ex4->refresh();
             ex4Panel = std::make_unique<Ex4Panel>(*ex4, Ex4Panel::Place::Pedal);

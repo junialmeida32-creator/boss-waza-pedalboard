@@ -159,11 +159,26 @@ public:
     }
     [[nodiscard]] juce::String knobText(int block, int k, float v) const { return knobText(knob(block, k), v); }
 
+    /** The parameter an ASSIGN link moves, for its own settings ("ex4_as3_min"); empty when it calls a function. */
+    [[nodiscard]] juce::String assignTarget(const juce::String& id) const
+    {
+        if (!id.startsWith("ex4_as"))
+            return {};
+        const int t = juce::roundToInt(value(id.substring(0, 7) + "_target")) - kEx4FirstParamTarget;
+        return t >= 0 && t < ex4p::FirstAssign ? juce::String(getExtraPedalSpec(PedalID::EX4)->params[static_cast<std::size_t>(t)].id) : juce::String();
+    }
+    [[nodiscard]] static bool isAssignEnd(const juce::String& id) { return id.startsWith("ex4_as") && (id.endsWith("_min") || id.endsWith("_max")); }
+
     /** Any of the pedal's parameters, as its screen writes it. */
     [[nodiscard]] juce::String valueText(const juce::String& id, float v) const
     {
         if (const auto ref = Ex4Ref::of(id); ref.knob >= 0)
             return knobText(ref.block, ref.knob, v);
+        if (isAssignEnd(id)) // reads as the setting it belongs to
+        {
+            const auto to = assignTarget(id);
+            return to.isEmpty() ? juce::String("-") : valueText(to, apvts.getParameter(to)->convertFrom0to1(v));
+        }
         if (auto* c = dynamic_cast<juce::AudioParameterChoice*>(apvts.getParameter(id)))
             return ptbr::choiceFor(id, c->choices[juce::jlimit(0, c->choices.size() - 1, juce::roundToInt(v))]);
         const auto x = static_cast<double>(v);
@@ -182,7 +197,15 @@ public:
             const int b = juce::roundToInt(v * 100.0f);
             return "A" + juce::String(100 - b) + " B" + juce::String(b);
         }
-        if (id == "ex4_ns_threshold")
+        if (id == "ex4_int_time")
+            return juce::String(0.1 * std::pow(100.0, x), 1).replaceCharacter('.', ',') + " s";
+        if (id == "ex4_wave_rate")
+            return juce::String(0.05 * std::pow(200.0, x), x < 0.5 ? 2 : 1).replaceCharacter('.', ',') + " Hz";
+        if (id == "ex4_in_gain")
+            return (v > 0.5f ? "+" : "") + juce::String(-10.0 + 20.0 * x, 1).replaceCharacter('.', ',') + " dB";
+        if (id == "ex4_sr_adjust" && v < 0.005f)
+            return "desligado";
+        if (id == "ex4_ns_threshold" || id == "ex4_ns2_threshold")
             return juce::String(juce::roundToInt(-75.0f + 50.0f * v)) + " dB";
         return juce::String(juce::roundToInt(v * 100.0f));
     }
@@ -196,6 +219,8 @@ public:
             const juce::String unit(q.unit != nullptr ? q.unit : "");
             return q.choices != nullptr ? optionsOf(q).size() : unit == "ST" || unit == "deg" ? juce::roundToInt(q.hi - q.lo) + 1 : 0;
         }
+        if (isAssignEnd(id))
+            return assignTarget(id).isEmpty() ? 0 : positions(assignTarget(id));
         if (auto* c = dynamic_cast<juce::AudioParameterChoice*>(apvts.getParameter(id)))
             return c->choices.size();
         return 0;
@@ -303,6 +328,8 @@ public:
             set(ex4Param(b, "lane"), static_cast<float>(lanes[static_cast<std::size_t>(b)]));
         set("ex4_ns_place", 0.0f);
         set("ex4_fv_place", 5.0f);
+        set("ex4_ns2_place", 8.0f);
+        set("ex4_sr_place", 5.0f);
     }
 
     APVTS& apvts;

@@ -16,6 +16,27 @@ namespace BossBD2Sim::DSP
  * parameter values by index, smoothing in 32-sample steps, and the 8 ms click-free bypass.
  * An engine only implements update() (coefficients from the smoothed values) and render().
  */
+class ExtraPedal;
+
+/** A pedal with a send and a return: another one of the board plays inside it. */
+class SendReturnHost
+{
+public:
+    using Fn = void (*)(void* context, juce::AudioBuffer<float>& audio);
+    virtual ~SendReturnHost() = default;
+    /** The next pedal of the board belongs to the loop, even while this pedal is off (it is plugged into it). */
+    [[nodiscard]] virtual bool ownsNextPedal() const noexcept = 0;
+    void setLoop(Fn f, void* c) noexcept
+    {
+        loop    = f;
+        context = c;
+    }
+
+protected:
+    Fn loop       = nullptr;
+    void* context = nullptr;
+};
+
 class ExtraPedal : public IPedalEffect
 {
 public:
@@ -27,7 +48,10 @@ public:
     void setParam(int index, float plainValue) noexcept
     {
         if (index >= 0 && index < kMaxExtraParams)
+        {
             target[static_cast<std::size_t>(index)] = plainValue;
+            used = std::max(used, static_cast<std::size_t>(index) + 1);
+        }
     }
     virtual void setBypassed(bool shouldBypass) noexcept
     {
@@ -65,6 +89,7 @@ protected:
     int channels = 2;
     std::array<float, kMaxExtraParams> target {};
     std::array<float, kMaxExtraParams> smooth {};
+    std::size_t used = 0; // parameters ever set: only those need smoothing
     bool bypassed = true;
 
 private:

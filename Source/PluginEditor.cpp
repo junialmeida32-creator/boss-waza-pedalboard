@@ -3562,7 +3562,7 @@ BossBD2AudioProcessorEditor::BossBD2AudioProcessorEditor(BossBD2SimAudioProcesso
     for (std::size_t i = 0; i < extraViews.size(); ++i)
     {
         extraViews[i] = std::make_unique<BossBD2Sim::UI::ExtraPedalView>(
-            audioProcessor.getAPVTS(), BossBD2Sim::kExtraPedals[i], lookAndFeel, audioProcessor.getLooper(), audioProcessor.getLoopMemories(), audioProcessor.getEx4Memories(),
+            audioProcessor.getAPVTS(), BossBD2Sim::kExtraPedals[i], lookAndFeel, audioProcessor.getLooper(), audioProcessor.getLoopMemories(), audioProcessor.getEx4Memories(), audioProcessor.getEx4Pedals(),
             [this](juce::Component& c, const juce::String& id) { tagControl(c, id); },
             [this](juce::Slider& s, double def) { configureKnob(s, def); });
         addChildComponent(*extraViews[i]);
