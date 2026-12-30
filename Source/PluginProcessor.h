@@ -24,6 +24,8 @@
 #include "DSP/OutputLimiter.h"
 #include "DSP/ExtraPedalSpecs.h"
 #include "DSP/PedalID.h"
+#include "Presets/Ex4Memories.h"
+#include "Presets/Ex4Pedals.h"
 #include "Presets/LoopMemories.h"
 #include "Presets/PresetManager.h"
 
@@ -178,6 +180,8 @@ public:
     bool loadUserCabIR(const juce::File& file);
     [[nodiscard]] BossBD2Sim::DSP::BossRC5& getLooper() noexcept { return modularBoard.getLooper(); }
     [[nodiscard]] BossBD2Sim::Presets::LoopMemories& getLoopMemories() noexcept { return loopMemories; }
+    [[nodiscard]] BossBD2Sim::Presets::Ex4Memories& getEx4Memories() noexcept { return ex4Memories; }
+    [[nodiscard]] BossBD2Sim::Presets::Ex4Pedals& getEx4Pedals() noexcept { return ex4Pedals; }
     [[nodiscard]] juce::String getUserCabIRName() const { return modularBoard.getUserIRName(); }
 
     /** Message thread: loads a .nam neural capture file into the NAM stage. */
@@ -194,6 +198,8 @@ private:
     BossBD2Sim::Presets::PresetManager presetManager;
     BossBD2Sim::DSP::ModularPedalboard modularBoard;
     BossBD2Sim::Presets::LoopMemories loopMemories;
+    BossBD2Sim::Presets::Ex4Memories ex4Memories;
+    BossBD2Sim::Presets::Ex4Pedals ex4Pedals { apvts, ex4Memories };
     BossBD2Sim::DSP::BossTU3w* tu3wPedal = nullptr;
     BossBD2Sim::DSP::BossXS1*  xs1Pedal  = nullptr;
     BossBD2Sim::DSP::BossCP1X* cp1xPedal = nullptr;

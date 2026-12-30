@@ -130,6 +130,8 @@ private:
 
     std::array<ExtraPedal*, kNumExtraPedals> extraPedals {}; // same order as kExtraPedals
     BossRC5* looper = nullptr;
+    SendReturnHost* sendReturn = nullptr; // the EX-4
+    PedalID inLoop = PedalID::Empty;      // the pedal between its send and its return
 
     BossTU3w* tu3wPedal = nullptr;
     BossXS1*  xs1Pedal  = nullptr;

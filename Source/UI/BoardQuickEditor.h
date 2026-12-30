@@ -90,21 +90,23 @@ public:
     [[nodiscard]] bool hasDisplay() const noexcept { return !displayArea.isEmpty(); }
     [[nodiscard]] static bool pedalHasDisplay(BossBD2Sim::PedalID id) noexcept { return !displayRegionFor(id).isEmpty(); }
     // Pedals with a screen use a taller panel so the display can be shown big.
-    [[nodiscard]] bool wantsTallLayout() const noexcept { return pedalHasDisplay(pedal); }
+    [[nodiscard]] bool wantsTallLayout() const noexcept { return pedalHasDisplay(pedal) || ex4Panel != nullptr; }
     [[nodiscard]] juce::Rectangle<int> getDisplayArea() const noexcept { return displayArea; }
     [[nodiscard]] juce::Rectangle<float> getDisplaySource() const noexcept { return regionForCurrent(); }
 
     // Every other pedal is shown as its own faceplate: the editor takes the pedal's colour,
     // with its name printed as on the pedal, the indicator LED, its knobs laid out across the
     // panel (meters and the EQ faders where the pedal has them).
-    [[nodiscard]] bool isFaceMode() const noexcept { return meta != nullptr && !pedalHasDisplay(pedal); }
+    [[nodiscard]] bool isFaceMode() const noexcept { return meta != nullptr && !pedalHasDisplay(pedal) && pedal != BossBD2Sim::PedalID::EX4; }
 
     // Gain-reduction meter value for CP-1X / BC-1X / NS-1X, in the board meter's units.
     std::function<float()> getMeterValue;
+    // The EX-4 brings its own panel: the same display and knobs as the pedal, larger.
+    std::function<Ex4Controller*()> getEx4;
 
     void showPedal(BossBD2Sim::PedalID id)
     {
-        if (id == pedal && !knobs.empty())
+        if (id == pedal && (!knobs.empty() || ex4Panel != nullptr))
             return;
 
         clearControls();
@@ -201,6 +203,11 @@ public:
         buildDisplayButtons();
         refreshPower();
         refreshPx1Labels();
+        if (id == BossBD2Sim::PedalID::EX4 && getEx4)
+        {
+            ex4Panel = std::make_unique<Ex4Panel>(*getEx4(), Ex4Panel::Place::Desk);
+            addAndMakeVisible(*ex4Panel);
+        }
         resized();
         repaint();
     }
@@ -241,7 +248,7 @@ public:
         g.setColour(accent.withAlpha(0.55f));
         g.drawRoundedRectangle(b.reduced(0.5f), 12.0f, 1.2f);
 
-        if (meta == nullptr)
+        if (meta == nullptr || ex4Panel != nullptr)
             return;
 
         g.setColour(accent.brighter(0.4f));
@@ -268,6 +275,8 @@ public:
         // Knob captions and values
         for (const auto& k : knobs)
         {
+            if (k->label.isEmpty())
+                continue;
             const auto r = k->slider.getBounds();
             g.setColour(juce::Colour(0xffc9d2de));
             g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
@@ -298,7 +307,12 @@ public:
     void resized() override
     {
         displayArea = {};
-        if (isFaceMode())
+        if (ex4Panel != nullptr)
+        {
+            layoutRightColumn();
+            ex4Panel->setBounds(0, 0, 782, 234);
+        }
+        else if (isFaceMode())
             layoutFace();
         else
             layoutTall(regionForCurrent());
@@ -920,7 +934,8 @@ private:
             case P::NAM:   return { { "nam_input_db", "ENTRADA" }, { "nam_bass", "GRAVES" }, { "nam_mid", "MÉDIOS" }, { "nam_treble", "AGUDOS" }, { "nam_output_db", "SAÍDA" } };
             case P::RC5:   return { { "rc5_level", "NÍVEL DO LOOP" }, { "rc5_rhythm_level", "NÍVEL DO RITMO" }, { "rc5_tempo", "TEMPO" }, { "rc5_reverb", "REVERB DO RITMO" },
                                     { "rc5_rhythm", "RITMO" }, { "rc5_beat_pattern", "LEVADA" }, { "rc5_kit", "KIT" } };
-            default:       break;
+                case P::EX4:   return {}; // see ex4Panel
+        default:       break;
         }
         std::vector<Spec> specs;
         if (const auto* x = BossBD2Sim::getExtraPedalSpec(id))
@@ -930,7 +945,7 @@ private:
         return specs;
     }
 
-    static juce::String formatValue(const KnobControl& k)
+    juce::String formatValue(const KnobControl& k) const
     {
         if (k.param == nullptr)
             return {};
@@ -942,7 +957,7 @@ private:
             const float db = (v - 0.5f) * 30.0f;
             return (db > 0.05f ? "+" : "") + juce::String(db, 1) + " dB";
         }
-        if (const auto text = extraValueText(k.param->getParameterID(), v); text.isNotEmpty())
+        if (const auto text = extraValueText(apvts, k.param->getParameterID(), v); text.isNotEmpty())
             return text;
         // 0..1 knobs read like the pedal's own 0..10 scale; others use the parameter's text (dB, Hz).
         if (juce::approximatelyEqual (range.start, 0.0f) && juce::approximatelyEqual (range.end, 1.0f))
@@ -995,6 +1010,8 @@ private:
             repaint();
         }
         refreshPx1Labels();
+        if (ex4Panel != nullptr)
+            ex4Panel->refresh();
         refreshFaceModeButtons();
         if (isFaceMode() && getMeterValue && !faceMeterArea.isEmpty())
             repaint(faceMeterArea.expanded(6));
@@ -1039,6 +1056,7 @@ private:
         choices.clear();
         displayBtnAttachments.clear();
         displayBtns.clear();
+        ex4Panel.reset();
         eqBank.reset();
         faceModeBtns.clear();
         faceModeChoice = nullptr;
@@ -1046,6 +1064,7 @@ private:
 
     juce::AudioProcessorValueTreeState& apvts;
     BossBD2Sim::PedalID pedal = BossBD2Sim::PedalID::Empty;
+    std::unique_ptr<Ex4Panel> ex4Panel;
     const BossBD2Sim::PedalMetadata* meta = nullptr;
     QuickKnobLnf knobLnf;
     std::vector<std::unique_ptr<KnobControl>> knobs;

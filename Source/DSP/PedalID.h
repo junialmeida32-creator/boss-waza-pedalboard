@@ -52,7 +52,13 @@ enum class PedalID : int
     AC3   = 38,
     AD2   = 39,
     RC5   = 40,
-    Count = 41
+    BF3   = 41,
+    PH3   = 42,
+    FZ2   = 43,
+    DD8   = 44,
+    RE2   = 45,
+    EX4   = 46,
+    Count = 47
 };
 
 constexpr int kFirstExtraPedalId = 27;
@@ -216,7 +222,25 @@ constexpr std::array<PedalMetadata, kNumPedalModels> kPedalCatalog {{
       "ad2_bypass", 0xffe0cfa9u, 0xff4a2f1du },
     { PedalID::RC5, "J-LP", "J-LP Estação de Loop", "DELAY & REVERB", "Grava e toca em cima, com bateria",
       "Loop station com até 3 minutos em estéreo, camadas ilimitadas, desfazer e refazer, e bateria com 13 levadas. Coloque por último na cadeia.",
-      "rc5_bypass", 0xffe0474fu, 0xff6a1418u }
+      "rc5_bypass", 0xffe0474fu, 0xff6a1418u },
+    { PedalID::BF3, "J-FL", "J-FL Flanger", "MODULATION", "Flanger estéreo com modos Ultra e Gate",
+      "Do leve movimento ao som de avião a jato. O modo Ultra passa o som duas vezes, e o Gate e pan pica o som de um lado para o outro.",
+      "bf3_bypass", 0xff9c8fd0u, 0xff3a3168u },
+    { PedalID::PH3, "J-PH", "J-PH Phaser", "MODULATION", "Phaser de 4 a 12 estágios, com giro sem fim",
+      "Phaser com 4, 8, 10 ou 12 estágios, mais os modos que sobem ou descem sem fim e o que anda em degraus.",
+      "ph3_bypass", 0xff63b56du, 0xff1f4d26u },
+    { PedalID::FZ2, "J-FZ", "J-FZ Hiper Fuzz", "DRIVE", "Fuzz com oitava, em dois sons, e reforço limpo",
+      "Fuzz pesado com oitava acima. O modo I é cheio, o II tira os médios e vira uma parede de som, e o terceiro é um reforço limpo.",
+      "fz2_bypass", 0xffe6c64au, 0xff4d3f0cu },
+    { PedalID::DD8, "J-DD", "J-DD Delay Digital", "DELAY & REVERB", "Delay de até 2 segundos, com 8 sons",
+      "Delay digital de 20 ms a 2 segundos: limpo, analógico, fita, quente, reverso, com reverb, shimmer e modulado.",
+      "dd8_bypass", 0xffd5dbe4u, 0xff1d3f7au },
+    { PedalID::RE2, "J-EF", "J-EF Eco de Fita", "DELAY & REVERB", "Eco de fita com três cabeças e reverb de mola",
+      "Máquina de eco de fita dos anos 70: três cabeças combinadas em 11 modos, saturação, oscilação da fita e reverb de mola.",
+      "re2_bypass", 0xff45a37au, 0xff154a33u },
+    { PedalID::EX4, "J-EX", "J-EX Pedaleira de 4 Blocos", "UTILITY & PITCH", "Quatro efeitos à escolha num pedal só",
+      "Pedaleira compacta com quatro blocos livres. Cada bloco recebe qualquer efeito da lista, e eles podem tocar em fila ou em dois caminhos paralelos.",
+      "ex4_bypass", 0xff59b8ffu, 0xff143a5cu }
 }};
 
 inline constexpr const PedalMetadata* getPedalMetadata(PedalID id) noexcept

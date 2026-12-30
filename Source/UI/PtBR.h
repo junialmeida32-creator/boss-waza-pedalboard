@@ -1,4 +1,6 @@
 #pragma once
+#include "../DSP/FxCatalog.h"
+
 #include <juce_gui_basics/juce_gui_basics.h>
 
 // Portuguese display text for parameter choices. Parameter values themselves stay
@@ -43,6 +45,10 @@ inline juce::String choice (const juce::String& en)
         { "Metronome", "Metrônomo" },         { "Baiao", "Baião" },
         { "Waltz 3/4", "Valsa 3/4" },         { "Ballad 6/8", "Balada 6/8" },
         { "Blues Shuffle", "Blues shuffle" },
+        { "Analog", "Analógico" },            { "Tape", "Fita" },         { "Warm", "Quente" },
+        { "Reverse", "Reverso" },             { "+Reverb", "Com reverb" }, { "Modulate", "Modulado" },
+        { "Gate/Pan", "Gate e pan" },         { "Fall", "Descida" },      { "Rise", "Subida" },
+        { "Step", "Degraus" },                { "Boost", "Reforço" },     { "Series", "Em fila" },
     };
     for (const auto& [from, to] : table)
         if (en == from)
@@ -88,6 +94,25 @@ inline juce::String looperChoice (const juce::String& paramId, const juce::Strin
 
 inline juce::String choiceFor (const juce::String& paramId, const juce::String& en)
 {
+    if (paramId.startsWith ("ex4_"))
+    {
+        if (paramId.endsWith ("_type"))
+            for (const auto& t : BossBD2Sim::kFxTypes)
+                if (en == t.host)
+                    return juce::String::fromUTF8 (t.name);
+        static const std::pair<const char*, const char*> table[] = {
+            { "Serial 1", "Série 1" },   { "Parallel 1", "Paralelo 1" }, { "Serial 2", "Série 2" }, { "Parallel 2", "Paralelo 2" }, { "Parallel 3", "Paralelo 3" },
+            { "Before", "Antes" },       { "After", "Depois" },          { "Input", "Entrada" },    { "Output", "Saída" },
+            { "Memory", "Memória" },     { "Manual", "Manual" },         { "Mem -/+", "Memória -/+" }, { "Bypass/Mem +", "Deslig./Mem. +" },
+            { "Send/Return", "Send/return" }, { "Divider A", "Caminho A" }, { "Divider B", "Caminho B" }, { "Mixer", "Mixer" }, { "NS Input", "No lugar dele" },
+            { "Slow 1", "Lenta 1" },     { "Slow 2", "Lenta 2" },        { "Normal", "Normal" },    { "Fast", "Rápida" },       { "Direct Mix", "Mistura" },
+            { "Guitar", "Guitarra" },    { "Bass", "Baixo" },            { "PDL 1", "Pedal ▼" },    { "PDL 2", "Pedal ▲" },     { "EXP", "Expressão" },
+            { "Internal", "Interno" },   { "Wave", "Onda" },             { "Saw", "Serra" },        { "Triangle", "Triângulo" }, { "Sine", "Seno" },
+            { "Toggle", "Alterna" },     { "Moment", "Segura" } };
+        for (const auto& [from, to] : table)
+            if (en == from)
+                return juce::String::fromUTF8 (to);
+    }
     return paramId.startsWith ("rc5_") ? looperChoice (paramId, en) : choice (en);
 }
 

@@ -1,9 +1,11 @@
 #include "ExtraPedals.h"
+#include "ExtraPedalParts.h"
 
 #include "Amp/AmpDsp.h"
 #include "AnalogModels.h"
 #include "BossAC2.h"
 #include "BossRC5.h"
+#include "FxCatalog.h"
 #include "LoudnessTables.h"
 #include "SpliceShifter.h"
 
@@ -67,7 +69,7 @@ void ExtraPedal::process(juce::AudioBuffer<float>& buffer)
     for (int pos = 0; pos < total; pos += kStep)
     {
         const int n = std::min(kStep, total - pos);
-        for (std::size_t i = 0; i < smooth.size(); ++i)
+        for (std::size_t i = 0; i < used; ++i)
         {
             smooth[i] += (target[i] - smooth[i]) * smoothCoeff;
             if (std::abs(target[i] - smooth[i]) < 1.0e-5f)
@@ -97,104 +99,10 @@ void ExtraPedal::process(juce::AudioBuffer<float>& buffer)
     }
 }
 
+using namespace parts;
+
 namespace
 {
-
-constexpr float kVolts = VoltageCalibration::kDigitalToVolts;
-
-/** Soft-kneed diode pair: follows the input up to about half the forward voltage, then flattens. */
-inline float diode(float v, float vf) noexcept
-{
-    const float a = std::abs(v) / vf;
-    return v / std::pow(1.0f + std::pow(a, 2.4f), 1.0f / 2.4f);
-}
-
-inline float diodeAsym(float v, float vPos, float vNeg) noexcept { return diode(v, v >= 0.0f ? vPos : vNeg); }
-
-inline float dbToGain(float db) noexcept { return std::pow(10.0f, db * 0.05f); }
-
-// ---------------------------------------------------------------------------------------------
-// Drives: 4x oversampled clipping, tone at the base rate, loudness trim by the drive knob.
-
-class DrivePedal : public ExtraPedal
-{
-public:
-    DrivePedal(int driveIndex, int levelIndex, int firstCurve)
-        : driveIdx(driveIndex), levelIdx(levelIndex), curveBase(firstCurve) {}
-
-protected:
-    void prepareEngine() override
-    {
-        os = std::make_unique<juce::dsp::Oversampling<float>>(
-            static_cast<std::size_t>(channels), 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, false);
-        os->initProcessing(static_cast<std::size_t>(kStep));
-        osr = sr * 4.0;
-        for (auto& f : dc)
-        {
-            f.prepare(sr);
-            f.setCutoff(12.0f);
-        }
-        prepareCircuit();
-    }
-    void resetEngine() override
-    {
-        os->reset();
-        trim.reset();
-        for (auto& f : dc)
-            f.reset();
-        resetCircuit();
-    }
-    void render(float* const* data, int numCh, int n) override
-    {
-        juce::dsp::AudioBlock<float> block(data, static_cast<std::size_t>(numCh), static_cast<std::size_t>(n));
-        auto up = os->processSamplesUp(block);
-        for (int ch = 0; ch < numCh; ++ch)
-        {
-            auto* x = up.getChannelPointer(static_cast<std::size_t>(ch));
-            for (std::size_t i = 0; i < up.getNumSamples(); ++i)
-                x[i] = clipStage(ch, x[i] * kVolts);
-        }
-        os->processSamplesDown(block);
-
-        const float lvl = levelGain(p(levelIdx)) / kVolts;
-        trim.beginBlock(LoudnessTables::kExtraDrive[static_cast<std::size_t>(curveBase + curveOffset())], p(driveIdx), n);
-        for (int i = 0; i < n; ++i)
-        {
-            const float g = trim.next() * lvl;
-            for (int ch = 0; ch < numCh; ++ch)
-                data[ch][i] = g * toneStage(ch, dc[static_cast<std::size_t>(ch)].processHighPass(data[ch][i]));
-        }
-    }
-
-    virtual void prepareCircuit() = 0;
-    virtual void resetCircuit()   = 0;
-    virtual float clipStage(int ch, float volts) noexcept = 0; // at 4x
-    virtual float toneStage(int ch, float volts) noexcept = 0; // at 1x
-    [[nodiscard]] virtual int curveOffset() const noexcept { return 0; }
-
-    template <typename... F>
-    static void resetAll(F&... filters) noexcept
-    {
-        auto one = [](auto& pair) { for (auto& f : pair) f.reset(); };
-        (one(filters), ...);
-    }
-    template <typename... F>
-    static void setPole(double rate, float hz, F&... filters)
-    {
-        auto one = [&](auto& pair) { for (auto& f : pair) { f.prepare(rate); f.setCutoff(hz); } };
-        (one(filters), ...);
-    }
-
-    using Poles = std::array<OnePoleTPT, 2>;
-    using Quads = std::array<Biquad, 2>;
-    double osr = 192000.0;
-
-private:
-    const int driveIdx, levelIdx, curveBase;
-    std::unique_ptr<juce::dsp::Oversampling<float>> os;
-    LoudnessTrim trim;
-    Poles dc;
-};
 
 /** DS-1: transistor booster, op-amp into hard silicon clipping, tilt tone with the mid scoop. */
 class DS1Engine final : public DrivePedal
@@ -748,31 +656,6 @@ private:
 };
 
 // ---------------------------------------------------------------------------------------------
-/** Small wrapper so a stereo reverb also works on a mono bus. */
-struct Ambience
-{
-    void prepare(double rate) { rv.setSampleRate(rate); }
-    void reset() { rv.reset(); }
-    void set(float room, float damp, float wet)
-    {
-        juce::Reverb::Parameters q;
-        q.roomSize = room;
-        q.damping  = damp;
-        q.wetLevel = wet;
-        q.dryLevel = 0.5f; // the class doubles it, so this is unity
-        q.width    = 1.0f;
-        rv.setParameters(q);
-    }
-    void run(float* const* d, int numCh, int n)
-    {
-        if (numCh > 1)
-            rv.processStereo(d[0], d[1], n);
-        else
-            rv.processMono(d[0], n);
-    }
-    juce::Reverb rv;
-};
-
 /** AC-3: the AC-2 acoustic model with the reverb that the AC-3 adds. */
 class AC3Engine final : public ExtraPedal
 {
@@ -894,6 +777,9 @@ std::unique_ptr<ExtraPedal> createExtraPedal(PedalID id)
     if (id == PedalID::AC3) e = std::make_unique<AC3Engine>();
     if (id == PedalID::AD2) e = std::make_unique<AD2Engine>();
     if (id == PedalID::RC5) e = std::make_unique<BossRC5>();
+    if (e == nullptr)
+        e = createTimeModPedal(id);
+    if (id == PedalID::EX4) e = createEX4();
     if (e == nullptr)
         return nullptr;
     if (const auto* spec = getExtraPedalSpec(id))

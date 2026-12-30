@@ -27,11 +27,14 @@
 #include "Presets/PresetManager.h"
 #include "UI/LevelMeter.h"
 #include "Presets/LoopMemories.h"
+#include "Presets/Ex4Memories.h"
+#include "Presets/Ex4Pedals.h"
 
 #include <cmath>
 #include <cstdint>
 #include <iostream>
 #include <numbers>
+#include <numeric>
 #include <memory>
 #include <vector>
 
@@ -4500,7 +4503,560 @@ static bool testExtraPedals()
     return true;
 }
 
+/** EX-4: every effect in a block, the four ways to connect them, and changes while playing. */
+static bool testEffectsExpander()
+{
+    using namespace BossBD2Sim;
+    using namespace BossBD2Sim::DSP;
+    auto fail = [](const juce::String& what)
+    {
+        std::cerr << "[FAIL] EX-4: " << what << "\n";
+        return false;
+    };
+    const auto hosts = juce::StringArray::fromTokens(juce::String(kFxHostChoices), "|", "");
+    if (hosts.size() != kNumFxTypes)
+        return fail("the list of effects and the host's list differ in length");
+    for (int t = 0; t < kNumFxTypes; ++t)
+        if (hosts[t] != kFxTypes[static_cast<std::size_t>(t)].host)
+            return fail(hosts[t] + " is out of order");
+
+    const auto& spec = *getExtraPedalSpec(PedalID::EX4);
+    auto param  = [](int block, int which) { return kEx4FirstBlockParam + block * kEx4ParamsPerBlock + which; };
+    for (int b = 0; b < kNumFxBlocks; ++b)
+    {
+        if (juce::String(spec.params[static_cast<std::size_t>(param(b, 0))].id) != "ex4_b" + juce::String(b + 1) + "_on")
+            return fail("parameter order");
+        const auto& type = kFxTypes[static_cast<std::size_t>(spec.params[static_cast<std::size_t>(param(b, 1))].def)];
+        for (int k = 0; k < kFxKnobs; ++k)
+            if (const auto& q = type.knobs[static_cast<std::size_t>(k)];
+                q.label != nullptr && std::abs(q.def - spec.params[static_cast<std::size_t>(param(b, 2 + k))].def) > 0.001f)
+                return fail(juce::String("starting position of ") + type.host);
+    }
+
+    auto load = [&](ExtraPedal& ex, int block, int type)
+    {
+        ex.setParam(param(block, 1), static_cast<float>(type));
+        for (int k = 0; k < kFxKnobs; ++k)
+            ex.setParam(param(block, 2 + k), kFxTypes[static_cast<std::size_t>(type)].knobs[static_cast<std::size_t>(k)].def);
+    };
+    auto make = [&](double rate, int size, int channels)
+    {
+        auto ex = createExtraPedal(PedalID::EX4);
+        for (int b = 0; b < kNumFxBlocks; ++b)
+            ex->setParam(param(b, 0), 0.0f);
+        ex->setParam(ex4p::MemLevel, 0.5f); // 0 dB: the pedal starts with the volume of its first memory
+        ex->setBypassed(false);
+        ex->prepare(rate, size, channels);
+        return ex;
+    };
+    auto peak = [](const juce::AudioBuffer<float>& b, int from)
+    {
+        float m = 0.0f;
+        for (int ch = 0; ch < b.getNumChannels(); ++ch)
+            for (int i = from; i < b.getNumSamples(); ++i)
+            {
+                const float x = std::abs(b.getSample(ch, i));
+                if (!std::isfinite(x))
+                    return 1.0e9f;
+                m = std::max(m, x);
+            }
+        return m;
+    };
+
+    // Send/return: the next pedal of the board plays inside, once, wherever the block sits.
+    {
+        ModularPedalboard board;
+        board.prepare(kSampleRate, 256, 2);
+        std::array<PedalID, kNumModularSlots> slots {};
+        slots[0] = PedalID::EX4;
+        slots[2] = PedalID::OC2;
+        auto* ex   = board.getExtraPedal(static_cast<int>(PedalID::EX4) - kFirstExtraPedalId);
+        AmpCabSettings amp;
+        board.setAmpCabSettings(amp);
+        board.setInitialSlots(slots);
+        board.getOC2()->setBypassed(false);
+        for (int b = 0; b < kNumFxBlocks; ++b)
+            ex->setParam(param(b, 0), 0.0f);
+        ex->setParam(ex4p::MemLevel, 0.5f);
+        ex->setBypassed(false);
+        const auto play = [&](int enabled, int on, int invert)
+        {
+            ex->setParam(ex4p::SrEnabled, static_cast<float>(enabled));
+            ex->setParam(ex4p::SrOn, static_cast<float>(on));
+            ex->setParam(ex4p::SrInvert, static_cast<float>(invert));
+            board.reset();
+            auto b = sineBuffer(220.0, 0.25f, 0.4);
+            for (int at = 0; at + 256 <= b.getNumSamples(); at += 256)
+            {
+                juce::AudioBuffer<float> part(b.getArrayOfWritePointers(), b.getNumChannels(), at, 256);
+                board.process(part, slots);
+            }
+            return b;
+        };
+        const auto apart = play(0, 1, 0), inside = play(1, 1, 0), without = play(1, 0, 0), turned = play(1, 1, 1);
+        const auto far = [&](const juce::AudioBuffer<float>& a, const juce::AudioBuffer<float>& b, float sign)
+        {
+            float m = 0.0f;
+            for (int i = 9728; i < 18000; ++i)
+                m = std::max(m, std::abs(a.getSample(0, i) - sign * b.getSample(0, i)));
+            return m;
+        };
+        if (far(apart, inside, 1.0f) > 0.01f)
+            return fail("the pedal in the loop sounds different by " + juce::String(far(apart, inside, 1.0f)));
+        if (far(inside, turned, -1.0f) > 0.01f)
+            return fail("the return is not inverted");
+        if (far(inside, without, 1.0f) < 0.02f)
+            return fail("the loop did not switch off");
+    }
+    // Links that follow a pedal, the clean sound, and the echo after a change of memory.
+    {
+        auto ex = make(kSampleRate, 256, 2);
+        ex->setParam(ex4AssignParam(0, Ex4AssignField::On), 1.0f);
+        ex->setParam(ex4AssignParam(0, Ex4AssignField::Source), static_cast<float>(Ex4Source::Exp));
+        ex->setParam(ex4AssignParam(0, Ex4AssignField::Mode), 1.0f);
+        ex->setParam(ex4AssignParam(0, Ex4AssignField::Target), static_cast<float>(kEx4FirstParamTarget + ex4p::FvPosition));
+        ex->setParam(ex4AssignParam(0, Ex4AssignField::Max), 1.0f);
+        ex->setParam(ex4p::Exp, 0.0f);
+        const auto tone = sineBuffer(220.0, 0.25f, 0.4);
+        if (peak(runExtra(*ex, tone), 14000) > 0.002f)
+            return fail("the expression pedal does not close the volume");
+        ex->setParam(ex4p::Exp, 1.0f);
+        if (std::abs(peak(runExtra(*ex, tone), 14000) - 0.25f) > 0.01f)
+            return fail("the expression pedal does not open the volume");
+
+        const auto tail = [&](float carry)
+        {
+            auto e = make(kSampleRate, 256, 2);
+            load(*e, 0, 61);
+            e->setParam(param(0, 0), 1.0f);
+            runExtra(*e, tone);
+            if (carry < 0.5f)
+                e->setParam(ex4p::Cut, 1.0f);
+            juce::AudioBuffer<float> quiet(2, 48000);
+            quiet.clear();
+            return peak(runExtra(*e, quiet), 2400);
+        };
+        if (tail(1.0f) < 0.02f || tail(0.0f) > 0.001f)
+            return fail("the echo after a change of memory");
+
+        auto bare = make(kSampleRate, 256, 2);
+        load(*bare, 0, 17);
+        bare->setParam(param(0, 0), 1.0f);
+        bare->setParam(ex4p::AllBypass, 1.0f);
+        const auto same = runExtra(*bare, tone);
+        for (int i = 4800; i < tone.getNumSamples(); ++i)
+            if (std::abs(same.getSample(0, i) - tone.getSample(0, i)) > 1.0e-5f)
+                return fail("the clean sound is not untouched");
+    }
+    // The second suppressor closes one path only.
+    {
+        auto ex = make(kSampleRate, 256, 2);
+        ex->setParam(ex4p::Structure, static_cast<float>(Ex4Wiring::Parallel1));
+        ex->setParam(ex4p::Ns2On, 1.0f);
+        ex->setParam(ex4p::Ns2Place, 8.0f);
+        ex->setParam(ex4p::Ns2Threshold, 1.0f);
+        ex->reset();
+        const auto soft  = sineBuffer(220.0, 0.02f, 0.6);
+        const float half = peak(runExtra(*ex, soft), 24000);
+        if (std::abs(half - 0.01f) > 0.001f)
+            return fail("the second suppressor: " + juce::String(half, 4));
+    }
+
+    // All blocks off: the untouched sound, in every structure.
+    const auto in = sineBuffer(220.0, 0.25f, 0.4);
+    for (int structure = 0; structure < 5; ++structure)
+    {
+        auto ex = make(kSampleRate, 256, 2);
+        ex->setParam(1, static_cast<float>(structure));
+        const auto out = runExtra(*ex, in);
+        for (int i = 9600; i < in.getNumSamples(); ++i)
+            if (std::abs(out.getSample(0, i) - in.getSample(0, i)) > 1.0e-3f)
+                return fail("structure " + juce::String(structure) + " changes the sound with its blocks off");
+    }
+
+    // Every effect, one after the other in the same block, at three sample rates and mono as well.
+    struct Run { double rate; int size, channels; };
+    for (const Run r : { Run { 44100.0, 64, 1 }, Run { 48000.0, 480, 2 }, Run { 96000.0, 333, 2 } })
+    {
+        auto ex = make(r.rate, r.size, r.channels);
+        ex->setParam(param(1, 0), 1.0f);
+        double phase = 0.0;
+        for (int t = 0; t < kNumFxTypes; ++t)
+        {
+            load(*ex, 1, t);
+            float top = 0.0f;
+            const int blocks = static_cast<int>(0.5 * r.rate) / r.size;
+            for (int n = 0; n < blocks; ++n)
+            {
+                juce::AudioBuffer<float> b(r.channels, r.size);
+                for (int i = 0; i < r.size; ++i, phase += 220.0 / r.rate)
+                    for (int ch = 0; ch < r.channels; ++ch)
+                        b.setSample(ch, i, 0.2f * static_cast<float>(1.0 - 2.0 * (phase - std::floor(phase)))); // sawtooth: something for every filter
+                ex->process(b);
+                const float m = peak(b, 0);
+                if (n > blocks / 4)
+                    top = std::max(top, m);
+                if (m > 4.0f)
+                    return fail(juce::String(kFxTypes[static_cast<std::size_t>(t)].host) + " peaks at " + juce::String(m) + " (" + juce::String(r.rate) + " Hz)");
+            }
+            if (top < 0.02f)
+                return fail(juce::String(kFxTypes[static_cast<std::size_t>(t)].host) + " is silent (" + juce::String(r.rate) + " Hz)");
+        }
+    }
+
+    // The effects that follow the note land where they should.
+    {
+        auto pitchOf = [&](const char* effect, std::initializer_list<std::pair<int, float>> knobs, double hz, float key)
+        {
+            auto ex = make(kSampleRate, 256, 2);
+            ex->setParam(param(0, 0), 1.0f);
+            load(*ex, 0, hosts.indexOf(effect));
+            for (const auto& [k, v] : knobs)
+                ex->setParam(param(0, 2 + k), v);
+            ex->setParam(ex4p::Key, key);
+            const auto out = runExtra(*ex, sineBuffer(hz, 0.25f, 1.2));
+            int crossings = 0;
+            const int from = out.getNumSamples() / 2;
+            for (int i = from; i < out.getNumSamples(); ++i)
+                crossings += out.getSample(0, i - 1) < 0.0f && out.getSample(0, i) >= 0.0f ? 1 : 0;
+            return crossings * kSampleRate / (out.getNumSamples() - from);
+        };
+        struct Case { const char* effect; std::initializer_list<std::pair<int, float>> knobs; double hz; float key; double expected; };
+        const Case cases[] = {
+            { "Harmonist", { { 2, 0.0f } }, 220.0, 0.0f, 261.63 },                  // A in C: a third above is C
+            { "Harmonist", { { 2, 0.0f } }, 220.0, 9.0f, 277.18 },                  // A in A: a third above is C sharp
+            { "Harmonist", { { 2, 0.0f }, { 0, 0.25f } }, 261.63, 0.0f, 130.81 },   // an octave below
+            { "S-Bend", { { 0, 1.0f }, { 3, 0.0f } }, 220.0, 0.0f, 440.0 },
+            { "Pedal Bend", { { 0, 1.0f } }, 220.0, 0.0f, 440.0 },
+            { "Heavy Octave", { { 1, 0.0f }, { 2, 0.0f } }, 220.0, 0.0f, 110.0 },
+            { "Guitar Synth", { { 1, 0.0f }, { 6, 0.0f } }, 196.0, 0.0f, 196.0 }
+        };
+        for (const auto& c : cases)
+            if (const double got = pitchOf(c.effect, c.knobs, c.hz, c.key); std::abs(got / c.expected - 1.0) > 0.025)
+                return fail(juce::String(c.effect) + " plays " + juce::String(got) + " Hz instead of " + juce::String(c.expected));
+    }
+
+    // Order, lanes and the two-amplifier structures.
+    {
+        for (int i = 0; i < 24; ++i)
+            if (ex4OrderIndex(ex4Order(i)) != i)
+                return fail("block orders");
+        auto ex = make(kSampleRate, 256, 2);
+        ex->setParam(ex4p::Structure, static_cast<float>(Ex4Wiring::Parallel2));
+        ex->setParam(param(2, 0), 1.0f); // block 3 plays in lane B, which goes to the right
+        load(*ex, 2, hosts.indexOf("Graphic EQ"));
+        ex->setParam(param(2, 2 + 10), 1.0f);
+        const auto out = runExtra(*ex, in);
+        const float left = out.getRMSLevel(0, 9600, 9000), right = out.getRMSLevel(1, 9600, 9000);
+        if (left < 0.1f || right < 5.0f * left)
+            return fail("lanes A and B do not reach left and right");
+
+        // A note of the tempo sets the delay: a quarter at 120 BPM comes back after half a second.
+        auto echo = make(kSampleRate, 256, 2);
+        echo->setParam(param(0, 0), 1.0f);
+        load(*echo, 0, hosts.indexOf("Giga Delay"));
+        echo->setParam(param(0, 2 + 5), 4.0f / 9.0f);
+        juce::AudioBuffer<float> click(2, 48000);
+        click.clear();
+        click.setSample(0, 9600, 0.5f);
+        click.setSample(1, 9600, 0.5f);
+        const auto back = runExtra(*echo, click);
+        int at = 0;
+        for (int i = 12000; i < 48000; ++i)
+            if (std::abs(back.getSample(0, i)) > std::abs(back.getSample(0, at)) || at == 0)
+                at = i;
+        if (std::abs(at - 9600 - 24000) > 200)
+            return fail("quarter-note echo after " + juce::String(at - 9600) + " samples");
+    }
+
+    // Changing effect or structure while a note rings must not click: compare the largest
+    // sample-to-sample step with that of the same note through the pedal at rest.
+    {
+        auto ex = make(kSampleRate, 256, 2);
+        ex->setParam(param(0, 0), 1.0f);
+        load(*ex, 0, hosts.indexOf("Chorus"));
+        const auto note = sineBuffer(110.0, 0.25f, 0.8);
+        float step = 0.0f, last = 0.0f;
+        for (int pos = 0, n = 0; pos + 256 <= note.getNumSamples(); pos += 256, ++n)
+        {
+            if (n == 60)
+                load(*ex, 0, hosts.indexOf("Parametric EQ"));
+            if (n == 90)
+                ex->setParam(1, 1.0f);
+            if (n == 120)
+                ex->setParam(param(0, 0), 0.0f);
+            juce::AudioBuffer<float> b(2, 256);
+            for (int ch = 0; ch < 2; ++ch)
+                b.copyFrom(ch, 0, note, 0, pos, 256);
+            ex->process(b);
+            for (int i = 0; i < 256; ++i)
+            {
+                if (n > 20)
+                    step = std::max(step, std::abs(b.getSample(0, i) - last));
+                last = b.getSample(0, i);
+            }
+        }
+        if (step > 0.02f) // the note itself moves 0.0036 a sample
+            return fail("a change of effect clicks (step " + juce::String(step, 4) + ")");
+    }
+
+    std::cout << "[PASS] EX-4 (" << kNumFxTypes << " effects at 44.1/48/96 kHz, five structures, changes while playing)\n";
+    return true;
+}
+
+/** BF-3, PH-3, FZ-2, DD-8 and RE-2: the echo falls where the knob says and the rest does something. */
+static bool testSecondWave()
+{
+    using namespace BossBD2Sim;
+    using namespace BossBD2Sim::DSP;
+    auto fail = [](const juce::String& what)
+    {
+        std::cerr << "[FAIL] SecondWave: " << what << "\n";
+        return false;
+    };
+    // A click through a delay: position of the loudest moment after the click itself, in seconds.
+    auto echoAt = [](PedalID id, std::initializer_list<std::pair<int, float>> params)
+    {
+        auto pedal = createExtraPedal(id);
+        const auto& spec = *getExtraPedalSpec(id);
+        for (int i = 0; i < spec.numParams; ++i)
+            pedal->setParam(i, spec.params[static_cast<std::size_t>(i)].def);
+        for (const auto& [i, v] : params)
+            pedal->setParam(i, v);
+        pedal->setBypassed(false);
+        pedal->prepare(kSampleRate, 256, 2);
+        juce::AudioBuffer<float> in(2, static_cast<int>(kSampleRate * 2.0));
+        in.clear();
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < 48; ++i)
+                in.setSample(ch, 9600 + i, 0.5f * static_cast<float>(std::sin(std::numbers::pi * i / 24.0)));
+        const auto out = runExtra(*pedal, in);
+        int best = 0;
+        float top = 0.0f;
+        for (int i = 9600 + 480; i < out.getNumSamples(); ++i)
+            if (std::abs(out.getSample(0, i)) > top)
+            {
+                top  = std::abs(out.getSample(0, i));
+                best = i;
+            }
+        return top > 0.01f ? (best - 9600) / kSampleRate : -1.0;
+    };
+    const double half = echoAt(PedalID::DD8, { { 1, 0.0f }, { 2, 0.5f } }); // 200 ms
+    if (std::abs(half - 0.2) > 0.004)
+        return fail("DD-8 echo at " + juce::String(half * 1000.0, 1) + " ms instead of 200");
+    const double head1 = echoAt(PedalID::RE2, { { 1, 0.0f }, { 2, 0.0f }, { 6, 0.0f } });
+    const double head2 = echoAt(PedalID::RE2, { { 1, 0.0f }, { 2, 0.0f }, { 6, 1.0f } });
+    if (head1 <= 0.0 || std::abs(head2 / head1 - 2.0) > 0.25)
+        return fail("RE-2 heads at " + juce::String(head1 * 1000.0, 1) + " and " + juce::String(head2 * 1000.0, 1) + " ms");
+
+    // The modulation and the fuzz change the note, and every mode of each stays in range.
+    const auto in = sineBuffer(220.0, 0.25f, 1.5);
+    for (const auto id : { PedalID::BF3, PedalID::PH3, PedalID::FZ2, PedalID::DD8, PedalID::RE2 })
+    {
+        const auto& spec = *getExtraPedalSpec(id);
+        const auto last  = spec.numParams - 1; // the mode selector
+        const int modes  = juce::StringArray::fromTokens(juce::String(spec.params[static_cast<std::size_t>(last)].choices), "|", "").size();
+        for (int m = 0; m < modes; ++m)
+        {
+            auto pedal = createExtraPedal(id);
+            for (int i = 0; i < spec.numParams; ++i)
+                pedal->setParam(i, spec.params[static_cast<std::size_t>(i)].def);
+            pedal->setParam(last, static_cast<float>(m));
+            pedal->setBypassed(false);
+            pedal->prepare(kSampleRate, 256, 2);
+            const auto out = runExtra(*pedal, in);
+            float top = 0.0f, change = 0.0f;
+            for (int i = 4800; i < in.getNumSamples(); ++i)
+            {
+                top    = std::max(top, std::abs(out.getSample(0, i)));
+                change = std::max(change, std::abs(out.getSample(0, i) - in.getSample(0, i)));
+            }
+            if (!(top < 2.0f) || change < 0.02f)
+                return fail(juce::String(spec.hostPrefix) + " mode " + juce::String(m + 1) + " (peak " + juce::String(top) + ", change " + juce::String(change) + ")");
+        }
+    }
+    std::cout << "[PASS] SecondWave (echo times, tape heads, every mode of the five pedals)\n";
+    return true;
+}
+
 // The loop station's 99 memories: written, read back, renamed, erased, at another rate, and in a session.
+static bool testEx4Memories()
+{
+    using namespace BossBD2Sim;
+    using Memories = Presets::Ex4Memories;
+    const auto fail = [](const std::string& what) { std::cerr << "[FAIL] Ex4Memories: " << what << "\n"; return false; };
+
+    const juce::File dir = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("Ex4Test_" + juce::Uuid().toString());
+    struct Cleanup { juce::File d; ~Cleanup() { d.deleteRecursively(); } } cleanup { dir };
+    DummyAPVTSProcessor proc;
+    auto& apvts = proc.apvts;
+    Memories mem(apvts, dir);
+
+    // Every factory memory names effects and knobs that exist, and fits the ranges.
+    for (int i = 0; i < Memories::kNumUser; ++i)
+    {
+        const auto& m = Presets::kEx4Factory[static_cast<std::size_t>(i)];
+        const auto name = mem.getName(Memories::kNumUser + i).toStdString();
+        if (name.empty() || mem.getName(Memories::kNumUser + i).length() > Memories::kNameLength)
+            return fail("bad name in memory " + std::to_string(i + 1));
+        for (const char* block : m.blocks)
+        {
+            const auto text = juce::String::fromUTF8(block).trimCharactersAtStart("-");
+            const int type  = Memories::typeCalled(text.upToFirstOccurrenceOf("{", false, false));
+            if (type < 0)
+                return fail(name + " names an unknown effect: " + block);
+            for (const auto& item : juce::StringArray::fromTokens(text.fromFirstOccurrenceOf("{", false, false).upToLastOccurrenceOf("}", false, false), ";", ""))
+                if (Memories::knobCalled(kFxTypes[static_cast<std::size_t>(type)], item.upToFirstOccurrenceOf("=", false, false)) < 0)
+                    return fail(name + " names an unknown knob: " + item.toStdString());
+        }
+        for (const auto& [id, v] : Memories::factoryValues(i))
+            if (const auto r = apvts.getParameterRange(id); v < r.start || v > r.end)
+                return fail(name + " is out of range in " + id.toStdString());
+        mem.select(Memories::kNumUser + i);
+        if (mem.isEdited())
+            return fail(name + " does not read back");
+    }
+
+    // Writing, coming back, reopening and initialising.
+    auto* knob = apvts.getParameter("ex4_b1_p1");
+    mem.select(4);
+    const float before = knob->getValue();
+    knob->setValueNotifyingHost(before > 0.5f ? 0.1f : 0.9f);
+    const float mine = knob->getValue();
+    if (!mem.isEdited() || !mem.write(17, "MEU SOM") || mem.isEdited() || mem.getCurrent() != 17)
+        return fail("writing a memory");
+    if (mem.write(Memories::kNumUser, "X"))
+        return fail("a factory memory was overwritten");
+    mem.select(4);
+    if (std::abs(knob->getValue() - before) > 1.0e-3f)
+        return fail("the memory read before changed");
+    Memories again(apvts, dir);
+    again.select(17);
+    if (again.getName(17) != "MEU SOM" || std::abs(knob->getValue() - mine) > 1.0e-3f)
+        return fail("the written memory was not found again");
+    again.initialise(17);
+    if (again.getName(17) != again.getName(Memories::kNumUser + 17) || again.valuesOf(17) != Memories::factoryValues(17))
+        return fail("initialising");
+
+    // Range, order, tempo hold and links.
+    again.setRange(10, 12);
+    again.select(12);
+    again.step(1);
+    if (again.getCurrent() != 10)
+        return fail("the range of memories");
+    again.setRange(0, Memories::kNumMemories - 1);
+    std::array<int, 128> order {};
+    std::iota(order.begin(), order.end(), 0);
+    std::rotate(order.begin(), order.begin() + 1, order.begin() + 3); // 2, 3, 1
+    again.select(0);
+    if (!again.reorder(order) || again.getCurrent() != 2 || again.getName(0) != again.getName(Memories::kNumUser + 1) || again.valuesOf(2) != Memories::factoryValues(0) || again.isEdited())
+        return fail("the order of the memories");
+    for (int i = 0; i < 3; ++i)
+        again.initialise(i);
+    const auto set   = [&](const juce::String& id, float v) { auto* q = apvts.getParameter(id); q->setValueNotifyingHost(q->convertTo0to1(v)); };
+    const auto plain = [&](const char* id) { return apvts.getRawParameterValue(id)->load(); };
+    set("ex4_tempo_hold", 1.0f);
+    again.write(5, "SEGURA");
+    set("ex4_bpm", 97.0f);
+    again.select(5);
+    if (std::abs(plain("ex4_bpm") - 97.0f) > 0.01f || again.isEdited())
+        return fail("tempo hold");
+    {
+        Presets::Ex4Pedals pedals(apvts, again);
+        const auto index = [](const char* id)
+        {
+            const auto& spec = *getExtraPedalSpec(PedalID::EX4);
+            for (int i = 0; i < spec.numParams; ++i)
+                if (juce::String(spec.params[static_cast<std::size_t>(i)].id) == id)
+                    return i;
+            return -1;
+        };
+        if (index("ex4_as1_on") != ex4p::FirstAssign || index("ex4_as8_max") != ex4p::Count - 1 || index("ex4_ctl2") != ex4p::Ctl2 || index("ex4_ns2_place") != ex4p::Ns2Place)
+            return fail("the list of parameters and its positions differ");
+        set("ex4_b1_on", 1.0f);
+        set("ex4_as1_on", 1.0f);
+        set("ex4_as1_source", 0.0f);
+        set("ex4_as1_mode", 0.0f);
+        set("ex4_as1_target", static_cast<float>(kEx4FirstParamTarget + index("ex4_b1_on")));
+        pedals.press(0);
+        const bool off = plain("ex4_b1_on") < 0.5f;
+        pedals.press(0);
+        if (!off || plain("ex4_b1_on") < 0.5f)
+            return fail("a link that toggles a block");
+        again.setSystemAssign(0, true);
+        again.select(7);
+        if (plain("ex4_as1_on") < 0.5f)
+            return fail("a link of the pedal was lost with the memory");
+        again.setSystemAssign(0, false);
+        again.select(8);
+        if (plain("ex4_as1_on") > 0.5f)
+            return fail("a link of a memory stayed on in the next one");
+        pedals.tap(10000.0);
+        for (int i = 1; i < 6; ++i)
+            pedals.tap(10000.0 + 600.0 * i);
+        if (std::abs(plain("ex4_bpm") - 100.0f) > 0.6f)
+            return fail("tapping the tempo");
+    }
+    // Back to the first day, with what was there kept beside it.
+    again.write(3, "GUARDADA");
+    if (!again.factoryReset() || again.getName(3) != again.getName(Memories::kNumUser + 3) || again.isEdited())
+        return fail("back to the factory");
+    const juce::File kept = dir.getSiblingFile(dir.getFileName() + " (antes de restaurar)");
+    if (!kept.getChildFile("U004.json").existsAsFile())
+        return fail("no copy of the memories was kept");
+    kept.deleteRecursively();
+    dir.createDirectory();
+
+    // A damaged file gives the factory's sound, never values out of range.
+    dir.getChildFile("U002.json").replaceWithText("{ \"name\": \"Z\", \"ex4_b1_type\": 99999, \"ex4_bpm\": -5 }");
+    dir.getChildFile("U003.json").replaceWithText("{ broken");
+    for (const auto& [id, v] : again.valuesOf(1))
+        if (const auto r = apvts.getParameterRange(id); v < r.start || v > r.end)
+            return fail("a damaged file went out of range in " + id.toStdString());
+    if (again.valuesOf(2) != Memories::factoryValues(2))
+        return fail("a broken file");
+
+    // Presets of the first J-EX: "1 (2 / 3) 4" is now a PARALLEL 1 with its lanes.
+    Presets::PresetManager pm(apvts, dir);
+    if (!pm.saveUserPreset("antigo"))
+        return fail("saving a preset");
+    juce::File saved;
+    for (const auto& f : dir.findChildFiles(juce::File::findFiles, true, "*"))
+        if (f.getFileName().containsIgnoreCase("antigo"))
+            saved = f;
+    if (const auto xml = juce::parseXML(saved))
+    {
+        std::function<void(juce::XmlElement&)> walk = [&](juce::XmlElement& e)
+        {
+            for (auto* c = e.getFirstChildElement(); c != nullptr;)
+            {
+                auto* next = c->getNextElement();
+                const auto id = c->getStringAttribute("id");
+                if (id == "ex4_order" || id.endsWith("_lane"))
+                    e.removeChildElement(c, true);
+                else
+                {
+                    if (id == "ex4_structure")
+                        c->setAttribute("value", 2.0);
+                    walk(*c);
+                }
+                c = next;
+            }
+        };
+        walk(*xml);
+        xml->writeTo(saved);
+    }
+    else
+        return fail("the saved preset is not there");
+    const auto value = [&](const char* id) { return juce::roundToInt(apvts.getRawParameterValue(id)->load()); };
+    if (!pm.loadPresetFromFile(saved) || value("ex4_structure") != 1 || value("ex4_b1_lane") != 0
+        || value("ex4_b2_lane") != 1 || value("ex4_b3_lane") != 2 || value("ex4_b4_lane") != 3)
+        return fail("an old preset lost its structure");
+
+    std::cout << "[PASS] Ex4Memories (128 factory memories, writing, damaged files, old presets)\n";
+    return true;
+}
+
 static bool testLoopMemories()
 {
     using BossBD2Sim::DSP::BossRC5;
@@ -5302,8 +5858,11 @@ int main()
     allPassed &= testHeaderLevelMeter();
     allPassed &= testHostRatesAndBlockSizes();
     allPassed &= testExtraPedals();
+    allPassed &= testEffectsExpander();
+    allPassed &= testSecondWave();
     allPassed &= testLooper();
     allPassed &= testLoopMemories();
+    allPassed &= testEx4Memories();
     allPassed &= (testNamSampleRateConversion() == 1);
 
     return allPassed ? 0 : 1;

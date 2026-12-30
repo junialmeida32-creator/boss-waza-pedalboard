@@ -1,5 +1,6 @@
 #pragma once
 
+#include "FxCatalog.h"
 #include "LooperRhythms.h"
 #include "PedalID.h"
 
@@ -36,19 +37,20 @@ struct ExtraParamSpec
     const char* choices = nullptr; // '|' separated, for Choice
     float min = 0.0f;
     float max = 1.0f;
-    const char* unit = "%";        // "%", "ST", "cent", "BPM", "notch", "midhz" (how the value is shown)
+    const char* unit = "%";        // "%", "ST", "cent", "BPM", "notch", "midhz", "dlytime" (how the value is shown)
 };
 
 enum class ExtraBody : int
 {
     Compact, // rubber pad
     Treadle, // expression pedal in place of the pad
-    Looper   // compact with a screen
+    Looper,  // compact with a screen
+    Multi    // the four-block EX-4, with a view of its own
 };
 
 enum class ExtraKnob : int { BlackSilver, FlatSilver, FlatBlackRed };
 
-inline constexpr int kMaxExtraParams = 36;
+inline constexpr int kMaxExtraParams = 168;
 
 /** Plate colour that means "mirror-chrome control plate" (the X series). */
 inline constexpr std::uint32_t kChromePlate = 0xffd4d7dcu;
@@ -72,6 +74,28 @@ struct ExtraPedalSpec
 };
 
 inline constexpr int kNumExtraPedals = static_cast<int>(PedalID::Count) - kFirstExtraPedalId;
+
+// One block of the EX-4. Knob labels depend on the chosen effect (FxCatalog.h).
+#define BOSS_EX4_KNOB(n, k, d) \
+    { "ex4_b" n "_p" k, "EX-4 FX" n " Knob " k, "KNOB " k, "Ajuste do efeito deste bloco.", ExtraParamKind::Knob, d, 0.0f, 0.0f, 0.0f }
+#define BOSS_EX4_BLOCK(n, type, a, b, c, d, e, f) \
+    { "ex4_b" n "_on", "EX-4 FX" n " On", "BLOCO " n, "Liga ou desliga este bloco.", ExtraParamKind::Choice, 1.0f, 0.0f, 0.0f, 0.0f, "Off|On" }, \
+    { "ex4_b" n "_type", "EX-4 FX" n " Type", "EFEITO " n, "Escolhe o efeito deste bloco.", ExtraParamKind::Choice, type, 0.0f, 0.0f, 0.0f, kFxHostChoices }, \
+    BOSS_EX4_KNOB(n, "1", a), BOSS_EX4_KNOB(n, "2", b), BOSS_EX4_KNOB(n, "3", c), \
+    BOSS_EX4_KNOB(n, "4", d), BOSS_EX4_KNOB(n, "5", e), BOSS_EX4_KNOB(n, "6", f), \
+    BOSS_EX4_KNOB(n, "7", 0.5f), BOSS_EX4_KNOB(n, "8", 0.5f), BOSS_EX4_KNOB(n, "9", 0.5f), \
+    BOSS_EX4_KNOB(n, "10", 0.5f), BOSS_EX4_KNOB(n, "11", 0.5f), BOSS_EX4_KNOB(n, "12", 0.5f)
+#define BOSS_EX4_SET(id, host, label, help, def) { id, "EX-4 " host, label, help, ExtraParamKind::Knob, def, 0.0f, 0.0f, 0.0f }
+#define BOSS_EX4_PICK(id, host, label, help, def, list) { id, "EX-4 " host, label, help, ExtraParamKind::Choice, def, 0.0f, 0.0f, 0.0f, list }
+#define BOSS_EX4_LANE(n, def) BOSS_EX4_PICK("ex4_b" n "_lane", "FX" n " Lane", "CAMINHO " n, "Em que caminho este bloco fica quando o som se divide.", def, "Before|A|B|After")
+
+#define BOSS_EX4_ASSIGN(n) \
+    BOSS_EX4_PICK("ex4_as" n "_on", "Assign " n " On", "LIGAÇÃO " n, "Liga esta ligação.", 0.0f, "Off|On"), \
+    BOSS_EX4_PICK("ex4_as" n "_source", "Assign " n " Source", "FONTE " n, "O pedal que manda.", 4.0f, "PDL 1|PDL 2|CTL 1|CTL 2|EXP|Internal|Wave"), \
+    { "ex4_as" n "_target", "EX-4 Assign " n " Target", "ALVO " n, "O que muda.", ExtraParamKind::Knob, 0.0f, 0.0f, 0.0f, 0.0f, nullptr, 0.0f, 200.0f, "" }, \
+    BOSS_EX4_PICK("ex4_as" n "_mode", "Assign " n " Mode", "MODO " n, "Alterna a cada pisada ou só enquanto segura.", 1.0f, "Toggle|Moment"), \
+    BOSS_EX4_SET("ex4_as" n "_min", "Assign " n " Min", "MÍNIMO " n, "Valor com o pedal em repouso.", 0.0f), \
+    BOSS_EX4_SET("ex4_as" n "_max", "Assign " n " Max", "MÁXIMO " n, "Valor com o pedal no fim.", 1.0f)
 
 inline constexpr std::array<ExtraPedalSpec, kNumExtraPedals> kExtraPedals {{
     // ---------------------------------------------------------------- XS-100 Poly Shifter
@@ -218,8 +242,132 @@ inline constexpr std::array<ExtraPedalSpec, kNumExtraPedals> kExtraPedals {{
         { "rc5_part4", "RC-5 Rhythm Part 4", "PARTE 4", "Percussão extra.", ExtraParamKind::Choice, 0.0f, 0.0f, 0.0f, 0.0f, "Off|On" },
         { "rc5_tone_low", "RC-5 Rhythm Tone Low", "GRAVES DO RITMO", "Graves da bateria, de -10 a +10.", ExtraParamKind::Knob, 0.0f, 0.0f, 0.0f, 0.0f, nullptr, -10.0f, 10.0f, "int" },
         { "rc5_tone_high", "RC-5 Rhythm Tone High", "AGUDOS DO RITMO", "Agudos da bateria, de -10 a +10.", ExtraParamKind::Knob, 0.0f, 0.0f, 0.0f, 0.0f, nullptr, -10.0f, 10.0f, "int" }
+    }} },
+    // ---------------------------------------------------------------- BF-3 Flanger
+    { PedalID::BF3, "bf3_bypass", "BF-3", "Flanger", "", "Flanger", 0xff8577b8u, 0u, 0xff17181bu,
+      ExtraBody::Compact, ExtraKnob::BlackSilver, true, 5, {{
+        { "bf3_rate", "BF-3 Rate", "VELOCIDADE", "Rapidez do vaivém do efeito.", ExtraParamKind::Knob, 0.35f, 84.0f, 114.0f, 58.0f },
+        { "bf3_depth", "BF-3 Depth", "PROFUNDIDADE", "O quanto o efeito varre de grave a agudo.", ExtraParamKind::Knob, 0.6f, 191.0f, 114.0f, 58.0f },
+        { "bf3_manual", "BF-3 Manual", "MANUAL", "Região onde o flanger trabalha: à esquerda mais grave, à direita mais aguda.", ExtraParamKind::Knob, 0.4f, 298.0f, 114.0f, 58.0f },
+        { "bf3_res", "BF-3 Resonance", "RESSONÂNCIA", "Realimentação. Mais à direita dá o som de avião a jato.", ExtraParamKind::Knob, 0.5f, 137.0f, 208.0f, 58.0f },
+        { "bf3_mode", "BF-3 Mode", "MODO", "Padrão, Ultra com duas passagens, ou Gate e pan, que pica o som de um lado para o outro.", ExtraParamKind::Choice, 0.0f, 245.0f, 208.0f, 58.0f, "Standard|Ultra|Gate/Pan" }
+    }} },
+    // ---------------------------------------------------------------- PH-3 Phase Shifter
+    { PedalID::PH3, "ph3_bypass", "PH-3", "Phaser", "", "Phaser", 0xff4d9b56u, 0u, 0xff17181bu,
+      ExtraBody::Compact, ExtraKnob::BlackSilver, false, 4, {{
+        { "ph3_rate", "PH-3 Rate", "VELOCIDADE", "Rapidez do giro do phaser.", ExtraParamKind::Knob, 0.4f, 67.0f, 138.0f, 68.0f },
+        { "ph3_depth", "PH-3 Depth", "PROFUND.", "O quanto o phaser varre.", ExtraParamKind::Knob, 0.7f, 144.0f, 138.0f, 68.0f },
+        { "ph3_res", "PH-3 Resonance", "RESSON.", "Acentua os picos do efeito, mais vocal e cortante.", ExtraParamKind::Knob, 0.4f, 221.0f, 138.0f, 68.0f },
+        { "ph3_stage", "PH-3 Stage", "ESTÁGIOS", "4 é o clássico; 8, 10 e 12 são mais densos. Descida e Subida giram sem fim numa direção; Degraus pula de um ponto a outro.", ExtraParamKind::Choice, 0.0f, 298.0f, 138.0f, 68.0f, "4|8|10|12|Fall|Rise|Step" }
+    }} },
+    // ---------------------------------------------------------------- FZ-2 Hyper Fuzz
+    { PedalID::FZ2, "fz2_bypass", "FZ-2", "Hiper Fuzz", "", "Hiper Fuzz", 0xff26282bu, 0u, 0xffe6c64au,
+      ExtraBody::Compact, ExtraKnob::BlackSilver, false, 5, {{
+        { "fz2_level", "FZ-2 Level", "VOLUME", "Volume de saída.", ExtraParamKind::Knob, 0.5f, 84.0f, 114.0f, 58.0f },
+        { "fz2_bass", "FZ-2 Bass", "GRAVES", "Reforça ou corta os graves.", ExtraParamKind::Knob, 0.5f, 191.0f, 114.0f, 58.0f },
+        { "fz2_treble", "FZ-2 Treble", "AGUDOS", "Reforça ou corta os agudos.", ExtraParamKind::Knob, 0.5f, 298.0f, 114.0f, 58.0f },
+        { "fz2_gain", "FZ-2 Gain", "GANHO", "Quantidade de fuzz. No modo Reforço, quanto o sinal limpo aumenta, até 25 dB.", ExtraParamKind::Knob, 0.5f, 137.0f, 208.0f, 58.0f },
+        { "fz2_mode", "FZ-2 Mode", "MODO", "Fuzz I: cheio, com oitava acima. Fuzz II: sem médios, uma parede de som. Reforço: limpo, para empurrar um amp.", ExtraParamKind::Choice, 0.0f, 245.0f, 208.0f, 58.0f, "Fuzz I|Fuzz II|Boost" }
+    }} },
+    // ---------------------------------------------------------------- DD-8 Digital Delay
+    { PedalID::DD8, "dd8_bypass", "DD-8", "Delay Digital", "", "Delay Digital", 0xffe4e6e8u, 0u, 0xff1d3f7au,
+      ExtraBody::Compact, ExtraKnob::BlackSilver, true, 4, {{
+        { "dd8_level", "DD-8 E.Level", "VOLUME", "Volume das repetições.", ExtraParamKind::Knob, 0.5f, 67.0f, 138.0f, 68.0f },
+        { "dd8_feedback", "DD-8 Feedback", "REPETIÇÕES", "Quantas vezes o eco se repete. No máximo ele não acaba.", ExtraParamKind::Knob, 0.35f, 144.0f, 138.0f, 68.0f },
+        { "dd8_time", "DD-8 Time", "TEMPO", "Tempo entre as repetições, de 20 ms a 2 segundos.", ExtraParamKind::Knob, 0.6f, 221.0f, 138.0f, 68.0f, nullptr, 0.0f, 1.0f, "dlytime" },
+        { "dd8_mode", "DD-8 Mode", "MODO", "Oito sons de delay, do digital limpo ao reverso e ao shimmer.", ExtraParamKind::Choice, 0.0f, 298.0f, 138.0f, 68.0f, "Standard|Analog|Tape|Warm|Reverse|+Reverb|Shimmer|Modulate" }
+    }} },
+    // ---------------------------------------------------------------- RE-2 Space Echo
+    { PedalID::RE2, "re2_bypass", "RE-2", "Eco de Fita", "", "Eco de Fita", 0xff24282au, 0xff2f7a58u, 0xfff2f5f8u,
+      ExtraBody::Compact, ExtraKnob::BlackSilver, true, 7, {{
+        { "re2_rate", "RE-2 Repeat Rate", "VELOC.", "Velocidade do motor da fita. Mais à direita, ecos mais curtos.", ExtraParamKind::Knob, 0.5f, 70.0f, 112.0f, 56.0f },
+        { "re2_wow", "RE-2 Wow Flutter", "OSCILAÇÃO", "Quanto a fita treme, como uma máquina gasta.", ExtraParamKind::Knob, 0.3f, 147.0f, 112.0f, 56.0f },
+        { "re2_intensity", "RE-2 Intensity", "REPETIÇÕES", "Quantas vezes o eco volta. No máximo ele se realimenta sozinho.", ExtraParamKind::Knob, 0.45f, 224.0f, 112.0f, 56.0f },
+        { "re2_tone", "RE-2 Tone", "TOM", "Ecos mais graves ou mais agudos.", ExtraParamKind::Knob, 0.5f, 301.0f, 112.0f, 56.0f },
+        { "re2_echo", "RE-2 Echo", "ECO", "Volume dos ecos.", ExtraParamKind::Knob, 0.5f, 108.0f, 208.0f, 56.0f },
+        { "re2_reverb", "RE-2 Reverb", "REVERB", "Volume do reverb de mola, nos modos 5 a 11.", ExtraParamKind::Knob, 0.4f, 191.0f, 208.0f, 56.0f },
+        { "re2_mode", "RE-2 Mode", "MODO", "Escolhe quais das três cabeças tocam. De 1 a 4 só eco; de 5 a 11 com reverb de mola.", ExtraParamKind::Choice, 0.0f, 274.0f, 208.0f, 56.0f, "1|2|3|4|5|6|7|8|9|10|11" }
+    }} },
+    // ---------------------------------------------------------------- EX-4 Effects Expander
+    { PedalID::EX4, "ex4_bypass", "EX-4", "Pedaleira", "de 4 Blocos", "Pedaleira de 4 Blocos", 0xff1f2226u, 0u, 0xfff2f5f8u,
+      ExtraBody::Multi, ExtraKnob::BlackSilver, true, ex4p::Count, {{
+        { "ex4_level", "EX-4 Level", "VOLUME", "Volume de saída da pedaleira, igual para todas as memórias.", ExtraParamKind::Knob, 0.5f, 0.0f, 0.0f, 0.0f },
+        { "ex4_structure", "EX-4 Structure", "LIGAÇÃO", "Como os quatro blocos se ligam: em fila ou com dois caminhos lado a lado.", ExtraParamKind::Choice, 0.0f, 0.0f, 0.0f, 0.0f, "Serial 1|Parallel 1|Serial 2|Parallel 2|Parallel 3" },
+        BOSS_EX4_BLOCK("1", 65.0f, 0.50f, 0.50f, 0.50f, 0.50f, 0.50f, 0.50f),
+        BOSS_EX4_BLOCK("2", 17.0f, 0.50f, 0.50f, 0.50f, 0.50f, 0.00f, 0.50f),
+        BOSS_EX4_BLOCK("3", 61.0f, 0.60f, 0.35f, 0.50f, 0.00f, 0.00f, 0.50f),
+        BOSS_EX4_BLOCK("4", 64.0f, 0.50f, 0.50f, 0.40f, 0.00f, 0.50f, 0.50f),
+        BOSS_EX4_SET("ex4_mem_level", "Memory Level", "VOL. MEMÓRIA", "Volume desta memória. No meio não muda nada.", 0.444f),
+        { "ex4_bpm", "EX-4 BPM", "BPM", "Andamento da memória. Vale para os efeitos com uma nota escolhida em NOTA.", ExtraParamKind::Knob, 120.0f, 0.0f, 0.0f, 0.0f, nullptr, 40.0f, 250.0f, "BPM" },
+        BOSS_EX4_PICK("ex4_key", "Key", "TOM", "Tom da música, usado pelo harmonizador e pelas cordas da cítara.", 0.0f, "C (Am)|Db (Bbm)|D (Bm)|Eb (Cm)|E (C#m)|F (Dm)|F# (D#m)|G (Em)|Ab (Fm)|A (F#m)|Bb (Gm)|B (G#m)"),
+        BOSS_EX4_PICK("ex4_order", "Order", "ORDEM", "Ordem dos quatro blocos.", 0.0f, "1234|1243|1324|1342|1423|1432|2134|2143|2314|2341|2413|2431|3124|3142|3214|3241|3412|3421|4123|4132|4213|4231|4312|4321"),
+        BOSS_EX4_LANE("1", 1.0f), BOSS_EX4_LANE("2", 1.0f), BOSS_EX4_LANE("3", 2.0f), BOSS_EX4_LANE("4", 2.0f),
+        BOSS_EX4_SET("ex4_a_level", "Mixer A Level", "VOLUME A", "Volume do caminho A.", 1.0f),
+        BOSS_EX4_SET("ex4_b_level", "Mixer B Level", "VOLUME B", "Volume do caminho B.", 1.0f),
+        BOSS_EX4_SET("ex4_balance", "Mixer Balance", "EQUILÍBRIO", "Mistura entre os caminhos A e B.", 0.5f),
+        BOSS_EX4_SET("ex4_spread", "Mixer Spread", "ABERTURA", "Atrasa um pouco o caminho B para abrir o som.", 0.0f),
+        BOSS_EX4_PICK("ex4_ns_on", "NS On", "NS", "Liga o redutor de ruído da pedaleira.", 0.0f, "Off|On"),
+        BOSS_EX4_PICK("ex4_ns_place", "NS Place", "NS LUGAR", "Onde o redutor de ruído entra.", 0.0f, "Input|FX1|FX2|FX3|FX4|Output|Send/Return|Divider A|Divider B|Mixer"),
+        BOSS_EX4_SET("ex4_ns_threshold", "NS Threshold", "NS LIMIAR", "Abaixo deste volume o som é cortado.", 0.3f),
+        BOSS_EX4_SET("ex4_ns_release", "NS Release", "NS SOLTURA", "Tempo que o som leva para sumir.", 0.4f),
+        BOSS_EX4_SET("ex4_fv_position", "Foot Volume", "PEDAL VOL.", "Pedal de volume. Todo à direita é o volume normal.", 1.0f),
+        BOSS_EX4_PICK("ex4_fv_place", "Foot Volume Place", "PEDAL LUGAR", "Onde o pedal de volume entra.", 5.0f, "Input|FX1|FX2|FX3|FX4|Output|Send/Return|Divider A|Divider B|Mixer"),
+        BOSS_EX4_PICK("ex4_eq_on", "Global EQ", "EQ GERAL", "Liga o equalizador da saída, igual para todas as memórias.", 0.0f, "Off|On"),
+        BOSS_EX4_SET("ex4_eq_low", "Global EQ Low", "EQ GRAVES", "Graves da saída, 20 dB para cada lado.", 0.5f),
+        BOSS_EX4_SET("ex4_eq_mid", "Global EQ Mid", "EQ MÉDIOS", "Médios da saída, 20 dB para cada lado.", 0.5f),
+        BOSS_EX4_SET("ex4_eq_mid_hz", "Global EQ Mid Freq", "EQ FREQ. MÉD.", "Frequência dos médios da saída.", 0.5f),
+        BOSS_EX4_SET("ex4_eq_high", "Global EQ High", "EQ AGUDOS", "Agudos da saída, 20 dB para cada lado.", 0.5f),
+        BOSS_EX4_SET("ex4_eq_low_cut", "Global EQ Low Cut", "CORTE GRAVE", "Tira os graves da saída.", 0.0f),
+        BOSS_EX4_SET("ex4_eq_high_cut", "Global EQ High Cut", "CORTE AGUDO", "Tira os agudos da saída.", 1.0f),
+        BOSS_EX4_PICK("ex4_fsw_mode", "Footswitch Mode", "MODO PEDAIS", "Memória: os pedais trocam de memória. Manual: ligam e desligam blocos.", 0.0f, "Memory|Manual"),
+        BOSS_EX4_PICK("ex4_fsw_function", "Footswitch Function", "FUNÇÃO PEDAIS", "O que os dois pedais fazem no modo memória.", 0.0f, "Mem -/+|FX1/FX2|FX3/FX4|Bypass/Mem +"),
+        BOSS_EX4_SET("ex4_seam", "Seam Level", "SOM NA TROCA", "Quanto do som limpo se ouve no instante em que a memória troca.", 0.0f),
+        BOSS_EX4_PICK("ex4_carryover", "Carryover", "ECO CONTINUA", "Ligado, o eco e o reverb seguem soando quando você troca de memória.", 1.0f, "Off|On"),
+        BOSS_EX4_PICK("ex4_tempo_hold", "Tempo Hold", "PRENDE BPM", "Ligado, esta memória entra com o andamento que já estava.", 0.0f, "Off|On"),
+        BOSS_EX4_PICK("ex4_sys_bypass", "All Bypass", "SÓ O LIMPO", "Deixa a guitarra passar sem nenhum efeito.", 0.0f, "Off|On"),
+        BOSS_EX4_PICK("ex4_ns_detect", "NS Detect", "NS ESCUTA", "De onde o redutor de ruído mede o volume.", 0.0f, "Input|NS Input"),
+        BOSS_EX4_PICK("ex4_ns2_on", "NS2 On", "NS2", "Liga o segundo redutor de ruído. Só com dois caminhos.", 0.0f, "Off|On"),
+        BOSS_EX4_PICK("ex4_ns2_place", "NS2 Place", "NS2 LUGAR", "Onde o segundo redutor de ruído entra.", 8.0f, "Input|FX1|FX2|FX3|FX4|Output|Send/Return|Divider A|Divider B|Mixer"),
+        BOSS_EX4_SET("ex4_ns2_threshold", "NS2 Threshold", "NS2 LIMIAR", "Abaixo deste volume o som é cortado.", 0.3f),
+        BOSS_EX4_SET("ex4_ns2_release", "NS2 Release", "NS2 SOLTURA", "Tempo que o som leva para sumir.", 0.4f),
+        BOSS_EX4_PICK("ex4_ns2_detect", "NS2 Detect", "NS2 ESCUTA", "De onde o segundo redutor de ruído mede o volume.", 0.0f, "Input|NS Input"),
+        BOSS_EX4_PICK("ex4_fv_curve", "Foot Volume Curve", "PEDAL CURVA", "Como o volume cresce com o pedal.", 2.0f, "Slow 1|Slow 2|Normal|Fast"),
+        BOSS_EX4_SET("ex4_fv_min", "Foot Volume Min", "PEDAL MÍNIMO", "Volume com o calcanhar no chão.", 0.0f),
+        BOSS_EX4_SET("ex4_fv_max", "Foot Volume Max", "PEDAL MÁXIMO", "Volume com a ponta no chão.", 1.0f),
+        BOSS_EX4_PICK("ex4_sr_on", "Send/Return On", "S/R", "Liga o send/return desta memória.", 1.0f, "Off|On"),
+        BOSS_EX4_PICK("ex4_sr_place", "Send/Return Place", "S/R LUGAR", "Onde o pedal seguinte da pedaleira entra.", 5.0f, "Input|FX1|FX2|FX3|FX4|Output"),
+        BOSS_EX4_PICK("ex4_sr_mode", "Send/Return Mode", "S/R MODO", "Normal: tudo passa pelo pedal de fora. Mistura: soma com o som que não passou.", 0.0f, "Normal|Direct Mix"),
+        BOSS_EX4_SET("ex4_sr_send", "Send Level", "ENVIO", "Volume que sai para o pedal de fora.", 0.5f),
+        BOSS_EX4_SET("ex4_sr_return", "Return Level", "RETORNO", "Volume que volta do pedal de fora.", 0.5f),
+        BOSS_EX4_SET("ex4_sr_adjust", "Send/Return Adjust", "S/R AJUSTE", "Atrasa o som direto, em amostras, para casar com o pedal de fora. Só no modo mistura.", 0.0f),
+        BOSS_EX4_PICK("ex4_sr_invert", "Return Invert", "S/R INVERTE", "Inverte a fase do som que volta.", 0.0f, "Off|On"),
+        BOSS_EX4_PICK("ex4_sys_sr", "Send/Return Mode Switch", "USA S/R", "Ligado, o pedal seguinte da pedaleira toca dentro da J-EX.", 0.0f, "Off|On"),
+        BOSS_EX4_SET("ex4_in_gain", "Input Gain", "ENTRADA", "Volume do instrumento, 10 dB para cada lado.", 0.5f),
+        BOSS_EX4_PICK("ex4_in_type", "Input Type", "INSTRUMENTO", "Guitarra ou baixo.", 0.0f, "Guitar|Bass"),
+        BOSS_EX4_SET("ex4_exp", "Expression Pedal", "PEDAL EXP", "Pedal de expressão. Escolha em ASSIGN o que ele controla.", 0.0f),
+        BOSS_EX4_PICK("ex4_sys_exp_hold", "Expression Hold", "PRENDE EXP", "Ligado, a posição do pedal de expressão vale também na memória seguinte.", 1.0f, "Off|On"),
+        BOSS_EX4_PICK("ex4_ctl1", "CTL 1", "CTL 1", "Pedal extra 1. Escolha em ASSIGN o que ele faz.", 0.0f, "Off|On"),
+        BOSS_EX4_PICK("ex4_ctl2", "CTL 2", "CTL 2", "Pedal extra 2. Escolha em ASSIGN o que ele faz.", 0.0f, "Off|On"),
+        BOSS_EX4_SET("ex4_int_time", "Internal Pedal Time", "TEMPO INT.", "Tempo que o pedal interno leva do mínimo ao máximo depois da troca de memória.", 0.5f),
+        BOSS_EX4_SET("ex4_wave_rate", "Wave Pedal Rate", "VELOC. ONDA", "Velocidade do pedal que balança sozinho.", 0.4f),
+        BOSS_EX4_PICK("ex4_wave_shape", "Wave Pedal Form", "ONDA", "Desenho do pedal que balança sozinho.", 2.0f, "Saw|Triangle|Sine"),
+        BOSS_EX4_ASSIGN("1"),
+        BOSS_EX4_ASSIGN("2"),
+        BOSS_EX4_ASSIGN("3"),
+        BOSS_EX4_ASSIGN("4"),
+        BOSS_EX4_ASSIGN("5"),
+        BOSS_EX4_ASSIGN("6"),
+        BOSS_EX4_ASSIGN("7"),
+        BOSS_EX4_ASSIGN("8")
     }} }
 }};
+
+#undef BOSS_EX4_BLOCK
+#undef BOSS_EX4_KNOB
+#undef BOSS_EX4_SET
+#undef BOSS_EX4_PICK
+#undef BOSS_EX4_LANE
+#undef BOSS_EX4_ASSIGN
 
 inline constexpr const ExtraPedalSpec* getExtraPedalSpec(PedalID id) noexcept
 {

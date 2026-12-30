@@ -3,6 +3,7 @@
 #include "../DSP/BossRC5.h"
 #include "../DSP/ExtraPedalSpecs.h"
 #include "BD2LookAndFeel.h"
+#include "Ex4Panel.h"
 #include "FootswitchButton.h"
 #include "JLogo.h"
 #include "LooperUI.h"
@@ -47,9 +48,19 @@ inline juce::String extraValueText(const juce::String& paramId, float v)
         return juce::String(juce::roundToInt(v)) + " BPM";
     if (unit == "notch")
         return v < 0.005f ? juce::String("desligado") : hz(70.0 * std::pow(500.0 / 70.0, static_cast<double>(v)));
+    if (unit == "dlytime")
+        return delayTimeText(v);
     if (unit == "midhz")
         return hz(240.0 * std::pow(26.25, static_cast<double>(v)));
     return {};
+}
+
+/** The same, for knobs whose meaning depends on other parameters (the EX-4's blocks). */
+inline juce::String extraValueText(juce::AudioProcessorValueTreeState& apvts, const juce::String& paramId, float v)
+{
+    if (paramId.startsWith("ex4_"))
+        return Ex4Model(apvts).valueText(paramId, v);
+    return extraValueText(paramId, v);
 }
 
 /** Mirror-chrome control plate of the X series. */
@@ -166,7 +177,7 @@ class ExtraPedalView final : public juce::Component
 public:
     using APVTS = juce::AudioProcessorValueTreeState;
 
-    ExtraPedalView(APVTS& state, const ExtraPedalSpec& s, juce::LookAndFeel& lnf, DSP::BossRC5& rc, Presets::LoopMemories& memories,
+    ExtraPedalView(APVTS& state, const ExtraPedalSpec& s, juce::LookAndFeel& lnf, DSP::BossRC5& rc, Presets::LoopMemories& memories, Presets::Ex4Memories& ex4Memories, Presets::Ex4Pedals& ex4Pedals,
                    const std::function<void(juce::Component&, const juce::String&)>& tag,
                    const std::function<void(juce::Slider&, double)>& configureKnob)
         : spec(s), apvts(state), looper(rc)
@@ -236,8 +247,17 @@ public:
             keepBoardStill(jump);
             addAndMakeVisible(jump);
         }
+        if (spec.shape == ExtraBody::Multi)
+        {
+            ex4 = std::make_unique<Ex4Controller>(apvts, ex4Memories, ex4Pedals);
+            ex4->onAskName = [this](const juce::String& now, std::function<void(const juce::String&)> then) { askName(now, std::move(then)); };
+            ex4->refresh();
+            ex4Panel = std::make_unique<Ex4Panel>(*ex4, Ex4Panel::Place::Pedal);
+            addAndMakeVisible(*ex4Panel);
+        }
         footswitch.setShowWazaBadge(false);
-        addAndMakeVisible(footswitch);
+        addChildComponent(footswitch);
+        footswitch.setVisible(spec.shape != ExtraBody::Multi);
         for (auto* c : getChildren())
             c->setLookAndFeel(&lnf);
     }
@@ -257,6 +277,11 @@ public:
         };
         for (auto& k : knobs)
             put(k->slider, k->q.x, k->q.y, k->q.size, k->q.size);
+        if (spec.shape == ExtraBody::Multi)
+        {
+            ex4Panel->setBounds(getLocalBounds());
+            return;
+        }
         if (spec.shape == ExtraBody::Compact)
             put(footswitch, 74.0f, 434.0f, 292.0f, 238.0f);
         else if (spec.shape == ExtraBody::Treadle)
@@ -298,6 +323,8 @@ public:
     [[nodiscard]] juce::String readout() const
     {
         juce::StringArray parts;
+        if (spec.shape == ExtraBody::Multi)
+            return ex4->readout();
         if (spec.shape == ExtraBody::Looper)
             return loopPanel->readout();
         for (const auto& k : knobs)
@@ -315,6 +342,10 @@ public:
     }
 
     [[nodiscard]] static bool keepsBoardStill(const juce::Component& c) { return c.getProperties().contains("playedByFoot"); }
+
+    /** The EX-4's display and controls (EX-4 only). */
+    [[nodiscard]] Ex4Controller* getEx4() const noexcept { return ex4.get(); }
+    [[nodiscard]] Ex4Panel* getEx4Panel() const noexcept { return ex4Panel.get(); }
 
     /** The loop station's display and buttons (RC-5 only). */
     [[nodiscard]] LooperControls* getLoopPanel() const noexcept { return loopPanel.get(); }
@@ -391,11 +422,30 @@ private:
         b.setColour(juce::TextButton::textColourOffId, juce::Colour(0xffeef1f5));
         b.setColour(juce::TextButton::textColourOnId, juce::Colours::white);
     }
+    void askName(const juce::String& now, std::function<void(const juce::String&)> then)
+    {
+        auto* aw = new juce::AlertWindow("Nome", "Escreva o nome:", juce::AlertWindow::NoIcon, getTopLevelComponent());
+        aw->setColour(juce::AlertWindow::backgroundColourId, juce::Colour(0xff1b1f26));
+        aw->setColour(juce::AlertWindow::textColourId, juce::Colour(0xffe6ecf5));
+        aw->setColour(juce::AlertWindow::outlineColourId, juce::Colour(0xff3e4858));
+        aw->addTextEditor("name", now);
+        aw->getTextEditor("name")->setInputRestrictions(24);
+        aw->addButton("OK", 1, juce::KeyPress(juce::KeyPress::returnKey));
+        aw->addButton("Cancelar", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+        aw->enterModalState(true, juce::ModalCallbackFunction::create([safe = juce::Component::SafePointer(this), box = juce::Component::SafePointer(aw), then = std::move(then)](int result)
+        {
+            if (result == 1 && safe != nullptr && box != nullptr)
+                then(box->getTextEditorContents("name"));
+        }), true);
+    }
+
     /** Controls played in real time must not move away by opening the editor under the board. */
     static void keepBoardStill(juce::Component& c) { c.getProperties().set("playedByFoot", true); }
 
     APVTS& apvts;
     DSP::BossRC5& looper;
+    std::unique_ptr<Ex4Controller> ex4;
+    std::unique_ptr<Ex4Panel> ex4Panel;
     std::vector<std::unique_ptr<Knob>> knobs;
     std::unique_ptr<LooperControls> loopPanel;
     std::unique_ptr<TreadleControl> treadle;
