@@ -1,4 +1,5 @@
 #include "BossAC2.h"
+#include "BossBassDynamics.h"
 #include "BossCE2w.h"
 #include "BossCP1X.h"
 #include "BossDC2w.h"
@@ -6,9 +7,7 @@
 #include "BossOC2.h"
 #include "BossRT2.h"
 #include "BossRV6.h"
-#include "ExtraPedalParts.h"
-#include "FxCatalog.h"
-#include "SpliceShifter.h"
+#include "Ex4Parts.h"
 
 /**
  * EX-4: four free blocks. Each block owns one instance of every processor, made in prepare(), so
@@ -17,24 +16,10 @@
 namespace BossBD2Sim::DSP
 {
 
-using namespace parts;
+using namespace ex4;
 
 namespace
 {
-
-/** An effect of a block: an ExtraPedal that starts from known neutral values. */
-class MiniFx : public ExtraPedal
-{
-protected:
-    explicit MiniFx(std::initializer_list<float> neutral)
-    {
-        int i = 0;
-        for (const float v : neutral)
-            setParam(i++, v);
-    }
-    /** VOLUME of the small effects: noon is unity. */
-    [[nodiscard]] float level(int i) const noexcept { return levelGain(p(i)); }
-};
 
 /** One of the older pedals inside a block. */
 template <typename Pedal, typename Push>
@@ -249,7 +234,7 @@ private:
 class SlowGearFx final : public MiniFx
 {
 public:
-    SlowGearFx() : MiniFx({ 0.5f, 0.4f, 0.5f }) {}
+    SlowGearFx() : MiniFx({ 0.5f, 0.4f, 0.5f, 0.0f }) {}
 
 private:
     void prepareEngine() override {}
@@ -258,8 +243,9 @@ private:
     {
         thr  = dbToGain(-24.0f - 32.0f * p(0));
         rise = 1.0f / (0.03f * std::pow(40.0f, p(1)) * static_cast<float>(sr));
-        a    = 1.0f - std::exp(-1.0f / (0.002f * static_cast<float>(sr)));
-        b    = 1.0f - std::exp(-1.0f / (0.045f * static_cast<float>(sr)));
+        const bool bass = choice(3) == 1; // long waves need a slower detector
+        a    = pole(bass ? 0.006f : 0.002f);
+        b    = pole(bass ? 0.090f : 0.045f);
         out  = 1.15f * level(2);
     }
     void render(float* const* d, int numCh, int n) override
@@ -425,29 +411,6 @@ private:
     std::array<OnePoleTPT, 2> lo, hi, air;
 };
 
-/** Zero-delay state variable filter, one channel. */
-struct Svf
-{
-    void set(double rate, float hz, float q) noexcept
-    {
-        const float g = std::tan(std::numbers::pi_v<float> * std::min(hz, static_cast<float>(rate) * 0.42f) / static_cast<float>(rate));
-        k  = 1.0f / q;
-        a1 = 1.0f / (1.0f + g * (g + k));
-        a2 = g * a1;
-        a3 = g * a2;
-    }
-    void process(float x, float& bp, float& lp) noexcept
-    {
-        const float v3 = x - s2;
-        bp = a1 * s1 + a2 * v3;
-        lp = s2 + a2 * s1 + a3 * v3;
-        s1 = 2.0f * bp - s1;
-        s2 = 2.0f * lp - s2;
-    }
-    void reset() noexcept { s1 = s2 = 0.0f; }
-    float k = 1.0f, a1 = 1.0f, a2 = 0.0f, a3 = 0.0f, s1 = 0.0f, s2 = 0.0f;
-};
-
 /** 0 sens/depth, 1 frequency, 2 resonance, 3 release or speed, 4 down, 5 direct, 6 touch/auto/low-pass */
 class SweepWahFx final : public MiniFx
 {
@@ -468,7 +431,7 @@ private:
         kind = choice(6);
         down = choice(4) == 1;
         q    = 1.2f * std::pow(9.0f, p(2));
-        base = 180.0f * std::pow(9.0f, p(1));
+        base = (kind == 3 ? 75.0f : 180.0f) * std::pow(9.0f, p(1)); // 3 = touch wah for bass
         atk  = 1.0f - std::exp(-1.0f / (0.006f * static_cast<float>(sr)));
         rel  = 1.0f - std::exp(-1.0f / (0.05f * std::pow(16.0f, p(3)) * static_cast<float>(sr)));
         inc  = 0.15f * std::pow(60.0f, p(3)) / static_cast<float>(sr);
@@ -715,11 +678,11 @@ private:
     Lfo osc, lfo;
 };
 
-/** 0 pattern, 1 speed, 2 note length, 3 attack, 4 direct */
+/** 0 pattern, 1 speed, 2 note length, 3 attack, 4 direct, 5 speed from the memory's tempo */
 class SlicerFx final : public MiniFx
 {
 public:
-    SlicerFx() : MiniFx({ 0.0f, 0.5f, 0.5f, 0.1f, 0.0f }) {}
+    SlicerFx() : MiniFx({ 0.0f, 0.5f, 0.5f, 0.1f, 0.0f, 0.0f }) {}
 
 private:
     void prepareEngine() override {}
@@ -728,9 +691,11 @@ private:
     void render(float* const* d, int numCh, int n) override
     {
         // Sixteen steps, first step in the lowest bit
-        static constexpr std::array<unsigned, 8> kPattern {{ 0x5555, 0x1111, 0xffff, 0x7777, 0x9249, 0x5b5b, 0x2d2d, 0xb6db }};
-        const unsigned pattern = kPattern[static_cast<std::size_t>(std::clamp(choice(0), 0, 7))];
-        const float bpm = 60.0f * std::pow(4.0f, p(1));
+        static constexpr std::array<unsigned, 20> kPattern {{
+            0x5555, 0x1111, 0xffff, 0x7777, 0x9249, 0x5b5b, 0x2d2d, 0xb6db, 0x0101, 0x3333,
+            0x1551, 0x4949, 0x7575, 0x0f0f, 0x1249, 0xd5d5, 0x2525, 0xf731, 0x8421, 0x57d5 }};
+        const unsigned pattern = kPattern[static_cast<std::size_t>(std::clamp(choice(0), 0, 19))];
+        const float bpm = choice(5) == 1 ? target[kBpmParam] : 60.0f * std::pow(4.0f, p(1));
         const float inc = bpm / 60.0f / 4.0f / static_cast<float>(sr); // one bar per turn
         const float up  = 1.0f - std::exp(-1.0f / ((0.0008f + 0.05f * p(3) * p(3)) * static_cast<float>(sr)));
         const float dn  = 1.0f - std::exp(-1.0f / (0.0025f * static_cast<float>(sr)));
@@ -781,6 +746,10 @@ std::unique_ptr<ExtraPedal> createFx(FxEngine e)
     if (e == FxEngine::Pan)       return std::make_unique<PanFx>();
     if (e == FxEngine::Ring)      return std::make_unique<RingFx>();
     if (e == FxEngine::Slicer)    return std::make_unique<SlicerFx>();
+    if (e == FxEngine::BC1X)
+        return wrap<BossBC1X>({ 0.55f, 0.45f, 0.45f, 0.5f }, [](BossBC1X& f, const V& v) { f.setLevel(v[0]); f.setRelease(v[1]); f.setRatio(v[2]); f.setThreshold(v[3]); });
+    if (e == FxEngine::BB1X)
+        return wrap<BossBB1X>({ 0.5f, 0.6f, 0.5f, 0.5f, 0.45f }, [](BossBB1X& f, const V& v) { f.setLevel(v[0]); f.setBlend(v[1]); f.setLow(v[2]); f.setHigh(v[3]); f.setDrive(v[4]); });
     if (e == FxEngine::CP1X)
         return wrap<BossCP1X>({ 0.5f, 0.5f, 0.5f, 0.5f }, [](BossCP1X& f, const V& v) { f.setLevel(v[0]); f.setAttack(v[1]); f.setRatio(v[2]); f.setComp(v[3]); });
     if (e == FxEngine::OC2)
@@ -797,7 +766,7 @@ std::unique_ptr<ExtraPedal> createFx(FxEngine e)
         return wrap<BossDM2w>({ 0.5f, 0.5f, 0.4f, 0.0f }, [on](BossDM2w& f, const V& v) { f.setRepeatRate(v[0]); f.setEcho(v[1]); f.setIntensity(v[2]); f.setMode(static_cast<BossDM2w::Mode>(on(v[3]))); });
     if (e == FxEngine::RV6)
         return wrap<BossRV6>({ 0.4f, 0.5f, 0.5f, 0.0f }, [on](BossRV6& f, const V& v) { f.setELevel(v[0]); f.setTone(v[1]); f.setTime(v[2]); f.setMode(static_cast<BossRV6::Mode>(on(v[3]))); });
-    return nullptr;
+    return createExtraFx(e);
 }
 
 /** One of the four blocks. */
@@ -821,9 +790,11 @@ public:
     }
     void reset() noexcept { type = -1; }
 
-    /** on, type and the six knobs, straight from the parameters */
-    void process(const float* v, juce::AudioBuffer<float>& b)
+    /** on, type and the knobs, straight from the parameters */
+    void process(const float* v, float key, float bpm, juce::AudioBuffer<float>& b)
     {
+        keyNow = key;
+        bpmNow = bpm;
         const bool on    = v[0] >= 0.5f;
         const int wanted = std::clamp(juce::roundToInt(v[1]), 0, kNumFxTypes - 1);
         if (wanted != type)
@@ -859,13 +830,27 @@ private:
         for (std::size_t k = 0; k < kFxKnobs; ++k)
             if (const auto& q = t.knobs[k]; q.label != nullptr)
             {
+                if (q.unit != nullptr && q.unit[0] == 't') // NOTA: a note of the memory's tempo takes the place of the time knob
+                {
+                    const int note = juce::roundToInt(std::clamp(v[2 + k], 0.0f, 1.0f) * static_cast<float>(kFxNoteBeats.size() - 1));
+                    if (note > 0)
+                    {
+                        const float seconds = kFxNoteBeats[static_cast<std::size_t>(note)] * 60.0f / std::max(20.0f, bpmNow);
+                        const float wanted  = q.unit[5] == 'T' ? seconds : 1.0f / seconds;
+                        values[static_cast<std::size_t>(q.target)] = std::clamp(std::log(wanted / q.lo) / std::log(q.hi), 0.0f, 1.0f);
+                    }
+                    continue;
+                }
                 const float x = q.lo + std::clamp(v[2 + k], 0.0f, 1.0f) * (q.hi - q.lo);
                 values[static_cast<std::size_t>(q.target)] = q.choices != nullptr ? std::round(x) : x;
             }
         for (int i = 0; i < kFxEngineParams; ++i)
             engine().setParam(i, values[static_cast<std::size_t>(i)]);
+        engine().setParam(kKeyParam, keyNow);
+        engine().setParam(kBpmParam, bpmNow);
     }
-    static constexpr int kFxEngineParams = 8;
+    static constexpr int kFxEngineParams = 12;
+    float keyNow = 0.0f, bpmNow = 120.0f;
     std::array<std::unique_ptr<ExtraPedal>, static_cast<std::size_t>(FxEngine::Count)> engines;
     std::array<std::array<float, kMaxExtraParams>, static_cast<std::size_t>(FxEngine::Count)> neutral {};
     int type = -1;
@@ -873,93 +858,191 @@ private:
 
 class EX4Engine final : public ExtraPedal
 {
+    /** Which block plays where. It changes as a whole, during a short dip in volume. */
+    struct Wiring
+    {
+        Ex4Wiring structure = Ex4Wiring::Serial1;
+        std::array<int, 4> order {{ 0, 1, 2, 3 }};
+        std::array<Ex4Lane, 4> lane {};
+        int nsPlace = 0, fvPlace = 5;
+        bool operator==(const Wiring&) const = default;
+    };
+    [[nodiscard]] Wiring wanted() const noexcept
+    {
+        Wiring w;
+        w.structure = static_cast<Ex4Wiring>(std::clamp(choice(ex4p::Structure), 0, 4));
+        w.order     = ex4Order(choice(ex4p::Order));
+        for (int b = 0; b < kNumFxBlocks; ++b)
+            w.lane[static_cast<std::size_t>(b)] = ex4LaneFor(w.structure, static_cast<Ex4Lane>(std::clamp(choice(ex4p::Lane1 + b), 0, 3)));
+        w.nsPlace = std::clamp(choice(ex4p::NsPlace), 0, 5);
+        w.fvPlace = std::clamp(choice(ex4p::FvPlace), 0, 5);
+        return w;
+    }
+
     void prepareEngine() override
     {
         for (auto& b : blocks)
             b.prepare(sr, channels);
-        for (auto& s : store)
-            s.setSize(2, kStep, false, true, false);
+        for (auto& r : late)
+            r.prepare(sr, 0.04);
     }
     void resetEngine() override
     {
         for (auto& b : blocks)
             b.reset();
-        structure = choice(1);
-        swap      = 1.0f;
+        for (auto& r : late)
+            r.reset();
+        for (auto& row : eq)
+            for (auto& f : row)
+                f.reset();
+        now    = wanted();
+        swap   = 1.0f;
+        nsEnv  = 0.0f;
+        nsGain = 1.0f;
+        fv     = pedalGain();
+        eqMix  = choice(ex4p::EqOn) == 1 ? 1.0f : 0.0f;
     }
-    void update() override {}
+    [[nodiscard]] float pedalGain() const noexcept { return p(ex4p::FvPosition) * p(ex4p::FvPosition); }
+    void update() override
+    {
+        auto db = [this](int i) { return -20.0 + 40.0 * p(i); };
+        for (auto& row : eq)
+        {
+            row[0].setLowShelf(sr, 110.0, 0.75, db(ex4p::EqLow));
+            row[1].setPeaking(sr, 100.0 * std::pow(50.0, static_cast<double>(p(ex4p::EqMidHz))), 0.8, db(ex4p::EqMid));
+            row[2].setHighShelf(sr, 3600.0, 0.7, db(ex4p::EqHigh));
+            row[3].setHighPass(sr, 10.0 * std::pow(80.0, static_cast<double>(p(ex4p::EqLowCut))), 0.707);
+            row[4].setLowPass(sr, std::min(630.0 * std::pow(32.0, static_cast<double>(p(ex4p::EqHighCut))), sr * 0.45), 0.707);
+        }
+    }
+
+    /** Noise suppressor and foot volume, at the input (0), after a block (1 to 4) or at the output (5). */
+    void insert(int place, float* const* d, int numCh, int n)
+    {
+        if (now.nsPlace == place)
+            for (int ch = 0; ch < numCh; ++ch)
+                for (int i = 0; i < n; ++i)
+                    d[ch][i] *= gate[i];
+        if (now.fvPlace == place)
+            for (int ch = 0; ch < numCh; ++ch)
+                for (int i = 0; i < n; ++i)
+                    d[ch][i] *= pedal[i];
+    }
     void run(int block, float* const* d, int numCh, int n)
     {
         juce::AudioBuffer<float> view(d, numCh, n);
-        blocks[static_cast<std::size_t>(block)].process(&target[static_cast<std::size_t>(kEx4FirstBlockParam + block * kEx4ParamsPerBlock)], view);
+        blocks[static_cast<std::size_t>(block)].process(&target[static_cast<std::size_t>(kEx4FirstBlockParam + block * kEx4ParamsPerBlock)],
+                                                        target[ex4p::Key], target[ex4p::Bpm], view);
+        insert(1 + block, d, numCh, n);
     }
-    /** Runs one side of a split on a copy of the input. */
-    float* const* copy(int which, float* const* d, int numCh, int n)
+    void runLane(Ex4Lane lane, float* const* d, int numCh, int n)
     {
-        auto& s = store[static_cast<std::size_t>(which)];
-        for (int ch = 0; ch < numCh; ++ch)
-            s.copyFrom(ch, 0, d[ch], n);
-        return s.getArrayOfWritePointers();
-    }
-    static void join(float* const* d, float* const* other, int numCh, int n)
-    {
-        for (int ch = 0; ch < numCh; ++ch)
-            for (int i = 0; i < n; ++i)
-                d[ch][i] = 0.5f * (d[ch][i] + other[ch][i]);
+        for (const int b : now.order)
+            if (now.lane[static_cast<std::size_t>(b)] == lane)
+                run(b, d, numCh, n);
     }
     void render(float* const* d, int numCh, int n) override
     {
-        // A new structure comes in through a short dip in volume.
-        const bool changing = structure != choice(1);
-        const float step    = 1.0f / static_cast<float>(0.006 * sr);
+        // The suppressor always listens to the input, so it never cuts the tail of an echo by mistake.
+        {
+            const float thr = dbToGain(-75.0f + 50.0f * p(ex4p::NsThreshold)), up = 1.0f - std::exp(-1.0f / (0.001f * static_cast<float>(sr)));
+            const float down = 1.0f - std::exp(-1.0f / (0.02f * std::pow(50.0f, p(ex4p::NsRelease)) * static_cast<float>(sr)));
+            const float fall = 1.0f - std::exp(-1.0f / (0.03f * static_cast<float>(sr)));
+            const bool on = choice(ex4p::NsOn) == 1;
+            const float foot = pedalGain();
+            for (int i = 0; i < n; ++i)
+            {
+                float a = std::abs(d[0][i]);
+                if (numCh > 1)
+                    a = std::max(a, std::abs(d[1][i]));
+                nsEnv += (a - nsEnv) * (a > nsEnv ? 1.0f : fall);
+                const float want = !on || nsEnv > thr ? 1.0f : 0.0f;
+                nsGain += (want - nsGain) * (want > nsGain ? up : down);
+                gate[i] = nsGain;
+                fv += (foot - fv) * 0.004f;
+                pedal[i] = fv;
+            }
+        }
+        insert(0, d, numCh, n);
 
-        if (structure == 1) // (1 > 2) + (3 > 4)
-        {
-            auto* const* b = copy(0, d, numCh, n);
-            run(0, d, numCh, n);
-            run(1, d, numCh, n);
-            run(2, b, numCh, n);
-            run(3, b, numCh, n);
-            join(d, b, numCh, n);
-        }
-        else if (structure == 2) // 1 > (2 + 3) > 4
-        {
-            run(0, d, numCh, n);
-            auto* const* b = copy(0, d, numCh, n);
-            run(1, d, numCh, n);
-            run(2, b, numCh, n);
-            join(d, b, numCh, n);
-            run(3, d, numCh, n);
-        }
-        else if (structure == 3) // 1 > 2 > (3 + 4)
-        {
-            run(0, d, numCh, n);
-            run(1, d, numCh, n);
-            auto* const* b = copy(0, d, numCh, n);
-            run(2, d, numCh, n);
-            run(3, b, numCh, n);
-            join(d, b, numCh, n);
-        }
+        const auto next     = wanted();
+        const bool changing = !(next == now);
+        if (now.structure == Ex4Wiring::Serial1)
+            runLane(Ex4Lane::Before, d, numCh, n);
         else
-        {
-            for (int b = 0; b < kNumFxBlocks; ++b)
-                run(b, d, numCh, n);
-        }
+            split(d, numCh, n);
 
-        const float g = levelGain(p(0));
+        insert(5, d, numCh, n);
+        const float g    = levelGain(p(ex4p::OutLevel)) * levelGain(p(ex4p::MemLevel));
+        const float step = 1.0f / static_cast<float>(0.006 * sr), eqStep = 1.0f / static_cast<float>(0.01 * sr);
+        const bool lowCut = p(ex4p::EqLowCut) > 0.005f, highCut = p(ex4p::EqHighCut) < 0.995f, eqOn = choice(ex4p::EqOn) == 1;
         for (int i = 0; i < n; ++i)
         {
-            swap = std::clamp(swap + (changing ? -step : step), 0.0f, 1.0f);
+            swap  = std::clamp(swap + (changing ? -step : step), 0.0f, 1.0f);
+            eqMix = std::clamp(eqMix + (eqOn ? eqStep : -eqStep), 0.0f, 1.0f);
             for (int ch = 0; ch < numCh; ++ch)
-                d[ch][i] *= g * swap;
+            {
+                float x = d[ch][i];
+                if (eqMix > 0.0f)
+                {
+                    auto& f = eq[static_cast<std::size_t>(ch)];
+                    float y = f[2].process(f[1].process(f[0].process(x)));
+                    const float a = f[3].process(y);
+                    y = lowCut ? a : y;
+                    const float b = f[4].process(y);
+                    y = highCut ? b : y;
+                    x += eqMix * (y - x);
+                }
+                d[ch][i] = x * g * swap;
+            }
         }
         if (changing && swap <= 0.0f)
-            structure = std::clamp(choice(1), 0, 3);
+            now = next;
+    }
+    /** Every structure with two paths: blocks before, A beside B, blocks after. */
+    void split(float* const* d, int numCh, int n)
+    {
+        const bool leftRight = now.structure == Ex4Wiring::Serial2 || now.structure == Ex4Wiring::Parallel3; // the inputs feed A and B
+        const bool twoAmps   = now.structure == Ex4Wiring::Serial2 || now.structure == Ex4Wiring::Parallel2; // A goes left, B goes right
+        runLane(Ex4Lane::Before, d, numCh, n);
+        float* other[2] = { store[0], store[1] };
+        for (int ch = 0; ch < numCh; ++ch)
+        {
+            std::copy_n(d[leftRight && numCh > 1 ? 1 : ch], n, other[ch]);
+        }
+        if (leftRight && numCh > 1)
+            std::copy_n(d[0], n, d[1]);
+        runLane(Ex4Lane::A, d, numCh, n);
+        runLane(Ex4Lane::B, other, numCh, n);
+
+        const float bal = p(ex4p::Balance), wait = 0.03f * p(ex4p::Spread) * static_cast<float>(sr);
+        for (int i = 0; i < n; ++i)
+        {
+            for (int ch = 0; ch < numCh; ++ch)
+            {
+                auto& r = late[static_cast<std::size_t>(ch)];
+                r.write(other[ch][i]);
+                other[ch][i] = r.read(wait);
+            }
+            if (twoAmps && numCh > 1)
+            {
+                const float a = p(ex4p::ALevel) * std::min(1.0f, 2.0f * (1.0f - bal)), b = p(ex4p::BLevel) * std::min(1.0f, 2.0f * bal);
+                const float left = 0.5f * a * (d[0][i] + d[1][i]), right = 0.5f * b * (other[0][i] + other[1][i]);
+                d[0][i] = left;
+                d[1][i] = right;
+            }
+            else
+                for (int ch = 0; ch < numCh; ++ch)
+                    d[ch][i] = p(ex4p::ALevel) * (1.0f - bal) * d[ch][i] + p(ex4p::BLevel) * bal * other[ch][i];
+        }
+        runLane(Ex4Lane::After, d, numCh, n);
     }
     std::array<FxBlock, kNumFxBlocks> blocks;
-    std::array<juce::AudioBuffer<float>, 1> store;
-    int structure = 0;
-    float swap    = 1.0f;
+    std::array<DelayRing, 2> late;
+    std::array<std::array<Biquad, 5>, 2> eq;
+    float store[2][kStep] {}, gate[kStep] {}, pedal[kStep] {};
+    Wiring now;
+    float swap = 1.0f, nsEnv = 0.0f, nsGain = 1.0f, fv = 1.0f, eqMix = 0.0f;
 };
 
 } // namespace

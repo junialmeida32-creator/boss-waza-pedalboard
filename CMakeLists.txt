@@ -170,6 +170,7 @@ target_sources(BossBD2Sim
         Source/DSP/ExtraPedalParts.h
         Source/DSP/TimeModPedals.cpp
         Source/DSP/EX4.cpp
+        Source/DSP/EX4Extra.cpp
         Source/DSP/FxCatalog.h
         Source/DSP/BossRC5.cpp
         Source/DSP/BossRC5.h
@@ -297,6 +298,7 @@ add_executable(BossBD2Tests
     Source/DSP/ExtraPedals.h
     Source/DSP/TimeModPedals.cpp
     Source/DSP/EX4.cpp
+    Source/DSP/EX4Extra.cpp
     Source/DSP/BossRC5.cpp
     Source/DSP/BossRC5.h
     Source/DSP/LooperRhythms.h

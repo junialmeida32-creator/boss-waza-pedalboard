@@ -4561,7 +4561,7 @@ static bool testEffectsExpander()
 
     // All blocks off: the untouched sound, in every structure.
     const auto in = sineBuffer(220.0, 0.25f, 0.4);
-    for (int structure = 0; structure < 4; ++structure)
+    for (int structure = 0; structure < 5; ++structure)
     {
         auto ex = make(kSampleRate, 256, 2);
         ex->setParam(1, static_cast<float>(structure));
@@ -4601,6 +4601,71 @@ static bool testEffectsExpander()
         }
     }
 
+    // The effects that follow the note land where they should.
+    {
+        auto pitchOf = [&](const char* effect, std::initializer_list<std::pair<int, float>> knobs, double hz, float key)
+        {
+            auto ex = make(kSampleRate, 256, 2);
+            ex->setParam(param(0, 0), 1.0f);
+            load(*ex, 0, hosts.indexOf(effect));
+            for (const auto& [k, v] : knobs)
+                ex->setParam(param(0, 2 + k), v);
+            ex->setParam(ex4p::Key, key);
+            const auto out = runExtra(*ex, sineBuffer(hz, 0.25f, 1.2));
+            int crossings = 0;
+            const int from = out.getNumSamples() / 2;
+            for (int i = from; i < out.getNumSamples(); ++i)
+                crossings += out.getSample(0, i - 1) < 0.0f && out.getSample(0, i) >= 0.0f ? 1 : 0;
+            return crossings * kSampleRate / (out.getNumSamples() - from);
+        };
+        struct Case { const char* effect; std::initializer_list<std::pair<int, float>> knobs; double hz; float key; double expected; };
+        const Case cases[] = {
+            { "Harmonist", { { 2, 0.0f } }, 220.0, 0.0f, 261.63 },                  // A in C: a third above is C
+            { "Harmonist", { { 2, 0.0f } }, 220.0, 9.0f, 277.18 },                  // A in A: a third above is C sharp
+            { "Harmonist", { { 2, 0.0f }, { 0, 0.25f } }, 261.63, 0.0f, 130.81 },   // an octave below
+            { "S-Bend", { { 0, 1.0f }, { 3, 0.0f } }, 220.0, 0.0f, 440.0 },
+            { "Pedal Bend", { { 0, 1.0f } }, 220.0, 0.0f, 440.0 },
+            { "Heavy Octave", { { 1, 0.0f }, { 2, 0.0f } }, 220.0, 0.0f, 110.0 },
+            { "Guitar Synth", { { 1, 0.0f }, { 6, 0.0f } }, 196.0, 0.0f, 196.0 }
+        };
+        for (const auto& c : cases)
+            if (const double got = pitchOf(c.effect, c.knobs, c.hz, c.key); std::abs(got / c.expected - 1.0) > 0.025)
+                return fail(juce::String(c.effect) + " plays " + juce::String(got) + " Hz instead of " + juce::String(c.expected));
+    }
+
+    // Order, lanes and the two-amplifier structures.
+    {
+        for (int i = 0; i < 24; ++i)
+            if (ex4OrderIndex(ex4Order(i)) != i)
+                return fail("block orders");
+        auto ex = make(kSampleRate, 256, 2);
+        ex->setParam(ex4p::Structure, static_cast<float>(Ex4Wiring::Parallel2));
+        ex->setParam(param(2, 0), 1.0f); // block 3 plays in lane B, which goes to the right
+        load(*ex, 2, hosts.indexOf("Graphic EQ"));
+        ex->setParam(param(2, 2 + 10), 1.0f);
+        const auto out = runExtra(*ex, in);
+        const float left = out.getRMSLevel(0, 9600, 9000), right = out.getRMSLevel(1, 9600, 9000);
+        if (left < 0.1f || right < 5.0f * left)
+            return fail("lanes A and B do not reach left and right");
+
+        // A note of the tempo sets the delay: a quarter at 120 BPM comes back after half a second.
+        auto echo = make(kSampleRate, 256, 2);
+        echo->setParam(param(0, 0), 1.0f);
+        load(*echo, 0, hosts.indexOf("Giga Delay"));
+        echo->setParam(param(0, 2 + 5), 4.0f / 9.0f);
+        juce::AudioBuffer<float> click(2, 48000);
+        click.clear();
+        click.setSample(0, 9600, 0.5f);
+        click.setSample(1, 9600, 0.5f);
+        const auto back = runExtra(*echo, click);
+        int at = 0;
+        for (int i = 12000; i < 48000; ++i)
+            if (std::abs(back.getSample(0, i)) > std::abs(back.getSample(0, at)) || at == 0)
+                at = i;
+        if (std::abs(at - 9600 - 24000) > 200)
+            return fail("quarter-note echo after " + juce::String(at - 9600) + " samples");
+    }
+
     // Changing effect or structure while a note rings must not click: compare the largest
     // sample-to-sample step with that of the same note through the pedal at rest.
     {
@@ -4632,7 +4697,7 @@ static bool testEffectsExpander()
             return fail("a change of effect clicks (step " + juce::String(step, 4) + ")");
     }
 
-    std::cout << "[PASS] EX-4 (" << kNumFxTypes << " effects at 44.1/48/96 kHz, four structures, changes while playing)\n";
+    std::cout << "[PASS] EX-4 (" << kNumFxTypes << " effects at 44.1/48/96 kHz, five structures, changes while playing)\n";
     return true;
 }
 
